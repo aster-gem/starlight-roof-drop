@@ -275,6 +275,26 @@ export function createFxController(seed = 9001) {
               shakeAmp = 9;
               shakeTime = 0.25;
               break;
+            case 'LANTERN_RUNG':
+              spawnBurst(ev.x, ev.y, 14, '#FFD089', 50, 165, 2.2, 4.8, 0.35, 0.72);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 12, maxR: 78, life: 0.55, maxLife: 0.55, color: '#FFD089' });
+              addFloater(ev.x, ev.y - 22, `+${ev.points}`, '#FFD089', 1.05);
+              break;
+            case 'BELL_RUNG':
+              spawnBurst(ev.x, ev.y, 16, '#FFF3B0', 60, 190, 2.5, 5.0, 0.35, 0.72);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 14, maxR: 96, life: 0.58, maxLife: 0.58, color: '#FFF3B0' });
+              addFloater(ev.x, ev.y - 24, `♪ +${ev.points}`, '#FFF3B0', 1.12);
+              break;
+            case 'BELL_SHATTER_RING':
+              shakeAmp = 7;
+              shakeTime = 0.22;
+              hitFlash = Math.max(hitFlash, 0.32);
+              spawnBurst(ev.x, ev.y, 26, PALETTE.starGold, 95, 280, 2.8, 6.2, 0.4, 0.85);
+              spawnBurst(ev.x, ev.y, 12, '#FFFFFF', 70, 210, 2.0, 4.2, 0.3, 0.65);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 16, maxR: 155, life: 0.68, maxLife: 0.68, color: PALETTE.starGold });
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 8, maxR: 112, life: 0.54, maxLife: 0.54, color: '#FFFFFF' });
+              addFloater(ev.x, ev.y - 28, `✦ +${ev.points}`, PALETTE.starGold, 1.25);
+              break;
             case 'LIFE_RESTORED':
               auroraFlash = 0.6;
               spawnBurst(ev.x, ev.y, 18, PALETTE.auroraMint, 60, 185, 2.5, 5.5, 0.4, 0.8);
