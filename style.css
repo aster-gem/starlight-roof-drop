@@ -480,3 +480,133 @@ html, body {
   .spark-pip { width: 10px; height: 10px; }
   .miss-pip { width: 9px; height: 9px; }
 }
+
+/* M6 — Frameless Room Chip & Compact Live Versus Badge */
+.room-widget {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+.room-popover {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgba(11, 16, 38, 0.84);
+  border: 1px solid rgba(92, 230, 192, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.room-input {
+  width: 66px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(238, 244, 250, 0.24);
+  background: rgba(238, 244, 250, 0.08);
+  color: var(--snow);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.room-input:focus {
+  border-color: var(--aurora-mint);
+}
+.room-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(238, 244, 250, 0.18);
+  background: rgba(238, 244, 250, 0.08);
+  color: var(--snow);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.room-mini-btn.accent {
+  background: var(--aurora-mint);
+  border-color: var(--aurora-mint);
+  color: #0B1026;
+}
+.room-mini-btn.copied {
+  background: var(--star-gold);
+  border-color: var(--star-gold);
+  color: #0B1026;
+}
+.room-mini-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(11, 16, 38, 0.56);
+  border: 1px solid rgba(92, 230, 192, 0.55);
+  color: var(--aurora-mint);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.room-chip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.versus-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(11, 16, 38, 0.62);
+  border: 1px solid rgba(238, 244, 250, 0.22);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.vs-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.vs-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.vs-dot.self {
+  background: var(--star-gold);
+}
+.vs-dot.peer {
+  background: var(--aurora-mint);
+}
+.vs-sep {
+  opacity: 0.4;
+}
+.vs-crown {
+  width: 11px;
+  height: 9px;
+  fill: var(--star-gold);
+  filter: drop-shadow(0 0 4px rgba(255, 224, 102, 0.75));
+}
