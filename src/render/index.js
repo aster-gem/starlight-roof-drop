@@ -7,7 +7,7 @@
 import { PALETTE, GIFT_SPECS, lerp } from '../core.js';
 import { createFxController } from './fx.js';
 import { drawSkyAndBackdrop } from './sky.js';
-import { drawVillage, drawSnowbank, drawLanterns } from './village.js';
+import { drawVillage, drawSnowbank, drawLanterns, drawForegroundPineTips } from './village.js';
 import { drawAsterSleigh, drawGhostSleigh, drawCameraGuideStub } from './sleigh.js';
 
 function drawGiftsAndDebris(ctx, state, camX, alpha) {
@@ -93,7 +93,7 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   fx.drawSmoke(ctx, camX);
   drawVillage(ctx, state, camX, prediction);
   drawSnowbank(ctx, viewport);
-  drawLanterns(ctx, state, camX, state.elapsedSec + state.titleTime);
+  drawLanterns(ctx, state, camX, state.elapsedSec + state.titleTime, cameraArc);
   drawCameraGuideStub(ctx, state, cameraArc);
   drawGiftsAndDebris(ctx, state, camX, alpha);
   fx.drawTrail(ctx);
@@ -115,6 +115,7 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
 
   drawAsterSleigh(ctx, state, alpha, fx);
   fx.drawWorldFx(ctx, camX);
+  drawForegroundPineTips(ctx, state, camX, viewport);
   fx.drawSnowAndConfetti(ctx, state);
 
   // Fever soft radiant vignette glow
