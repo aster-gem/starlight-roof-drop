@@ -45,6 +45,10 @@ export const CONSTANTS = {
   FEVER_DURATION: 8.0,
   FEVER_SCORE_MULT: 1.5,
   HITSTOP_SHATTER: 0.060,
+  HITSTOP_BELL_SHATTER: 0.035,
+  LANTERN_MIN_Y: 210,
+  LANTERN_MAX_Y: 325,
+  LANTERN_MAX_VISIBLE: 2,
   WIND_TELEGRAPH_SEC: 2.0,
   CYCLE_DURATION: 92,
 
@@ -465,6 +469,7 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     chimneys: [],
     gifts: [],
     debris: [],
+    lanterns: [],
     lastChimneyX: 0,
     lastChimneyType: 'STANDARD',
     spawnedCount: 0,
@@ -551,6 +556,7 @@ export function resetRunState(state, seed = null) {
   state.chimneys.length = 0;
   state.gifts.length = 0;
   state.debris.length = 0;
+  if (Array.isArray(state.lanterns)) state.lanterns.length = 0; else state.lanterns = [];
   state.lastChimneyX = 0;
   state.lastChimneyType = 'STANDARD';
   state.spawnedCount = 0;
