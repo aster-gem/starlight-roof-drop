@@ -31,6 +31,11 @@
       <div id="hud-score">0</div>
       <div id="hud-combo" class="hidden">×2</div>
       <div class="fever-track"><div id="hud-fever-bar"></div></div>
+      <div id="hud-versus" class="versus-badge hidden">
+        <span class="vs-side vs-self"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot self"></span><span id="vs-self-score">0</span></span>
+        <span class="vs-sep">·</span>
+        <span class="vs-side vs-peer"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot peer"></span><span id="vs-peer-score">0</span></span>
+      </div>
     </div>
 
     <div class="hud-right">
@@ -65,6 +70,26 @@
           <circle id="drop-ring" cx="42" cy="42" r="36" fill="none" stroke="#FFE066" stroke-width="4" stroke-dasharray="226" stroke-dashoffset="226" stroke-linecap="round" transform="rotate(-90 42 42)"/>
         </svg>
         <svg class="gift-icon" viewBox="0 0 24 24"><path d="M12 3v14m0 0l-5-5m5 5l5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Self-Serve Frameless Room Chip + Tiny Inline 4-Char Picker (zero fluff) -->
+  <div id="room-widget" class="room-widget">
+    <button id="room-chip" class="room-chip" type="button" aria-label="Room">
+      <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" fill="currentColor"/></svg>
+      <span id="room-chip-code"></span>
+    </button>
+    <div id="room-popover" class="room-popover hidden">
+      <input id="room-input" class="room-input" type="text" maxlength="4" placeholder="XMAS" autocomplete="off" spellcheck="false" aria-label="Room Code" />
+      <button id="room-rand" class="room-mini-btn" type="button" aria-label="Random">
+        <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.95 7.95 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="currentColor"/></svg>
+      </button>
+      <button id="room-join" class="room-mini-btn accent" type="button" aria-label="Join">
+        <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="currentColor"/></svg>
+      </button>
+      <button id="room-copy" class="room-mini-btn" type="button" aria-label="Copy Link">
+        <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" fill="currentColor"/></svg>
       </button>
     </div>
   </div>
