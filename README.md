@@ -4,7 +4,6 @@ A cozy twilight Nordic gift-drop arcade game built with pure HTML5 Canvas 2D, ES
 
 **Live Play:**
 - GitHub Pages: `https://aster-gem.github.io/starlight-roof-drop/`
-- Cloudflare Pages: `https://starlight-roof-drop.pages.dev/`
 
 ## Controls
 | Action | Desktop | Mobile Portrait |
