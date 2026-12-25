@@ -151,30 +151,41 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Rear leaping legs
+  // Rear leaping leg (dark twilight silhouette core + crisp gold outer rim)
   ctx.save();
-  ctx.translate(-14, 5);
-  ctx.rotate(-0.45 - legSwing * 0.65);
+  ctx.translate(-13, 5);
+  ctx.rotate(-0.42 - legSwing * 0.65);
   ctx.fillStyle = '#12192B';
-  ctx.beginPath();
-  ctx.moveTo(0, -2);
-  ctx.lineTo(-10, 12);
-  ctx.lineTo(-14, 18);
   ctx.strokeStyle = PALETTE.starGold;
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-4, -2);
+  ctx.lineTo(3, -1);
+  ctx.lineTo(-5, 10);
+  ctx.lineTo(-11, 18);
+  ctx.lineTo(-15, 17);
+  ctx.lineTo(-10, 8);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
   ctx.restore();
 
-  // Front leaping legs
+  // Front leaping leg (dark twilight silhouette core + crisp gold outer rim)
   ctx.save();
   ctx.translate(10, 4);
-  ctx.rotate(0.45 + legSwing * 0.7);
+  ctx.rotate(0.42 + legSwing * 0.7);
+  ctx.fillStyle = '#12192B';
   ctx.strokeStyle = PALETTE.starGold;
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(0, -1);
-  ctx.lineTo(10, 9);
-  ctx.lineTo(15, 16);
+  ctx.moveTo(-3, -2);
+  ctx.lineTo(4, -1);
+  ctx.lineTo(11, 8);
+  ctx.lineTo(16, 16);
+  ctx.lineTo(12, 17);
+  ctx.lineTo(7, 9);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
   ctx.restore();
 
