@@ -11,6 +11,7 @@ import {
 } from '../core.js';
 import {
   ensureWorldAhead,
+  spawnLanternIfRoom,
   getRoofTopYAt,
   getMinChimneyGap,
   validateGeneratorFairness,
@@ -70,6 +71,17 @@ function pruneBehind(state) {
     }
   }
   state.chimneys.length = w;
+
+  if (Array.isArray(state.lanterns)) {
+    w = 0;
+    for (let i = 0; i < state.lanterns.length; i++) {
+      // Missing a lantern or bell NEVER breaks combo or costs a life
+      if (state.lanterns[i].x >= cullX - 80) {
+        state.lanterns[w++] = state.lanterns[i];
+      }
+    }
+    state.lanterns.length = w;
+  }
 }
 
 export function stepSimulation(state, input, dt) {
@@ -94,6 +106,18 @@ export function stepSimulation(state, input, dt) {
     if (c.glowTimer > 0) c.glowTimer = Math.max(0, c.glowTimer - safeDt);
     if (c.bounceTimer > 0) c.bounceTimer = Math.max(0, c.bounceTimer - safeDt);
     c.urgencyPhase += safeDt * 4.2;
+  }
+
+  if (Array.isArray(state.lanterns)) {
+    for (let i = 0; i < state.lanterns.length; i++) {
+      const l = state.lanterns[i];
+      l.phase += safeDt * (l.type === 'WISHING_BELL' ? 2.4 : 1.7);
+      const bob = Math.sin(l.phase) * (l.type === 'WISHING_BELL' ? 4 : 7);
+      l.y = clamp(l.baseY + bob, CONSTANTS.LANTERN_MIN_Y, CONSTANTS.LANTERN_MAX_Y);
+      const windSway = l.type === 'WISHING_BELL' ? clamp(state.windAccel / 240, -0.35, 0.35) : clamp(state.windAccel / 480, -0.16, 0.16);
+      l.swayAngle = windSway + Math.sin(l.phase * 1.3) * (l.ringTimer > 0 ? 0.28 : 0.08);
+      if (l.ringTimer > 0) l.ringTimer = Math.max(0, l.ringTimer - safeDt);
+    }
   }
 
   state.prevCamX = state.camX;
@@ -162,6 +186,7 @@ export function stepSimulation(state, input, dt) {
 
 export {
   ensureWorldAhead,
+  spawnLanternIfRoom,
   getRoofTopYAt,
   getMinChimneyGap,
   validateGeneratorFairness,
