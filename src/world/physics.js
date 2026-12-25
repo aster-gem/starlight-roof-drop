@@ -13,6 +13,11 @@ import {
 } from '../core.js';
 import { getNextId, getRoofTopYAt, hasUpcomingClosedLid } from './generator.js';
 
+function ensureStats(state) {
+  if (!state.stats) state.stats = { bellsRung: 0, lanternsRung: 0, goldenWishHits: 0, lidsShattered: 0, perfectDrops: 0, maxCombo: 0 };
+  return state.stats;
+}
+
 function pushEvent(state, type, payload = null) {
   state.events.push(payload ? { type, ...payload } : { type });
 }
@@ -235,6 +240,7 @@ export function updateGiftsAndCollisions(state, dt) {
             state.score += pts;
             if (state.score > state.bestScore) state.bestScore = state.score;
             state.feverPips += 1;
+            ensureStats(state).lanternsRung += 1;
             // Gently dampen relative horizontal velocity toward straight drop
             g.vx = state.scrollSpeed + (g.vx - state.scrollSpeed) * 0.45;
             pushEvent(state, 'LANTERN_RUNG', {
@@ -250,6 +256,7 @@ export function updateGiftsAndCollisions(state, dt) {
               const pts = 120;
               l.shattered = true;
               state.score += pts;
+              ensureStats(state).bellsRung += 1;
               if (state.score > state.bestScore) state.bestScore = state.score;
               state.hitstopTimer = CONSTANTS.HITSTOP_BELL_SHATTER || 0.035;
               // Pierce straight down un-deflected (ideal Bell -> CLOSED_LID chain!)
@@ -264,6 +271,7 @@ export function updateGiftsAndCollisions(state, dt) {
             } else {
               const pts = 60;
               state.score += pts;
+              ensureStats(state).bellsRung += 1;
               if (state.score > state.bestScore) state.bestScore = state.score;
               // Gentle +40% horizontal nudge toward nearest open chimney below
               let nearest = null;
@@ -311,9 +319,11 @@ export function updateGiftsAndCollisions(state, dt) {
               c.resolved = true;
               c.glowTimer = 0.6;
               state.lidsShattered += 1;
+              ensureStats(state).lidsShattered = state.lidsShattered;
               state.consecutiveMisses = 0;
               state.combo += 1;
               if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+              ensureStats(state).maxCombo = state.maxCombo;
               const pts = Math.round(CHIMNEY_SPECS.CLOSED_LID.shatterScore * getScoreMultiplier(state));
               state.score += pts;
               if (state.score > state.bestScore) state.bestScore = state.score;
@@ -358,12 +368,14 @@ export function updateGiftsAndCollisions(state, dt) {
           state.consecutiveMisses = 0;
           state.combo += 1;
           if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+          ensureStats(state).maxCombo = state.maxCombo;
 
           const isPerfect = dx <= c.openW * 0.22;
           let base = c.baseScore * spec.scoreMult;
           if (isPerfect) {
             base *= 1.5;
             state.perfectCount += 1;
+            ensureStats(state).perfectDrops = state.perfectCount;
             state.feverPips += 1;
           }
           const pts = Math.round(base * getScoreMultiplier(state));
@@ -371,6 +383,7 @@ export function updateGiftsAndCollisions(state, dt) {
           if (state.score > state.bestScore) state.bestScore = state.score;
 
           if (c.type === 'GOLDEN_WISH') {
+            ensureStats(state).goldenWishHits += 1;
             state.sparks += 1;
             state.feverPips += 2;
             if (state.sparks >= CONSTANTS.SPARKS_PER_LIFE) {
