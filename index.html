@@ -31,6 +31,7 @@
       <div id="hud-score">0</div>
       <div id="hud-combo" class="hidden">×2</div>
       <div class="fever-track"><div id="hud-fever-bar"></div></div>
+      <div id="hud-daily-pill" class="hud-daily-pill hidden">DAILY</div>
       <div id="hud-versus" class="versus-badge hidden">
         <span class="vs-side vs-self"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot self"></span><span id="vs-self-score">0</span></span>
         <span class="vs-sep">·</span>
@@ -99,7 +100,14 @@
     <div class="title-float">
       <h1 class="title-glow">星芒雪夜</h1>
       <div class="sub">STARLIGHT ROOF DROP</div>
-      <button id="btn-start" class="primary-btn title-play" type="button">PLAY</button>
+      <div class="title-actions">
+        <button id="btn-start" class="primary-btn title-play" type="button">PLAY</button>
+        <button id="btn-daily" class="daily-pill" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z" fill="currentColor"/></svg>
+          <span id="daily-pill-label">DAILY</span>
+        </button>
+      </div>
+      <div id="daily-strip" class="daily-strip hidden"></div>
     </div>
   </div>
 
@@ -111,17 +119,24 @@
     </div>
   </div>
 
-  <!-- Game Over Overlay -->
+  <!-- Game Over Overlay with Christmas Eve Postcard Preview & Save -->
   <div id="gameover-overlay" class="overlay hidden">
-    <div class="modal-card">
+    <div class="modal-card gameover-card">
       <h2>NIGHT COMPLETE</h2>
+      <canvas id="postcard-preview" class="postcard-preview" width="960" height="540" aria-label="Christmas Eve Postcard"></canvas>
       <div class="stats-grid">
         <div class="stat"><label>SCORE</label><strong id="go-score">0</strong></div>
         <div class="stat"><label>BEST</label><strong id="go-best">0</strong></div>
         <div class="stat"><label>✦</label><strong id="go-perfects">0</strong></div>
         <div class="stat"><label>CRACK</label><strong id="go-lids">0</strong></div>
       </div>
-      <button id="btn-restart" class="primary-btn" type="button">AGAIN</button>
+      <div class="go-actions">
+        <button id="btn-restart" class="primary-btn" type="button">AGAIN</button>
+        <button id="btn-postcard-save" class="icon-pill-btn" type="button" aria-label="Save Postcard">
+          <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+          <span>PNG</span>
+        </button>
+      </div>
     </div>
   </div>
 
