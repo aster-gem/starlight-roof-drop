@@ -102,55 +102,111 @@ export function spawnNextChimney(state, forceExpress = false) {
   if (prevHouse && style === prevHouse.style) {
     style = HOUSE_STYLES[(HOUSE_STYLES.indexOf(style) + 1) % HOUSE_STYLES.length];
   }
-  const houseW = Math.max(spec.outerW + 126, state.rng.range(206, 286));
-  const chimneyOffset = state.rng.range(-houseW * 0.20, houseW * 0.20);
+
+  // Distinct silhouette footprints per style
+  let houseW;
+  let chimneyOffset;
+  if (style === 'chalet') {
+    houseW = Math.max(spec.outerW + 100, state.rng.range(184, 218));
+    chimneyOffset = state.rng.range(houseW * 0.14, houseW * 0.28) * (state.rng.next() < 0.5 ? -1 : 1);
+  } else if (style === 'cottage') {
+    houseW = Math.max(spec.outerW + 154, state.rng.range(248, 304));
+    chimneyOffset = state.rng.range(-houseW * 0.24, houseW * 0.24);
+  } else if (style === 'bellhouse') {
+    houseW = Math.max(spec.outerW + 124, state.rng.range(204, 248));
+    // Place chimney cleanly off-center so the tall steeple rises unobstructed beside it
+    const side = state.rng.next() < 0.5 ? -1 : 1;
+    chimneyOffset = side * state.rng.range(houseW * 0.22, houseW * 0.30);
+  } else {
+    // dormer manor
+    houseW = Math.max(spec.outerW + 136, state.rng.range(228, 272));
+    chimneyOffset = state.rng.range(houseW * 0.18, houseW * 0.28) * (state.rng.next() < 0.5 ? -1 : 1);
+  }
+
   let houseX = baseX - houseW * 0.5 - chimneyOffset;
 
   // Enforce comfortable eave breathing room (pine silhouettes peek between homes!)
-  const minEaveGap = express ? 10 : 28;
+  const minEaveGap = express ? 14 : 34;
   let adjustedBaseX = baseX;
   if (prevHouse) {
-    const prevRight = prevHouse.x + prevHouse.w + 12; // include roof overhang
-    const curLeft = houseX - 12;
+    const prevRight = prevHouse.x + prevHouse.w + 16; // include deep chalet overhang
+    const curLeft = houseX - 16;
     if (curLeft < prevRight + minEaveGap) {
       const shift = (prevRight + minEaveGap) - curLeft;
       houseX += shift;
       adjustedBaseX += shift;
     }
   }
-  const eaveY = clamp(topY + state.rng.range(72, 108), 510, 598);
-  const roofRise = style === 'chalet'
-    ? state.rng.range(64, 88)
-    : (style === 'bellhouse' ? state.rng.range(54, 74) : state.rng.range(42, 60));
-  const peakY = Math.max(topY + 26, eaveY - roofRise);
+
+  const eaveY = style === 'cottage'
+    ? clamp(topY + state.rng.range(78, 108), 532, 602)
+    : (style === 'chalet'
+      ? clamp(topY + state.rng.range(92, 122), 546, 608)
+      : clamp(topY + state.rng.range(76, 108), 524, 598));
+
+  // Unmistakably distinct ridge heights & pitches:
+  // chalet: steep ~52-60° A-frame | bellhouse: +40-65px taller steeple spire | cottage: low broad | dormer: medium manor
+  let roofRise;
+  let towerRise = 0;
+  if (style === 'chalet') {
+    const halfW = houseW * 0.5;
+    roofRise = Math.round(halfW * state.rng.range(1.28, 1.56)); // tan(52°)=1.28, tan(57.3°)=1.56
+  } else if (style === 'bellhouse') {
+    roofRise = state.rng.range(48, 60);
+    towerRise = state.rng.range(44, 66); // Rises clearly 40-65 px taller above its roof ridge!
+  } else if (style === 'cottage') {
+    roofRise = state.rng.range(24, 34);
+  } else {
+    roofRise = state.rng.range(48, 60);
+  }
+
+  // Main gable peak (keep chimney visible cleanly above roofline for chalet/others)
+  const peakY = style === 'bellhouse'
+    ? Math.max(topY + 22, eaveY - roofRise)
+    : (style === 'chalet'
+      ? Math.max(366, eaveY - roofRise)
+      : Math.max(topY + 24, eaveY - roofRise));
+
+  // Bellhouse steeple tower rises strictly opposite the chimney so it never obscures the flue
+  const chimneyRelX = adjustedBaseX - houseX;
+  const towerSide = chimneyRelX < houseW * 0.5 ? 1 : -1;
+  const towerX = style === 'bellhouse'
+    ? clamp(houseX + houseW * 0.5 + towerSide * houseW * 0.20, houseX + 34, houseX + houseW - 34)
+    : houseX + houseW * 0.5;
+  const spirePeakY = style === 'bellhouse' ? Math.max(330, peakY - towerRise) : peakY;
 
   // Warm frosted mullion windows arranged symmetrically inside siding
   const windows = [];
-  const winCols = houseW > 255 ? 4 : 3;
-  const innerSpan = houseW - 62;
+  const winCols = style === 'chalet' ? 2 : (houseW > 260 ? 4 : 3);
+  const sidePad = style === 'chalet' ? 38 : 32;
+  const innerSpan = Math.max(40, houseW - sidePad * 2);
   for (let i = 0; i < winCols; i++) {
-    const wx = houseX + 31 + (winCols === 1 ? innerSpan * 0.5 : i * (innerSpan / (winCols - 1))) - 9;
+    const wx = houseX + sidePad + (winCols === 1 ? innerSpan * 0.5 : i * (innerSpan / (winCols - 1))) - 9;
     windows.push({
       x: wx,
-      y: eaveY + 18,
-      w: 18,
+      y: eaveY + (style === 'cottage' ? 14 : 18),
+      w: style === 'cottage' ? 20 : 18,
       h: style === 'bellhouse' ? 24 : 20,
-      lit: state.rng.next() < 0.85,
+      lit: state.rng.next() < 0.88,
       arch: style === 'bellhouse' || style === 'cottage',
+      shutters: style === 'cottage',
     });
   }
 
   // Attic gable window
-  const atticLit = state.rng.next() < 0.9;
+  const atticLit = state.rng.next() < 0.92;
   const hasFairyLights = state.rng.next() < 0.78;
   const icicleCount = Math.floor(houseW / 32);
   const icicles = [];
   for (let i = 0; i < icicleCount; i++) {
     icicles.push({
       x: houseX + 12 + i * ((houseW - 24) / Math.max(1, icicleCount - 1)),
-      len: state.rng.range(6, 15),
+      len: state.rng.range(6, style === 'chalet' ? 17 : 13),
     });
   }
+
+  // Cottage crooked lantern post side
+  const lanternSide = state.rng.next() < 0.5 ? -1 : 1;
 
   const house = {
     id: getNextId(state),
@@ -165,6 +221,11 @@ export function spawnNextChimney(state, forceExpress = false) {
     atticLit,
     hasFairyLights,
     icicles,
+    chimneyRelX,
+    towerX,
+    towerRise,
+    spirePeakY,
+    lanternSide,
     seed: state.rng.getState(),
   };
   state.houses.push(house);
@@ -175,7 +236,7 @@ export function spawnNextChimney(state, forceExpress = false) {
     type,
     cx: adjustedBaseX,
     topY,
-    baseY: eaveY + 6, // Hidden cleanly behind roof/eave since chimneys draw BEFORE roofs!
+    baseY: eaveY + 8, // Hidden cleanly behind roof/eave since chimneys draw BEFORE roofs!
     openW: spec.openW,
     outerW: spec.outerW,
     rimForgiveness: spec.rimForgiveness,
