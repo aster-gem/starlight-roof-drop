@@ -1,7 +1,7 @@
 /**
- * src/render/village.js — Cozy Nordic houses (4 silhouettes), brick-course chimneys
- * drawn STRICTLY BEHIND pitched snow-capped roofs, fairy lights, icicles,
- * and diegetic catch-window lock bracket glow.
+ * src/render/village.js — Cozy Nordic houses (4 unmistakably distinct silhouettes),
+ * brick-course chimneys drawn STRICTLY BEHIND pitched snow-capped roofs,
+ * fairy lights, icicles, crooked lantern posts, and diegetic catch-window lock glow.
  */
 
 import { CONSTANTS, PALETTE, CHIMNEY_SPECS, clamp } from '../core.js';
@@ -42,7 +42,6 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.fillRect(cx - c.outerW * 0.5, topY, c.outerW, 13);
     ctx.fillStyle = PALETTE.starGold;
     ctx.fillRect(cx - c.outerW * 0.5 - 4, topY + 3, c.outerW + 8, 5);
-    // Warm golden halo + shrinking urgency ring
     if (!c.resolved) {
       const pulse = 0.5 + 0.5 * Math.sin(c.urgencyPhase);
       ctx.save();
@@ -86,7 +85,6 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
       ctx.stroke();
     }
   } else {
-    // STANDARD (or shattered CLOSED_LID)
     ctx.fillStyle = '#5B6D8C';
     ctx.fillRect(cx - c.outerW * 0.5, topY, c.outerW, 12);
     ctx.fillStyle = PALETTE.snow;
@@ -110,7 +108,6 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.restore();
   }
 
-  // Diegetic catch-window lock bracket + pulsing rim highlight (drawn cleanly on top of chimney rim)
   if (isTargeted) {
     const glowColor = c.type === 'CLOSED_LID' && !c.lidBroken
       ? (isChargingHeavy ? PALETTE.starGold : PALETTE.closedLidRim)
@@ -125,7 +122,6 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.roundRect(cx - halfW, topY - 5, halfW * 2, 16, 6);
     ctx.stroke();
 
-    // Subtle crisp corner lock chevrons above rim
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(cx - halfW - 6, topY + 4);
@@ -138,7 +134,6 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.restore();
   }
 }
-
 
 function drawChimneyLockOverlay(ctx, c, camX, state, prediction) {
   const cx = c.cx - camX;
@@ -171,7 +166,25 @@ function drawChimneyLockOverlay(ctx, c, camX, state, prediction) {
   ctx.restore();
 }
 
-function drawWindow(ctx, x, y, w, h, lit, fever, arch) {
+function drawWindow(ctx, x, y, w, h, lit, fever, arch, shutters = false) {
+  // Optional warm timber cottage shutters
+  if (shutters) {
+    const sw = 6;
+    ctx.fillStyle = lit || fever ? '#5B3A32' : '#1E263A';
+    ctx.fillRect(x - sw - 2, y + 1, sw, h - 1);
+    ctx.fillRect(x + w + 2, y + 1, sw, h - 1);
+    ctx.strokeStyle = lit || fever ? 'rgba(255, 198, 122, 0.35)' : 'rgba(238,244,250,0.12)';
+    ctx.lineWidth = 1;
+    for (let sy = y + 5; sy < y + h - 2; sy += 5) {
+      ctx.beginPath();
+      ctx.moveTo(x - sw - 1, sy);
+      ctx.lineTo(x - 3, sy);
+      ctx.moveTo(x + w + 3, sy);
+      ctx.lineTo(x + w + sw + 1, sy);
+      ctx.stroke();
+    }
+  }
+
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
@@ -207,12 +220,181 @@ function drawWindow(ctx, x, y, w, h, lit, fever, arch) {
   ctx.fillRect(x - 2, y + h - 1, w + 4, 3);
 }
 
+function drawRoundWindow(ctx, cx, cy, r, lit, fever) {
+  ctx.save();
+  const glowing = lit || fever;
+  if (glowing) {
+    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
+    ctx.shadowBlur = fever ? 15 : 10;
+  }
+  ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFC06B') : '#34415A';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Timber frame & cross mullions
+  ctx.strokeStyle = '#182034';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.moveTo(cx - r, cy);
+  ctx.lineTo(cx + r, cy);
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx, cy + r);
+  ctx.stroke();
+
+  // Rim snow highlight at bottom arc
+  ctx.strokeStyle = PALETTE.snow;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 1.5, Math.PI * 0.22, Math.PI * 0.78);
+  ctx.stroke();
+}
+
+function drawLanternPost(ctx, px, groundY, leanDir, fever) {
+  const topX = px + leanDir * 6;
+  const topY = groundY - 46;
+  const hookX = topX + leanDir * 10;
+  const hookY = topY + 2;
+
+  ctx.save();
+  // Crooked iron/timber post
+  ctx.strokeStyle = '#1D2538';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(px, groundY + 2);
+  ctx.quadraticCurveTo(px - leanDir * 2, groundY - 24, topX, topY);
+  ctx.lineTo(hookX, hookY);
+  ctx.stroke();
+
+  // Warm ambient glow halo
+  const lanternX = hookX;
+  const lanternY = hookY + 7;
+  const glow = ctx.createRadialGradient(lanternX, lanternY, 2, lanternX, lanternY, 28);
+  glow.addColorStop(0, fever ? 'rgba(255, 232, 125, 0.72)' : 'rgba(255, 196, 102, 0.56)');
+  glow.addColorStop(1, 'rgba(255, 184, 92, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(lanternX, lanternY, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tiny hanging lantern glass + cap
+  ctx.fillStyle = fever ? '#FFE57F' : '#FFC466';
+  ctx.beginPath();
+  ctx.roundRect(lanternX - 3.5, lanternY - 4, 7, 9, 1.5);
+  ctx.fill();
+  ctx.fillStyle = '#151C2E';
+  ctx.fillRect(lanternX - 5, lanternY - 6, 10, 2.5);
+  ctx.restore();
+}
+
+function drawBellhouseSteeple(ctx, h, camX, fever) {
+  const tx = (h.towerX ?? (h.x + h.w * 0.5)) - camX;
+  const tw = 44; // Tall narrow Nordic tower silhouette
+  const halfTw = tw * 0.5;
+  const baseY = h.peakY + 24;
+  const eaveY = h.peakY - Math.round((h.towerRise || 52) * 0.36);
+  const spireTipY = h.spirePeakY ?? (h.peakY - 54);
+
+  // Narrow tower shaft
+  ctx.fillStyle = '#25304A';
+  ctx.fillRect(tx - halfTw, eaveY, tw, Math.max(12, baseY - eaveY));
+
+  // Subtle vertical corner trim
+  ctx.strokeStyle = 'rgba(238, 244, 250, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(tx - halfTw + 1, eaveY, tw - 2, Math.max(12, baseY - eaveY));
+
+  // Belfry arched opening
+  const belfryW = 20;
+  const belfryH = 22;
+  const belfryY = eaveY + 6;
+  ctx.save();
+  ctx.fillStyle = fever ? 'rgba(255, 229, 127, 0.25)' : '#101728';
+  ctx.beginPath();
+  ctx.moveTo(tx - belfryW * 0.5, belfryY + belfryH);
+  ctx.lineTo(tx - belfryW * 0.5, belfryY + belfryW * 0.45);
+  ctx.arc(tx, belfryY + belfryW * 0.45, belfryW * 0.5, Math.PI, 0);
+  ctx.lineTo(tx + belfryW * 0.5, belfryY + belfryH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Tiny brass belfry bell silhouette
+  ctx.save();
+  ctx.fillStyle = PALETTE.starGold;
+  ctx.shadowColor = PALETTE.starGold;
+  ctx.shadowBlur = fever ? 12 : 6;
+  ctx.beginPath();
+  ctx.moveTo(tx - 5.5, belfryY + belfryH - 5);
+  ctx.quadraticCurveTo(tx - 4.5, belfryY + 6, tx, belfryY + 6);
+  ctx.quadraticCurveTo(tx + 4.5, belfryY + 6, tx + 5.5, belfryY + belfryH - 5);
+  ctx.lineTo(tx + 7, belfryY + belfryH - 3);
+  ctx.lineTo(tx - 7, belfryY + belfryH - 3);
+  ctx.closePath();
+  ctx.fill();
+  // Clapper dot
+  ctx.fillStyle = '#FFEAB0';
+  ctx.beginPath();
+  ctx.arc(tx, belfryY + belfryH - 2, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Steep narrow spire roof rising high above ridge
+  ctx.fillStyle = '#151D30';
+  ctx.beginPath();
+  ctx.moveTo(tx - halfTw - 6, eaveY + 3);
+  ctx.lineTo(tx, spireTipY);
+  ctx.lineTo(tx + halfTw + 6, eaveY + 3);
+  ctx.closePath();
+  ctx.fill();
+
+  // Plush snow cap on steeple
+  ctx.strokeStyle = PALETTE.snow;
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(tx - halfTw - 6, eaveY + 2);
+  ctx.lineTo(tx, spireTipY);
+  ctx.lineTo(tx + halfTw + 6, eaveY + 2);
+  ctx.stroke();
+
+  // Warm tiny spire window
+  const spireWinY = (spireTipY + eaveY) * 0.5 + 4;
+  if (eaveY - spireTipY > 22) {
+    drawWindow(ctx, tx - 4.5, spireWinY - 4, 9, 12, true, fever, true, false);
+  }
+
+  // Delicate brass finial star tip
+  ctx.save();
+  ctx.strokeStyle = PALETTE.starGold;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(tx, spireTipY - 2);
+  ctx.lineTo(tx, spireTipY - 12);
+  ctx.moveTo(tx - 4.5, spireTipY - 8);
+  ctx.lineTo(tx + 4.5, spireTipY - 8);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawSingleHouse(ctx, h, camX, state) {
   const hx = h.x - camX;
-  if (hx + h.w < -80 || hx > state.viewW + 80) return;
+  if (hx + h.w < -100 || hx > state.viewW + 100) return;
 
   const tones = ['#232C44', '#2A344D', '#21293E'];
   const fever = state.feverActive;
+  const peakX = hx + h.w * 0.5;
+  const overhang = h.style === 'chalet' ? 18 : (h.style === 'cottage' ? 14 : 12);
+
+  // Bellhouse tall steeple tower drawn behind main eave rim but above main ridge
+  if (h.style === 'bellhouse') {
+    drawBellhouseSteeple(ctx, h, camX, fever);
+  }
 
   // Main timber siding
   ctx.fillStyle = tones[h.tone % tones.length];
@@ -229,64 +411,96 @@ function drawSingleHouse(ctx, h, camX, state) {
   }
 
   // Pitched roof body (covers chimney base cleanly!)
-  const peakX = hx + h.w * 0.5;
-  ctx.fillStyle = '#182034';
+  ctx.fillStyle = h.style === 'chalet' ? '#161D31' : '#182034';
   ctx.beginPath();
-  ctx.moveTo(hx - 12, h.eaveY + 4);
+  ctx.moveTo(hx - overhang, h.eaveY + (h.style === 'chalet' ? 12 : 4));
   ctx.lineTo(peakX, h.peakY - 2);
-  ctx.lineTo(hx + h.w + 12, h.eaveY + 4);
+  ctx.lineTo(hx + h.w + overhang, h.eaveY + (h.style === 'chalet' ? 12 : 4));
   ctx.closePath();
   ctx.fill();
 
-  // Style accents (dormer / bellhouse trim)
-  if (h.style === 'dormer') {
-    const dw = 40;
-    const dx = peakX - dw * 0.5;
-    const dy = (h.peakY + h.eaveY) * 0.5 - 6;
-    ctx.fillStyle = '#2B3552';
-    ctx.fillRect(dx, dy, dw, 28);
-    ctx.strokeStyle = PALETTE.snow;
-    ctx.lineWidth = 4;
+  // Style-specific roof & attic silhouettes
+  if (h.style === 'chalet') {
+    // Alpine dark timber A-frame cross collar beam
+    const beamY = h.peakY + (h.eaveY - h.peakY) * 0.62;
+    const beamFrac = (beamY - h.peakY) / Math.max(1, h.eaveY - h.peakY);
+    const beamHalfW = (h.w * 0.5) * beamFrac;
+    ctx.strokeStyle = 'rgba(238, 244, 250, 0.14)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(dx - 6, dy + 2);
-    ctx.lineTo(peakX, dy - 12);
-    ctx.lineTo(dx + dw + 6, dy + 2);
+    ctx.moveTo(peakX - beamHalfW, beamY);
+    ctx.lineTo(peakX + beamHalfW, beamY);
     ctx.stroke();
-    drawWindow(ctx, peakX - 8, dy + 6, 16, 16, h.atticLit, fever, false);
+
+    // Cozy round frosted attic window centered in steep A-frame
+    drawRoundWindow(ctx, peakX, h.peakY + (h.eaveY - h.peakY) * 0.44, 11, h.atticLit, fever);
+  } else if (h.style === 'dormer') {
+    // Crisp protruding dormer box + twin frosted windows + pitched snow rooflet
+    const dw = 64;
+    const dh = 30;
+    const dx = peakX - dw * 0.5;
+    const dy = (h.peakY + h.eaveY) * 0.5 - 10;
+    ctx.fillStyle = '#2B3654';
+    ctx.fillRect(dx, dy, dw, dh);
+    // Dark cornice overhang shadow
+    ctx.fillStyle = '#151D30';
+    ctx.beginPath();
+    ctx.moveTo(dx - 8, dy + 3);
+    ctx.lineTo(peakX, dy - 16);
+    ctx.lineTo(dx + dw + 8, dy + 3);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp snow cap on dormer rooflet
+    ctx.strokeStyle = PALETTE.snow;
+    ctx.lineWidth = 4.8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(dx - 8, dy + 2);
+    ctx.lineTo(peakX, dy - 16);
+    ctx.lineTo(dx + dw + 8, dy + 2);
+    ctx.stroke();
+    // Twin frosted mullion windows
+    drawWindow(ctx, peakX - 22, dy + 8, 17, 16, h.atticLit, fever, false, false);
+    drawWindow(ctx, peakX + 5, dy + 8, 17, 16, h.atticLit, fever, false, false);
+  } else if (h.style === 'bellhouse') {
+    // Keep main gable clean so the tall belfry spire steals the silhouette
+    drawWindow(ctx, peakX - 8, h.peakY + (h.eaveY - h.peakY) * 0.44, 16, 16, h.atticLit, fever, true, false);
   } else {
-    // Cozy attic window inside gable
-    drawWindow(ctx, peakX - 8, h.peakY + (h.eaveY - h.peakY) * 0.42, 16, 16, h.atticLit, fever, true);
+    // Low cozy cottage gable (tiny attic slit so roof feels low & wide)
+    drawWindow(ctx, peakX - 10, h.peakY + (h.eaveY - h.peakY) * 0.45, 20, 12, h.atticLit, fever, true, false);
   }
 
-  // Thick plush snow cap along roof ridge
+  // Thick plush snow cap along roof ridge (extra deep on chalet!)
   ctx.strokeStyle = PALETTE.snow;
-  ctx.lineWidth = 7.5;
+  ctx.lineWidth = h.style === 'chalet' ? 10 : (h.style === 'cottage' ? 8.5 : 7.5);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(hx - 12, h.eaveY + 2);
+  ctx.moveTo(hx - overhang, h.eaveY + (h.style === 'chalet' ? 10 : 2));
   ctx.lineTo(peakX, h.peakY - 2);
-  ctx.lineTo(hx + h.w + 12, h.eaveY + 2);
+  ctx.lineTo(hx + h.w + overhang, h.eaveY + (h.style === 'chalet' ? 10 : 2));
   ctx.stroke();
 
   // Soft snow-shadow bevel beneath roof snow cap
   ctx.strokeStyle = 'rgba(140, 172, 204, 0.55)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(hx - 10, h.eaveY + 7);
+  ctx.moveTo(hx - overhang + 2, h.eaveY + (h.style === 'chalet' ? 16 : 7));
   ctx.lineTo(peakX, h.peakY + 4);
-  ctx.lineTo(hx + h.w + 10, h.eaveY + 7);
+  ctx.lineTo(hx + h.w + overhang - 2, h.eaveY + (h.style === 'chalet' ? 16 : 7));
   ctx.stroke();
 
   // Eave icicles
   ctx.strokeStyle = 'rgba(210, 236, 255, 0.72)';
   ctx.lineWidth = 2;
+  const icicleY = h.eaveY + (h.style === 'chalet' ? 13 : 4);
   for (let i = 0; i < h.icicles.length; i++) {
     const ic = h.icicles[i];
     const ix = ic.x - camX;
     ctx.beginPath();
-    ctx.moveTo(ix, h.eaveY + 4);
-    ctx.lineTo(ix, h.eaveY + 4 + ic.len);
+    ctx.moveTo(ix, icicleY);
+    ctx.lineTo(ix, icicleY + ic.len);
     ctx.stroke();
   }
 
@@ -296,16 +510,17 @@ function drawSingleHouse(ctx, h, camX, state) {
     ctx.save();
     ctx.strokeStyle = 'rgba(238,244,250,0.22)';
     ctx.lineWidth = 1;
+    const ly = h.eaveY + (h.style === 'chalet' ? 14 : 6);
     ctx.beginPath();
-    ctx.moveTo(hx - 4, h.eaveY + 6);
-    ctx.quadraticCurveTo(peakX, h.eaveY + 14, hx + h.w + 4, h.eaveY + 6);
+    ctx.moveTo(hx - 4, ly);
+    ctx.quadraticCurveTo(peakX, ly + 8, hx + h.w + 4, ly);
     ctx.stroke();
 
     for (let i = 0; i < bulbCount; i++) {
       const f = (i + 0.5) / bulbCount;
       const bx = hx - 4 + (h.w + 8) * f;
       const sag = Math.sin(f * Math.PI) * 5;
-      const by = h.eaveY + 6 + sag;
+      const by = ly + sag;
       ctx.fillStyle = fever
         ? (i % 2 === 0 ? PALETTE.auroraMint : PALETTE.starGold)
         : (i % 3 === 0 ? '#FF8E8E' : '#FFE082');
@@ -316,10 +531,17 @@ function drawSingleHouse(ctx, h, camX, state) {
     ctx.restore();
   }
 
-  // Warm frosted mullion windows
+  // Warm frosted mullion windows (shutters on cozy cottages!)
   for (let j = 0; j < h.windows.length; j++) {
     const w = h.windows[j];
-    drawWindow(ctx, w.x - camX, w.y, w.w, w.h, w.lit, fever, w.arch);
+    drawWindow(ctx, w.x - camX, w.y, w.w, w.h, w.lit, fever, w.arch, Boolean(w.shutters));
+  }
+
+  // Charming crooked lantern post planted beside cozy cottages
+  if (h.style === 'cottage') {
+    const side = h.lanternSide || 1;
+    const px = side > 0 ? hx + h.w + 18 : hx - 18;
+    drawLanternPost(ctx, px, h.baseY, side, fever);
   }
 }
 
@@ -345,7 +567,6 @@ export function drawVillage(ctx, state, camX, prediction) {
 
 export function drawSnowbank(ctx, viewport) {
   const { viewW, worldBottomY } = viewport;
-  // Soft rolling snowbank edge
   ctx.fillStyle = '#C9DAEB';
   ctx.fillRect(-40, CONSTANTS.GROUND_Y - 6, viewW + 80, 26);
 
@@ -355,7 +576,6 @@ export function drawSnowbank(ctx, viewport) {
   ctx.fillStyle = sg;
   ctx.fillRect(-40, CONSTANTS.GROUND_Y, viewW + 80, Math.max(80, worldBottomY - CONSTANTS.GROUND_Y + 40));
 
-  // Crisp anchor line at y = 720
   ctx.strokeStyle = 'rgba(155, 178, 206, 0.55)';
   ctx.lineWidth = 2;
   ctx.beginPath();
