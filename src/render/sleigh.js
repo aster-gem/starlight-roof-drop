@@ -1,8 +1,9 @@
 /**
  * src/render/sleigh.js — Backlit Aster cat-ear sleigh-rider silhouette,
  * glowing 4-point star prow lantern with soft light cone, tapered fluttering ribbon scarf,
+ * Fever lit-antler leaping reindeer guide with golden rein ribbon,
  * brass forge charge ring, HONEST camera-space dotted guide stub,
- * and translucent mint/cyan partner Ghost Sleigh with compact score badge.
+ * and translucent mint/cyan partner Ghost Sleigh with breathing aligned edge chevron.
  */
 
 import { CONSTANTS, PALETTE, GIFT_SPECS, clamp, lerp } from '../core.js';
@@ -98,6 +99,175 @@ function drawCrownIcon(ctx, cx, cy, size, color) {
 }
 
 /**
+ * Sleek leaping lit-antler reindeer guide gliding ahead of Aster's sleigh during STARLIGHT_FEVER,
+ * connected by a delicate golden glowing rein/sparkle ribbon.
+ */
+function drawFeverReindeerGuide(ctx, sx, sy, timeSec) {
+  const gallop = timeSec * 6.2;
+  const bobY = Math.sin(gallop) * 5.5;
+  const tilt = Math.cos(gallop) * 0.12 - 0.06;
+  const rx = sx + 96;
+  const ry = sy - 8 + bobY;
+
+  // Delicate golden glowing rein / sparkle ribbon from sleigh prow to reindeer collar
+  const prowX = sx + 30;
+  const prowY = sy - 4;
+  const collarX = rx - 8;
+  const collarY = ry + 1;
+  const ctrlX = (prowX + collarX) * 0.5;
+  const ctrlY = Math.max(prowY, collarY) + 12 + Math.sin(gallop - 0.6) * 3;
+
+  ctx.save();
+  ctx.shadowColor = PALETTE.starGold;
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = 'rgba(255, 224, 102, 0.78)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(prowX, prowY);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, collarX, collarY);
+  ctx.stroke();
+
+  // Traveling tiny golden sparkles along rein ribbon
+  for (let i = 0; i < 3; i++) {
+    const u = ((timeSec * 0.9 + i / 3) % 1);
+    const inv = 1 - u;
+    const spx = inv * inv * prowX + 2 * inv * u * ctrlX + u * u * collarX;
+    const spy = inv * inv * prowY + 2 * inv * u * ctrlY + u * u * collarY;
+    ctx.fillStyle = i % 2 === 0 ? '#FFF3B0' : PALETTE.auroraMint;
+    ctx.beginPath();
+    ctx.arc(spx, spy, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Reindeer twilight silhouette + warm gold rim + lit antlers
+  ctx.save();
+  ctx.translate(rx, ry);
+  ctx.rotate(tilt);
+
+  const legSwing = Math.sin(gallop) * 0.48;
+  ctx.strokeStyle = PALETTE.starGold;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Rear leaping legs
+  ctx.save();
+  ctx.translate(-14, 5);
+  ctx.rotate(-0.45 - legSwing * 0.65);
+  ctx.fillStyle = '#12192B';
+  ctx.beginPath();
+  ctx.moveTo(0, -2);
+  ctx.lineTo(-10, 12);
+  ctx.lineTo(-14, 18);
+  ctx.strokeStyle = PALETTE.starGold;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.restore();
+
+  // Front leaping legs
+  ctx.save();
+  ctx.translate(10, 4);
+  ctx.rotate(0.45 + legSwing * 0.7);
+  ctx.strokeStyle = PALETTE.starGold;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -1);
+  ctx.lineTo(10, 9);
+  ctx.lineTo(15, 16);
+  ctx.stroke();
+  ctx.restore();
+
+  // Sleek torso silhouette
+  ctx.fillStyle = '#12192B';
+  ctx.strokeStyle = PALETTE.starGold;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(-2, 2, 16, 7.5, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Graceful neck & head
+  ctx.beginPath();
+  ctx.moveTo(8, -2);
+  ctx.quadraticCurveTo(16, -12, 21, -13);
+  ctx.lineTo(28, -9);
+  ctx.lineTo(22, -4);
+  ctx.quadraticCurveTo(16, 2, 10, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Perky ear + fluffy tail
+  ctx.beginPath();
+  ctx.moveTo(-17, -1);
+  ctx.lineTo(-22, -5);
+  ctx.lineTo(-16, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(19, -12);
+  ctx.lineTo(16, -19);
+  ctx.lineTo(21, -14);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing starlight nose beacon
+  ctx.save();
+  ctx.shadowColor = '#FFF3B0';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#FFE066';
+  ctx.beginPath();
+  ctx.arc(28, -9, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Golden collar bell charm
+  ctx.fillStyle = PALETTE.auroraMint;
+  ctx.beginPath();
+  ctx.arc(10, 3, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Lit branched antlers with glowing light orbs!
+  ctx.save();
+  ctx.shadowColor = PALETTE.starGold;
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = '#FFE066';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  // Main beam
+  ctx.moveTo(20, -13);
+  ctx.quadraticCurveTo(16, -24, 9, -31);
+  ctx.moveTo(16, -21);
+  ctx.lineTo(22, -26);
+  ctx.moveTo(13, -26);
+  ctx.lineTo(15, -33);
+  // Secondary branch
+  ctx.moveTo(22, -13);
+  ctx.quadraticCurveTo(25, -21, 30, -25);
+  ctx.stroke();
+
+  // Warm fairy-light tips on antlers
+  const tips = [
+    [9, -31, PALETTE.starGold],
+    [15, -33, PALETTE.auroraMint],
+    [22, -26, '#FFF3B0'],
+    [30, -25, PALETTE.starGold],
+  ];
+  for (let i = 0; i < tips.length; i++) {
+    ctx.fillStyle = tips[i][2];
+    ctx.beginPath();
+    ctx.arc(tips[i][0], tips[i][1], 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/**
  * Luminous translucent mint/cyan-tinted partner Ghost Sleigh
  * with subtle mini scarf trail and compact floating score badge.
  */
@@ -109,10 +279,12 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   const tilt = clamp((ghost.vx || 0) / 1400, -0.18, 0.18);
   const alpha = clamp(ghost.alpha, 0, 1);
 
-  // Cross-viewport edge chevron indicator when partner ghost is off-screen
+  // Cross-viewport edge chevron indicator aligned vertically to partner's live y in [90, 560]
   if (sx < 18 || sx > viewW - 18) {
     const onRight = sx > viewW - 18;
-    const ey = clamp(sy, 152, 500);
+    const ey = clamp(sy, 90, 560);
+    const arrowPulse = 0.68 + 0.32 * Math.sin(timeSec * 4.2);
+    const arrowNudge = Math.sin(timeSec * 4.2) * 1.6 * (onRight ? 1 : -1);
     const scoreText = String(ghost.score ?? 0);
     ctx.save();
     ctx.font = '800 12px system-ui, -apple-system, sans-serif';
@@ -134,12 +306,15 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    ctx.fillStyle = tint;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let cx = px + 8;
     if (!onRight) {
-      ctx.fillText('◀', cx, ey + 0.5);
+      ctx.save();
+      ctx.globalAlpha = alpha * arrowPulse;
+      ctx.fillStyle = tint;
+      ctx.fillText('◀', cx + arrowNudge, ey + 0.5);
+      ctx.restore();
       cx += 13;
     }
     if (isLeading) {
@@ -150,8 +325,11 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
     ctx.fillText(scoreText, cx, ey + 0.5);
     cx += textW + 4;
     if (onRight) {
+      ctx.save();
+      ctx.globalAlpha = alpha * arrowPulse;
       ctx.fillStyle = tint;
-      ctx.fillText('▶', cx, ey + 0.5);
+      ctx.fillText('▶', cx + arrowNudge, ey + 0.5);
+      ctx.restore();
     }
     ctx.restore();
     return;
@@ -305,6 +483,10 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   const sy = lerp(state.sleigh.prevY, state.sleigh.y, alpha);
   const tuck = state.sleigh.tuckPulse;
   const recoil = state.sleigh.recoilPulse;
+
+  if (state.feverActive) {
+    drawFeverReindeerGuide(ctx, sx, sy, state.elapsedSec + state.titleTime);
+  }
 
   drawTaperedScarf(ctx, state.scarf, state.feverActive);
 
