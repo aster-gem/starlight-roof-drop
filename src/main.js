@@ -25,6 +25,11 @@ import {
 import {
   createAudioSynth,
 } from './audio.js';
+import {
+  createRoomClient,
+  normalizeRoomCode,
+  hashRoomCode,
+} from './net/room.js';
 
 const BEST_SCORE_KEY = 'starlight_roof_drop_best_v2';
 
@@ -77,6 +82,19 @@ const goScore = document.getElementById('go-score');
 const goBest = document.getElementById('go-best');
 const goPerfects = document.getElementById('go-perfects');
 const goLids = document.getElementById('go-lids');
+const roomWidget = document.getElementById('room-widget');
+const roomChip = document.getElementById('room-chip');
+const roomChipCode = document.getElementById('room-chip-code');
+const roomPopover = document.getElementById('room-popover');
+const roomInput = document.getElementById('room-input');
+const roomRand = document.getElementById('room-rand');
+const roomJoin = document.getElementById('room-join');
+const roomCopy = document.getElementById('room-copy');
+const hudVersus = document.getElementById('hud-versus');
+const vsSelfScore = document.getElementById('vs-self-score');
+const vsPeerScore = document.getElementById('vs-peer-score');
+const vsSelfCrown = hudVersus.querySelector('.vs-self .vs-crown');
+const vsPeerCrown = hudVersus.querySelector('.vs-peer .vs-crown');
 
 const viewport = {
   cssW: 1280,
@@ -90,10 +108,106 @@ const viewport = {
   mode: 'desktop',
 };
 
-const state = createInitialState(20261225, 'desktop', 1280);
+const urlParams = new URLSearchParams(window.location.search);
+let activeRoomCode = normalizeRoomCode(urlParams.get('room') || '');
+const activeRelayUrl = (urlParams.get('relay') || '').trim();
+const roomSeed = activeRoomCode ? hashRoomCode(activeRoomCode) : 20261225;
+
+const state = createInitialState(roomSeed, 'desktop', 1280);
 state.bestScore = loadBestScore();
 const fx = createFxController(9001);
 const audio = createAudioSynth();
+
+function makeClient(code) {
+  return createRoomClient({
+    roomCode: code,
+    relayUrl: activeRelayUrl,
+    color: '#5CE6C0',
+    onRemoteEvent(pkt) {
+      fx.triggerGhostEvent(pkt);
+    },
+  });
+}
+
+let roomClient = makeClient(activeRoomCode);
+
+function randomRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+function buildShareUrl(code) {
+  const u = new URL(window.location.href);
+  if (code) u.searchParams.set('room', code);
+  else u.searchParams.delete('room');
+  return u.toString();
+}
+
+function applyRoomCode(rawCode) {
+  const nextCode = normalizeRoomCode(rawCode).slice(0, 4);
+  if (roomClient) roomClient.close();
+  activeRoomCode = nextCode;
+  roomClient = makeClient(activeRoomCode);
+  if (activeRoomCode) {
+    roomClient.start();
+    roomChipCode.textContent = activeRoomCode;
+    roomInput.value = activeRoomCode;
+    resetRunState(state, roomClient.seed);
+    ensureWorldAhead(state);
+  } else {
+    roomChipCode.textContent = '';
+    roomInput.value = '';
+  }
+  try {
+    window.history.replaceState(null, '', buildShareUrl(activeRoomCode));
+  } catch {}
+}
+
+if (activeRoomCode) {
+  roomClient.start();
+  roomChipCode.textContent = activeRoomCode;
+  roomInput.value = activeRoomCode;
+}
+
+roomChip.addEventListener('click', () => {
+  const willOpen = roomPopover.classList.contains('hidden');
+  roomPopover.classList.toggle('hidden', !willOpen);
+  if (willOpen) {
+    if (!roomInput.value) roomInput.value = activeRoomCode || randomRoomCode();
+    roomInput.focus();
+    roomInput.select();
+  }
+});
+roomRand.addEventListener('click', () => {
+  roomInput.value = randomRoomCode();
+  roomInput.focus();
+});
+roomJoin.addEventListener('click', () => {
+  applyRoomCode(roomInput.value || randomRoomCode());
+  roomPopover.classList.add('hidden');
+});
+roomInput.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter') {
+    e.preventDefault();
+    applyRoomCode(roomInput.value || randomRoomCode());
+    roomPopover.classList.add('hidden');
+  } else if (e.code === 'Escape') {
+    roomPopover.classList.add('hidden');
+  }
+  e.stopPropagation();
+});
+roomCopy.addEventListener('click', () => {
+  const code = normalizeRoomCode(roomInput.value || activeRoomCode).slice(0, 4);
+  if (code && code !== activeRoomCode) applyRoomCode(code);
+  const url = buildShareUrl(activeRoomCode || code);
+  try { navigator.clipboard?.writeText(url); } catch {}
+  roomCopy.classList.add('copied');
+  setTimeout(() => roomCopy.classList.remove('copied'), 900);
+});
 
 const input = {
   moveX: 0,
@@ -161,6 +275,8 @@ function syncOverlays() {
   titleOverlay.classList.toggle('hidden', state.mode !== 'TITLE');
   pauseOverlay.classList.toggle('hidden', state.mode !== 'PAUSED');
   gameoverOverlay.classList.toggle('hidden', state.mode !== 'GAME_OVER');
+  roomWidget.classList.toggle('hidden', state.mode !== 'TITLE');
+  if (state.mode !== 'TITLE') roomPopover.classList.add('hidden');
   if (state.mode === 'GAME_OVER') {
     goScore.textContent = String(state.score);
     goBest.textContent = String(state.bestScore);
@@ -171,7 +287,8 @@ function syncOverlays() {
 
 function startRun() {
   audio.unlock();
-  resetRunState(state, (Date.now() ^ 0x5A5A5A) >>> 0);
+  const seed = activeRoomCode ? roomClient.seed : ((Date.now() ^ 0x5A5A5A) >>> 0);
+  resetRunState(state, seed);
   state.mode = 'PLAYING';
   fx.reset();
   ensureWorldAhead(state);
@@ -257,6 +374,24 @@ function updateHud() {
   hudFeverBar.style.width = `${feverPct}%`;
   hudFeverBar.classList.toggle('active', state.feverActive);
 
+  // Compact live versus badge when another player ghost is present
+  const ghosts = roomClient.getGhosts();
+  if (ghosts.length > 0 && state.mode === 'PLAYING') {
+    let topGhost = ghosts[0];
+    for (let i = 1; i < ghosts.length; i++) {
+      if (ghosts[i].score > topGhost.score) topGhost = ghosts[i];
+    }
+    hudVersus.classList.remove('hidden');
+    vsSelfScore.textContent = String(state.score);
+    vsPeerScore.textContent = String(topGhost.score);
+    const selfLeads = state.score > topGhost.score;
+    const peerLeads = topGhost.score > state.score;
+    vsSelfCrown.classList.toggle('hidden', !selfLeads);
+    vsPeerCrown.classList.toggle('hidden', !peerLeads);
+  } else {
+    hudVersus.classList.add('hidden');
+  }
+
   // Mobile drop button radial forge charge arc
   if (dropRing) {
     const ins = state.inputState;
@@ -276,6 +411,7 @@ function readMoveInput() {
 
 // Keyboard bindings
 window.addEventListener('keydown', (e) => {
+  if (e.target === roomInput) return;
   if (e.repeat) {
     if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS'].includes(e.code)) {
       e.preventDefault();
@@ -445,13 +581,48 @@ const loop = createLoop({
       fx.stepFx(null, state, dt);
     }
 
+    if (activeRoomCode) {
+      roomClient.tick(dt);
+      if (state.mode === 'PLAYING') {
+        const scarfHead = state.scarf.nodes[0];
+        const scarfTail = state.scarf.nodes[Math.min(3, state.scarf.nodes.length - 1)];
+        const scarfAngle = scarfHead && scarfTail ? Math.atan2(scarfTail.y - scarfHead.y, scarfHead.x - scarfTail.x) : 0;
+        roomClient.sendState({
+          screenX: state.sleigh.screenX,
+          y: state.sleigh.y,
+          vx: state.sleigh.vx,
+          vy: 0,
+          scarfAngle,
+          score: state.score,
+          combo: state.combo,
+          fever: state.feverActive,
+          lives: state.lives,
+        });
+        for (let i = 0; i < events.length; i++) {
+          const ev = events[i];
+          if (
+            ev.type === 'GIFT_DROPPED' ||
+            ev.type === 'GIFT_SCORED' ||
+            ev.type === 'PERFECT_DROP' ||
+            ev.type === 'LID_SHATTERED' ||
+            ev.type === 'LID_BLOCKED' ||
+            ev.type === 'FEVER_START' ||
+            ev.type === 'LIFE_LOST'
+          ) {
+            roomClient.sendEvent(ev.type, state.sleigh.screenX, state.sleigh.y, ev.points || 0);
+          }
+        }
+      }
+    }
+
     audio.updateAmbience(state);
     updateHud();
   },
   render(alpha) {
     const prediction = state.mode === 'PLAYING' ? predictDropImpact(state) : null;
     const cameraArc = state.mode === 'PLAYING' ? predictCameraArcPoints(state) : null;
-    renderFrame(ctx, state, fx, viewport, alpha, prediction, cameraArc);
+    const ghosts = activeRoomCode ? roomClient.getGhosts() : null;
+    renderFrame(ctx, state, fx, viewport, alpha, prediction, cameraArc, ghosts);
   },
 });
 
@@ -484,4 +655,23 @@ window.__starlight = {
   },
   setWindForTest: (w) => { state.windAccel = w; state.windTarget = w; state.windDir = Math.sign(w); },
   predictNow: () => predictDropImpact(state),
+  getRoomStatus: () => roomClient.getStatus(),
+  injectNetPacket: (pkt) => roomClient.injectPacket(pkt),
+  getHousesSnapshot: () => state.houses.map((h) => ({
+    style: h.style,
+    x: Math.round(h.x),
+    w: Math.round(h.w),
+    peakY: Math.round(h.peakY),
+    eaveY: Math.round(h.eaveY),
+    spirePeakY: Math.round(h.spirePeakY ?? h.peakY),
+  })),
+  setHousesForShowcase: (houses, chimneys) => {
+    state.houses.length = 0;
+    state.chimneys.length = 0;
+    houses.forEach((h) => state.houses.push(h));
+    if (chimneys) chimneys.forEach((c) => state.chimneys.push(c));
+    state.camX = 0;
+    state.prevCamX = 0;
+  },
+  setScoreForTest: (sc) => { state.score = sc; updateHud(); },
 };
