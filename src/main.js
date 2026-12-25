@@ -11,6 +11,8 @@ import {
   resetRunState,
   transitionMode,
   createLoop,
+  getTodayUtcKey,
+  getDailySeed,
 } from './core.js';
 import {
   stepSimulation,
@@ -24,6 +26,10 @@ import {
   renderFrame,
 } from './render/index.js';
 import {
+  buildPostcardData,
+  renderPostcardToCanvas,
+} from './render/postcard.js';
+import {
   createAudioSynth,
 } from './audio.js';
 import {
@@ -33,6 +39,31 @@ import {
 } from './net/room.js';
 
 const BEST_SCORE_KEY = 'starlight_roof_drop_best_v2';
+const DAILY_HISTORY_KEY = 'starlight_roof_drop_daily_v1';
+
+function loadDailyHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DAILY_HISTORY_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDailyScore(dateKey, score) {
+  if (!dateKey || !Number.isFinite(score) || score <= 0) return;
+  try {
+    const hist = loadDailyHistory();
+    const prev = Number(hist[dateKey]) || 0;
+    if (score > prev) hist[dateKey] = Math.floor(score);
+    const keys = Object.keys(hist).sort().slice(-5);
+    const pruned = {};
+    for (const k of keys) pruned[k] = hist[k];
+    localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(pruned));
+  } catch {
+    // Ignore storage errors in sandboxed iframes
+  }
+}
 
 function loadBestScore() {
   try {
@@ -83,6 +114,12 @@ const goScore = document.getElementById('go-score');
 const goBest = document.getElementById('go-best');
 const goPerfects = document.getElementById('go-perfects');
 const goLids = document.getElementById('go-lids');
+const btnDaily = document.getElementById('btn-daily');
+const dailyPillLabel = document.getElementById('daily-pill-label');
+const dailyStrip = document.getElementById('daily-strip');
+const hudDailyPill = document.getElementById('hud-daily-pill');
+const postcardPreview = document.getElementById('postcard-preview');
+const btnPostcardSave = document.getElementById('btn-postcard-save');
 const roomWidget = document.getElementById('room-widget');
 const roomChip = document.getElementById('room-chip');
 const roomChipCode = document.getElementById('room-chip-code');
@@ -131,6 +168,64 @@ function makeClient(code) {
 }
 
 let roomClient = makeClient(activeRoomCode);
+let dailyMode = false;
+let lastPartnerScore = null;
+
+function renderDailyStrip() {
+  if (!dailyStrip) return;
+  const hist = loadDailyHistory();
+  const today = getTodayUtcKey();
+  const entries = Object.keys(hist).sort().slice(-5);
+  dailyStrip.innerHTML = '';
+  if (!dailyMode && entries.length === 0) {
+    dailyStrip.classList.add('hidden');
+    return;
+  }
+  const showKeys = entries.includes(today) ? entries : [...entries.slice(-4), today];
+  for (const k of showKeys) {
+    const chip = document.createElement('span');
+    chip.className = 'daily-chip' + (k === today ? ' today' : '');
+    const mmdd = `${k.slice(4, 6)}/${k.slice(6, 8)}`;
+    const val = Number(hist[k]) || 0;
+    chip.textContent = val > 0 ? `${mmdd} · ${val}` : `${mmdd} · —`;
+    dailyStrip.appendChild(chip);
+  }
+  dailyStrip.classList.remove('hidden');
+}
+
+function setDailyMode(on) {
+  dailyMode = Boolean(on);
+  if (btnDaily) {
+    btnDaily.classList.toggle('active', dailyMode);
+    btnDaily.setAttribute('aria-pressed', dailyMode ? 'true' : 'false');
+  }
+  const today = getTodayUtcKey();
+  if (dailyPillLabel) {
+    dailyPillLabel.textContent = dailyMode ? `DAILY ${today.slice(4)}` : 'DAILY';
+  }
+  if (hudDailyPill) {
+    hudDailyPill.textContent = `DAILY ${today}`;
+    hudDailyPill.classList.toggle('hidden', !dailyMode);
+  }
+  renderDailyStrip();
+}
+
+function updatePostcardPreview() {
+  if (!postcardPreview) return;
+  const today = getTodayUtcKey();
+  const ghosts = activeRoomCode ? roomClient.getGhosts() : [];
+  let partnerScore = lastPartnerScore;
+  if (ghosts && ghosts.length > 0) {
+    partnerScore = Math.max(...ghosts.map((g) => g.score || 0));
+  }
+  const data = buildPostcardData(state, {
+    isDaily: dailyMode && !activeRoomCode,
+    dailyDate: today,
+    roomCode: activeRoomCode,
+    partnerScore,
+  });
+  renderPostcardToCanvas(postcardPreview, data, 2);
+}
 
 function randomRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -278,17 +373,24 @@ function syncOverlays() {
   gameoverOverlay.classList.toggle('hidden', state.mode !== 'GAME_OVER');
   roomWidget.classList.toggle('hidden', state.mode !== 'TITLE');
   if (state.mode !== 'TITLE') roomPopover.classList.add('hidden');
+  if (hudDailyPill) {
+    hudDailyPill.classList.toggle('hidden', !dailyMode || activeRoomCode !== '' || state.mode === 'TITLE');
+  }
   if (state.mode === 'GAME_OVER') {
     goScore.textContent = String(state.score);
     goBest.textContent = String(state.bestScore);
     goPerfects.textContent = String(state.perfectCount);
     goLids.textContent = String(state.lidsShattered);
+    updatePostcardPreview();
   }
 }
 
 function startRun() {
   audio.unlock();
-  const seed = activeRoomCode ? roomClient.seed : ((Date.now() ^ 0x5A5A5A) >>> 0);
+  lastPartnerScore = null;
+  const seed = activeRoomCode
+    ? roomClient.seed
+    : (dailyMode ? getDailySeed(getTodayUtcKey()) : ((Date.now() ^ 0x5A5A5A) >>> 0));
   resetRunState(state, seed);
   state.mode = 'PLAYING';
   fx.reset();
@@ -382,6 +484,7 @@ function updateHud() {
     for (let i = 1; i < ghosts.length; i++) {
       if (ghosts[i].score > topGhost.score) topGhost = ghosts[i];
     }
+    lastPartnerScore = topGhost.score;
     hudVersus.classList.remove('hidden');
     vsSelfScore.textContent = String(state.score);
     vsPeerScore.textContent = String(topGhost.score);
@@ -549,11 +652,32 @@ btnResume.addEventListener('click', togglePause);
 btnRestart.addEventListener('click', startRun);
 btnMute.addEventListener('click', toggleMute);
 btnPause.addEventListener('click', togglePause);
+if (btnDaily) {
+  btnDaily.addEventListener('click', () => {
+    audio.unlock();
+    setDailyMode(!dailyMode);
+  });
+}
+if (btnPostcardSave) {
+  btnPostcardSave.addEventListener('click', () => {
+    if (!postcardPreview) return;
+    try {
+      const url = postcardPreview.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'starlight-postcard.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {}
+  });
+}
 
 window.addEventListener('resize', computeViewport);
 
 computeViewport();
 ensureWorldAhead(state);
+renderDailyStrip();
 syncOverlays();
 updateHud();
 
@@ -575,6 +699,10 @@ const loop = createLoop({
       for (let i = 0; i < events.length; i++) {
         if (events[i].type === 'GAME_OVER') {
           saveBestScore(state.bestScore);
+          if (dailyMode && !activeRoomCode) {
+            saveDailyScore(getTodayUtcKey(), state.score);
+            renderDailyStrip();
+          }
           syncOverlays();
         }
       }
@@ -696,4 +824,38 @@ window.__starlight = {
     topY: Math.round(c.topY),
     resolved: c.resolved,
   })),
+  getLanternsScreen: () => (state.lanterns || []).map((l) => ({
+    id: l.id,
+    type: l.type,
+    sx: Math.round(l.x - state.camX),
+    y: Math.round(l.y),
+    hit: l.hit,
+  })),
+  setDailyMode,
+  triggerGameOverPreview: (overrides = {}) => {
+    if (overrides.daily !== undefined) setDailyMode(Boolean(overrides.daily));
+    state.score = overrides.score ?? 2480;
+    state.bestScore = Math.max(state.bestScore, overrides.bestScore ?? 2480);
+    state.perfectCount = overrides.perfectDrops ?? 9;
+    state.lidsShattered = overrides.lidsShattered ?? 4;
+    state.stats = {
+      bellsRung: overrides.bellsRung ?? 3,
+      lanternsRung: overrides.lanternsRung ?? 5,
+      goldenWishHits: overrides.goldenWishHits ?? 2,
+      lidsShattered: overrides.lidsShattered ?? 4,
+      perfectDrops: overrides.perfectDrops ?? 9,
+      maxCombo: overrides.maxCombo ?? 11,
+    };
+    if (overrides.partnerScore !== undefined) lastPartnerScore = overrides.partnerScore;
+    if (dailyMode && !activeRoomCode) {
+      saveDailyScore(getTodayUtcKey(), state.score);
+      renderDailyStrip();
+    }
+    state.mode = 'GAME_OVER';
+    syncOverlays();
+  },
+  setSleighXForTest: (screenX) => {
+    state.sleigh.screenX = screenX;
+    state.sleigh.worldX = state.camX + screenX;
+  },
 };
