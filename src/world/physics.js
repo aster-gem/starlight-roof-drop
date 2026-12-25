@@ -218,6 +218,83 @@ export function updateGiftsAndCollisions(state, dt) {
 
     let hitSomething = false;
 
+    // Upper-sky optional aerial targets (Starlight Lanterns & Wishing Bells)
+    if (Array.isArray(state.lanterns)) {
+      if (!g.hitLanternIds) g.hitLanternIds = [];
+      for (let li = 0; li < state.lanterns.length; li++) {
+        const l = state.lanterns[li];
+        if (l.hit || g.hitLanternIds.includes(l.id)) continue;
+        const dist = Math.hypot(g.x - l.x, g.y - l.y);
+        if (dist <= l.radius + g.radius + 4) {
+          l.hit = true;
+          l.ringTimer = 0.72;
+          g.hitLanternIds.push(l.id);
+
+          if (l.type === 'STARLIGHT_LANTERN') {
+            const pts = 60;
+            state.score += pts;
+            if (state.score > state.bestScore) state.bestScore = state.score;
+            state.feverPips += 1;
+            // Gently dampen relative horizontal velocity toward straight drop
+            g.vx = state.scrollSpeed + (g.vx - state.scrollSpeed) * 0.45;
+            pushEvent(state, 'LANTERN_RUNG', {
+              id: l.id,
+              x: l.x,
+              y: l.y,
+              points: pts,
+              giftType: g.type,
+            });
+            maybeTriggerFever(state);
+          } else if (l.type === 'WISHING_BELL') {
+            if (g.type === 'HEAVY_GOLD') {
+              const pts = 120;
+              l.shattered = true;
+              state.score += pts;
+              if (state.score > state.bestScore) state.bestScore = state.score;
+              state.hitstopTimer = CONSTANTS.HITSTOP_BELL_SHATTER || 0.035;
+              // Pierce straight down un-deflected (ideal Bell -> CLOSED_LID chain!)
+              g.vx = state.scrollSpeed;
+              pushEvent(state, 'BELL_SHATTER_RING', {
+                id: l.id,
+                x: l.x,
+                y: l.y,
+                points: pts,
+                giftType: g.type,
+              });
+            } else {
+              const pts = 60;
+              state.score += pts;
+              if (state.score > state.bestScore) state.bestScore = state.score;
+              // Gentle +40% horizontal nudge toward nearest open chimney below
+              let nearest = null;
+              let bestDx = Infinity;
+              for (let ci = 0; ci < state.chimneys.length; ci++) {
+                const ch = state.chimneys[ci];
+                if (ch.resolved || (ch.type === 'CLOSED_LID' && !ch.lidBroken)) continue;
+                const d = Math.abs(ch.cx - g.x);
+                if (d < bestDx && d < 260) {
+                  bestDx = d;
+                  nearest = ch;
+                }
+              }
+              if (nearest) {
+                const dxToChimney = nearest.cx - g.x;
+                g.vx += dxToChimney * 0.40;
+              }
+              pushEvent(state, 'BELL_RUNG', {
+                id: l.id,
+                x: l.x,
+                y: l.y,
+                points: pts,
+                nudged: Boolean(nearest),
+                giftType: g.type,
+              });
+            }
+          }
+        }
+      }
+    }
+
     for (let j = 0; j < state.chimneys.length; j++) {
       const c = state.chimneys[j];
       if (c.resolved) continue;
