@@ -607,7 +607,7 @@ export function drawSnowbank(ctx, viewport) {
   ctx.stroke();
 }
 
-export function drawLanterns(ctx, state, camX, timeSec = 0) {
+export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
   if (!Array.isArray(state.lanterns) || state.lanterns.length === 0) return;
 
   for (let i = 0; i < state.lanterns.length; i++) {
@@ -619,9 +619,49 @@ export function drawLanterns(ctx, state, camX, timeSec = 0) {
     const pulse = 0.85 + 0.15 * Math.sin(timeSec * 3.8 + l.phase);
     const ringBoost = l.ringTimer > 0 ? (l.ringTimer / 0.72) : 0;
 
+    // Check if the sleigh's camera-space drop stub crosses this aerial target's horizontal catch window
+    let aligned = false;
+    if (!l.hit && state.mode === 'PLAYING' && Array.isArray(cameraArc) && cameraArc.length >= 2) {
+      let arcXAtY = cameraArc[0].x;
+      for (let ai = 1; ai < cameraArc.length; ai++) {
+        if (cameraArc[ai].y >= sy) {
+          arcXAtY = cameraArc[ai].x;
+          break;
+        }
+        arcXAtY = cameraArc[ai].x;
+      }
+      if (Math.abs(arcXAtY - sx) <= (l.radius || 20) + 18) {
+        aligned = true;
+      }
+    }
+
+    // Rung bell damped scale bounce (1.0 -> 1.24 -> 1.0)
+    let scalePop = 1.0;
+    if (l.ringTimer > 0) {
+      const p = clamp(l.ringTimer / 0.72, 0, 1);
+      scalePop = 1.0 + Math.sin(p * Math.PI) * 0.24;
+    }
+
     ctx.save();
     ctx.translate(sx, sy);
+
+    // M10 alignment shimmer highlight ring when drop stub crosses catch window
+    if (aligned) {
+      const sp = 0.72 + 0.28 * Math.sin(timeSec * 8.0 + l.phase);
+      ctx.save();
+      ctx.strokeStyle = l.type === 'WISHING_BELL' ? '#FFF3B0' : '#FFD089';
+      ctx.globalAlpha = sp * 0.92;
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(0, 0, (l.radius || 20) + 9 + (1 - sp) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.rotate(l.swayAngle || 0);
+    ctx.scale(scalePop, scalePop);
 
     // Faint vertical tether cord ascending softly into upper twilight
     const cordGrad = ctx.createLinearGradient(0, -18, 0, -56);
@@ -751,4 +791,34 @@ export function drawLanterns(ctx, state, camX, timeSec = 0) {
 
     ctx.restore();
   }
+}
+
+/**
+ * Subtle dark-spruce foreground corner silhouettes gliding at 1.25x scroll speed
+ * strictly inside the extreme bottom-left/right corners during calm waves.
+ */
+export function drawForegroundPineTips(ctx, state, camX, viewport) {
+  if (state.waveId !== 'QUIET_VILLAGE' && state.waveId !== 'DAWN_BREATHER') return;
+  const viewW = viewport.viewW || state.viewW || 1280;
+  if (viewport.mode === 'portrait' || viewW <= 760) return;
+  const baseY = CONSTANTS.SNOWBANK_Y + 6;
+  const span = viewW + 460;
+  const offset = (camX * 1.25) % span;
+
+  ctx.save();
+  ctx.fillStyle = '#0D2129';
+  const clusters = [0, span * 0.52];
+  for (let i = 0; i < clusters.length; i++) {
+    const cx = viewW + 180 - ((offset + clusters[i]) % span);
+    // Keep strictly outside central gameplay lane
+    if (cx > 140 && cx < viewW - 140) continue;
+    const h = i % 2 === 0 ? 58 : 48;
+    ctx.beginPath();
+    ctx.moveTo(cx, baseY - h);
+    ctx.lineTo(cx + 28, baseY);
+    ctx.lineTo(cx - 28, baseY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
