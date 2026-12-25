@@ -17,6 +17,7 @@ import {
   predictDropImpact,
   ensureWorldAhead,
   predictCameraArcPoints,
+  spawnLanternIfRoom,
 } from './world/index.js';
 import {
   createFxController,
@@ -674,4 +675,25 @@ window.__starlight = {
     state.prevCamX = 0;
   },
   setScoreForTest: (sc) => { state.score = sc; updateHud(); },
+  triggerShootingStar: (opts) => fx.triggerShootingStar(opts),
+  triggerChimneyGlow: (idx = 0) => {
+    const ch = state.chimneys[idx];
+    if (ch) {
+      ch.glowTimer = 0.62;
+      fx.triggerSnowCapPuff(ch.cx, ch.topY, 9);
+    }
+  },
+  spawnLanternForTest: (type, screenX, y) => {
+    return spawnLanternIfRoom(state, type, state.camX + screenX, y);
+  },
+  triggerBellShockwaveForTest: (screenX, y) => {
+    fx.stepFx([{ type: 'BELL_SHATTER_RING', x: state.camX + screenX, y, points: 120 }], state, 0.016);
+  },
+  getChimneysScreen: () => state.chimneys.map((c, i) => ({
+    i,
+    type: c.type,
+    sx: Math.round(c.cx - state.camX),
+    topY: Math.round(c.topY),
+    resolved: c.resolved,
+  })),
 };
