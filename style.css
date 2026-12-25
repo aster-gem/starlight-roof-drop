@@ -610,3 +610,146 @@ html, body {
   fill: var(--star-gold);
   filter: drop-shadow(0 0 4px rgba(255, 224, 102, 0.75));
 }
+
+/* M10 — Daily Challenge Toggle Pill, History Strip & Postcard Finale Card */
+.title-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.title-actions .title-play {
+  margin-top: 0;
+}
+.daily-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 230, 192, 0.55);
+  background: rgba(11, 16, 38, 0.62);
+  color: var(--aurora-mint);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.15s, background 0.18s, border-color 0.18s;
+}
+.daily-pill svg {
+  width: 15px;
+  height: 15px;
+}
+.daily-pill.active {
+  background: rgba(92, 230, 192, 0.24);
+  border-color: var(--star-gold);
+  color: var(--star-gold);
+  box-shadow: 0 0 18px rgba(92, 230, 192, 0.35);
+}
+.daily-pill:active {
+  transform: scale(0.96);
+}
+.daily-strip {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.daily-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(11, 16, 38, 0.56);
+  border: 1px solid rgba(238, 244, 250, 0.18);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(238, 244, 250, 0.72);
+}
+.daily-chip strong {
+  font-size: 11px;
+  color: var(--star-gold);
+}
+.daily-chip.today {
+  border-color: var(--aurora-mint);
+}
+.hud-daily-pill {
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--aurora-mint);
+  background: rgba(11, 16, 38, 0.58);
+  border: 1px solid rgba(92, 230, 192, 0.45);
+}
+.gameover-card {
+  width: min(92vw, 480px);
+  padding: 20px 22px;
+  gap: 10px;
+}
+.postcard-preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 224, 102, 0.52);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  background: #0E1530;
+}
+.go-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.go-actions .primary-btn {
+  margin-top: 0;
+  padding: 11px 36px;
+}
+.icon-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 102, 0.58);
+  background: rgba(255, 224, 102, 0.14);
+  color: var(--star-gold);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+.icon-pill-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.icon-pill-btn:hover {
+  background: rgba(255, 224, 102, 0.24);
+}
+@media (max-width: 600px) {
+  .title-frameless {
+    padding-top: max(54px, 8vh);
+  }
+  .title-actions {
+    margin-top: 8px;
+    gap: 8px;
+  }
+  .title-play {
+    margin-top: 0;
+    padding: 11px 36px;
+  }
+  .daily-strip {
+    margin-top: 4px;
+  }
+  .gameover-card {
+    width: min(94vw, 370px);
+    padding: 16px 14px;
+  }
+  .stats-grid {
+    gap: 8px 18px;
+  }
+}
