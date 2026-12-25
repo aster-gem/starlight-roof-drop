@@ -105,14 +105,16 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
   if (c.glowTimer > 0) {
     const gNorm = clamp(c.glowTimer / 0.65, 0, 1);
     ctx.save();
-    // Rising soft amber hearth bloom illuminating the snow rim & flue mouth
-    const hearthGrad = ctx.createRadialGradient(cx, topY + 4, 4, cx, topY - 12, c.outerW * 0.88);
-    hearthGrad.addColorStop(0, `rgba(255, 224, 130, ${(gNorm * 0.92).toFixed(3)})`);
-    hearthGrad.addColorStop(0.38, `rgba(255, 168, 72, ${(gNorm * 0.58).toFixed(3)})`);
+    // Smooth circular radial amber hearth bloom fading cleanly to alpha = 0 at rim
+    const rOuter = c.outerW * 0.95;
+    const hearthGrad = ctx.createRadialGradient(cx, topY + 2, 2, cx, topY + 2, rOuter);
+    hearthGrad.addColorStop(0, `rgba(255, 232, 148, ${(gNorm * 0.88).toFixed(3)})`);
+    hearthGrad.addColorStop(0.35, `rgba(255, 174, 78, ${(gNorm * 0.44).toFixed(3)})`);
+    hearthGrad.addColorStop(0.72, `rgba(255, 136, 56, ${(gNorm * 0.14).toFixed(3)})`);
     hearthGrad.addColorStop(1, 'rgba(255, 130, 48, 0)');
     ctx.fillStyle = hearthGrad;
     ctx.beginPath();
-    ctx.ellipse(cx, topY - 6, c.outerW * 0.88, 44, 0, 0, Math.PI * 2);
+    ctx.arc(cx, topY + 2, rOuter, 0, Math.PI * 2);
     ctx.fill();
 
     // Warm interior hearth lip inside flue opening
@@ -603,4 +605,150 @@ export function drawSnowbank(ctx, viewport) {
   ctx.moveTo(-40, CONSTANTS.SNOWBANK_Y);
   ctx.lineTo(viewW + 40, CONSTANTS.SNOWBANK_Y);
   ctx.stroke();
+}
+
+export function drawLanterns(ctx, state, camX, timeSec = 0) {
+  if (!Array.isArray(state.lanterns) || state.lanterns.length === 0) return;
+
+  for (let i = 0; i < state.lanterns.length; i++) {
+    const l = state.lanterns[i];
+    if (l.shattered && l.ringTimer <= 0) continue;
+    const sx = l.x - camX;
+    if (sx < -80 || sx > state.viewW + 80) continue;
+    const sy = l.y;
+    const pulse = 0.85 + 0.15 * Math.sin(timeSec * 3.8 + l.phase);
+    const ringBoost = l.ringTimer > 0 ? (l.ringTimer / 0.72) : 0;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(l.swayAngle || 0);
+
+    // Faint vertical tether cord ascending softly into upper twilight
+    const cordGrad = ctx.createLinearGradient(0, -18, 0, -56);
+    cordGrad.addColorStop(0, 'rgba(18, 25, 43, 0.78)');
+    cordGrad.addColorStop(1, 'rgba(18, 25, 43, 0)');
+    ctx.strokeStyle = cordGrad;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(0, -56);
+    ctx.stroke();
+
+    if (l.type === 'STARLIGHT_LANTERN') {
+      // Soft peach-amber radial halo fading cleanly to 0
+      const hr = (46 + ringBoost * 24) * pulse;
+      const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, hr);
+      halo.addColorStop(0, `rgba(255, 224, 150, ${(0.56 + ringBoost * 0.34).toFixed(3)})`);
+      halo.addColorStop(0.45, `rgba(255, 184, 108, ${(0.22 + ringBoost * 0.18).toFixed(3)})`);
+      halo.addColorStop(1, 'rgba(255, 184, 108, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, hr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fade slightly if already rung
+      ctx.globalAlpha = l.hit ? Math.max(0.35, 0.35 + ringBoost * 0.65) : 1;
+
+      // Vertical paper lantern body
+      ctx.fillStyle = '#FFD089';
+      ctx.strokeStyle = '#5B3A29';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner warm pulsing flame core
+      const fg = ctx.createRadialGradient(0, 1, 1, 0, 1, 11);
+      fg.addColorStop(0, '#FFFFFF');
+      fg.addColorStop(0.55, '#FFF0B8');
+      fg.addColorStop(1, 'rgba(255, 184, 92, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, 1, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Horizontal paper ribs
+      ctx.strokeStyle = 'rgba(91, 58, 41, 0.38)';
+      ctx.lineWidth = 1;
+      for (const ry of [-6, 0, 6]) {
+        const rw = ry === 0 ? 11.5 : 9.8;
+        ctx.beginPath();
+        ctx.moveTo(-rw, ry);
+        ctx.quadraticCurveTo(0, ry + 2.2, rw, ry);
+        ctx.stroke();
+      }
+
+      // Top/bottom dark timber caps + hanging tassel
+      ctx.fillStyle = '#1B2438';
+      ctx.fillRect(-7, -18, 14, 3.5);
+      ctx.fillRect(-6, 14.5, 12, 3);
+      ctx.strokeStyle = '#E84A5F';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 17.5);
+      ctx.lineTo(0, 26);
+      ctx.stroke();
+    } else {
+      // WISHING_BELL — bright silver-gold halo fading cleanly to 0
+      const hr = (48 + ringBoost * 32) * pulse;
+      const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, hr);
+      halo.addColorStop(0, `rgba(255, 246, 196, ${(0.62 + ringBoost * 0.32).toFixed(3)})`);
+      halo.addColorStop(0.45, `rgba(195, 228, 255, ${(0.20 + ringBoost * 0.16).toFixed(3)})`);
+      halo.addColorStop(1, 'rgba(255, 243, 176, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, hr, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!l.shattered) {
+        ctx.globalAlpha = l.hit ? Math.max(0.4, 0.4 + ringBoost * 0.6) : 1;
+
+        // Bell hanging crown loop
+        ctx.strokeStyle = '#FFF3B0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -16, 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Classic silver-gold flared bell silhouette
+        const bellGrad = ctx.createLinearGradient(-14, -12, 14, 14);
+        bellGrad.addColorStop(0, '#FFFFFF');
+        bellGrad.addColorStop(0.45, '#FFF3B0');
+        bellGrad.addColorStop(1, '#D4A843');
+        ctx.fillStyle = bellGrad;
+        ctx.strokeStyle = '#2A334A';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.bezierCurveTo(10, -13, 10, 4, 16, 11);
+        ctx.lineTo(-16, 11);
+        ctx.bezierCurveTo(-10, 4, -10, -13, 0, -13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Rim lip highlight & clapper dot
+        ctx.fillStyle = '#FFE066';
+        ctx.beginPath();
+        ctx.roundRect(-16.5, 9, 33, 4, 2);
+        ctx.fill();
+        ctx.fillStyle = '#1B2438';
+        ctx.beginPath();
+        ctx.arc(0, 15.5, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp subtle vertical shine glint
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-4, -7);
+        ctx.quadraticCurveTo(-6, 1, -8, 6);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
 }
