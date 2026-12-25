@@ -1,0 +1,365 @@
+/**
+ * src/world/physics.js — Exact gift trajectory prediction, camera-space guide arc,
+ * gift spawning, collisions, scoring, and flying lid debris.
+ */
+
+import {
+  CONSTANTS,
+  GIFT_SPECS,
+  CHIMNEY_SPECS,
+  lerp,
+  getWaveAtTime,
+  stepGiftPhysics,
+} from '../core.js';
+import { getNextId, getRoofTopYAt, hasUpcomingClosedLid } from './generator.js';
+
+function pushEvent(state, type, payload = null) {
+  state.events.push(payload ? { type, ...payload } : { type });
+}
+
+export function getScoreMultiplier(state) {
+  const comboMult = 1 + Math.min(4, Math.floor(state.combo / 3));
+  const feverMult = state.feverActive ? CONSTANTS.FEVER_SCORE_MULT : 1;
+  return comboMult * feverMult;
+}
+
+export function loseLife(state, x, y, reason) {
+  if (state.lives <= 0 || state.mode !== 'PLAYING') return;
+  state.lives -= 1;
+  state.combo = 0;
+  pushEvent(state, 'LIFE_LOST', { x, y, lives: state.lives, reason });
+  if (state.lives <= 0) {
+    state.mode = 'GAME_OVER';
+    if (state.score > state.bestScore) state.bestScore = state.score;
+    pushEvent(state, 'GAME_OVER', { score: state.score, bestScore: state.bestScore });
+  }
+}
+
+function maybeTriggerFever(state) {
+  if (state.feverActive) return;
+  if (state.feverPips >= CONSTANTS.FEVER_PIPS_NEEDED) {
+    state.feverActive = true;
+    state.feverTimer = CONSTANTS.FEVER_DURATION;
+    state.feverPips = 0;
+    state.windTarget = 0;
+    state.windTelegraphTimer = 0;
+    state.expressRemaining = 3;
+    pushEvent(state, 'FEVER_START', { duration: CONSTANTS.FEVER_DURATION });
+  }
+}
+
+/**
+ * Computes the TRUE world-space impact point using the exact `stepGiftPhysics`
+ * integrator. Used SOLELY for diegetic chimney catch-window lock-on glow!
+ */
+export function predictDropImpact(state, giftType = null) {
+  const type = giftType || (state.inputState.forgeReady ? 'HEAVY_GOLD' : state.nextGiftType);
+  const spec = GIFT_SPECS[type] || GIFT_SPECS.STANDARD_RED;
+
+  const body = {
+    x: state.sleigh.worldX,
+    y: CONSTANTS.RELEASE_Y,
+    vx: state.scrollSpeed + state.sleigh.vx * CONSTANTS.K_INHERIT,
+    vy: CONSTANTS.VY0,
+  };
+
+  const dt = CONSTANTS.FIXED_DT;
+  const maxSteps = 120;
+
+  let hitChimney = null;
+  let hitType = 'GROUND';
+  let isPerfectZone = false;
+  let impactY = CONSTANTS.GROUND_Y;
+  let impactWorldX = body.x;
+  let flightTime = 0;
+
+  for (let step = 1; step <= maxSteps; step++) {
+    const prevX = body.x;
+    const prevY = body.y;
+    stepGiftPhysics(body, spec, state.scrollSpeed, state.windAccel, dt);
+    flightTime = step * dt;
+
+    let crossedChimney = false;
+    for (let i = 0; i < state.chimneys.length; i++) {
+      const c = state.chimneys[i];
+      if (c.resolved) continue;
+      if (prevY <= c.topY && body.y >= c.topY) {
+        const frac = (c.topY - prevY) / Math.max(0.0001, body.y - prevY);
+        const crossX = lerp(prevX, body.x, frac);
+        const catchHalf = c.type === 'CLOSED_LID' && !c.lidBroken
+          ? c.openW * 0.5
+          : c.openW * 0.5 + c.rimForgiveness;
+
+        if (Math.abs(crossX - c.cx) <= catchHalf) {
+          impactWorldX = crossX;
+          impactY = c.topY;
+          hitChimney = c;
+          hitType = (c.type === 'CLOSED_LID' && !c.lidBroken) ? 'CLOSED_LID' : 'CHIMNEY';
+          isPerfectZone = Math.abs(crossX - c.cx) <= c.openW * 0.22;
+          crossedChimney = true;
+          break;
+        }
+      }
+    }
+    if (crossedChimney) break;
+
+    const surfaceY = getRoofTopYAt(state, body.x);
+    if (body.y >= surfaceY) {
+      const frac = (surfaceY - prevY) / Math.max(0.0001, body.y - prevY);
+      impactWorldX = lerp(prevX, body.x, frac);
+      impactY = surfaceY;
+      hitType = surfaceY < CONSTANTS.GROUND_Y - 1 ? 'ROOF' : 'GROUND';
+      break;
+    }
+
+    impactWorldX = body.x;
+    impactY = body.y;
+  }
+
+  return {
+    giftType: type,
+    impactWorldX,
+    impactY,
+    hitChimneyId: hitChimney ? hitChimney.id : null,
+    hitType,
+    isPerfectZone,
+    flightTime,
+  };
+}
+
+/**
+ * Computes the EXACT camera-space dotted guide stub directly beneath the sleigh.
+ * Matches what real falling gifts visually trace on screen (straight down in calm air,
+ * cleanly bent by windAccel & sleigh.vx * K_INHERIT — NEVER a false world-space forward curve!).
+ */
+export function predictCameraArcPoints(state, giftType = null, maxDuration = 0.55) {
+  const type = giftType || (state.inputState.forgeReady ? 'HEAVY_GOLD' : state.nextGiftType);
+  const spec = GIFT_SPECS[type] || GIFT_SPECS.STANDARD_RED;
+
+  let sx = state.sleigh.screenX;
+  let sy = CONSTANTS.RELEASE_Y;
+  let vxRel = state.sleigh.vx * CONSTANTS.K_INHERIT;
+  let vy = CONSTANTS.VY0;
+  const dt = CONSTANTS.FIXED_DT;
+  const steps = Math.min(90, Math.ceil(maxDuration / dt));
+  const points = [{ x: sx, y: sy }];
+
+  for (let i = 1; i <= steps; i++) {
+    vxRel += state.windAccel * spec.windSens * dt;
+    vxRel *= Math.exp(-CONSTANTS.AIR_DRAG * dt);
+    vy += spec.gravity * dt;
+    sx += vxRel * dt;
+    sy += vy * dt;
+    if (sy > CONSTANTS.CHIMNEY_MAX_Y + 40) break;
+    points.push({ x: sx, y: sy });
+  }
+  return points;
+}
+
+export function spawnGift(state, giftType) {
+  const spec = GIFT_SPECS[giftType] || GIFT_SPECS.STANDARD_RED;
+  const gift = {
+    id: getNextId(state),
+    type: spec.type,
+    x: state.sleigh.worldX,
+    y: CONSTANTS.RELEASE_Y,
+    prevX: state.sleigh.worldX,
+    prevY: CONSTANTS.RELEASE_Y,
+    vx: state.scrollSpeed + state.sleigh.vx * CONSTANTS.K_INHERIT,
+    vy: CONSTANTS.VY0,
+    radius: spec.radius,
+    rot: 0,
+    vRot: state.sleigh.vx * 0.006 + (spec.type === 'HEAVY_GOLD' ? 0.8 : -0.4),
+    alive: true,
+    bounced: false,
+  };
+  state.gifts.push(gift);
+  state.dropCount += 1;
+  state.sleigh.recoilPulse = 1.0;
+
+  if (spec.type === 'STAR_ORNAMENT') {
+    state.nextGiftType = 'STANDARD_RED';
+    state.starPending = false;
+  } else {
+    const { wave } = getWaveAtTime(state.elapsedSec);
+    if (wave.starEveryN > 0 && state.dropCount % wave.starEveryN === 0) {
+      if (!hasUpcomingClosedLid(state, 420)) {
+        state.nextGiftType = 'STAR_ORNAMENT';
+        state.starPending = false;
+      } else {
+        state.starPending = true;
+      }
+    } else if (state.starPending && !hasUpcomingClosedLid(state, 420)) {
+      state.nextGiftType = 'STAR_ORNAMENT';
+      state.starPending = false;
+    }
+  }
+
+  pushEvent(state, 'GIFT_DROPPED', {
+    id: gift.id,
+    giftType: gift.type,
+    x: gift.x,
+    y: gift.y,
+  });
+  return gift;
+}
+
+export function updateGiftsAndCollisions(state, dt) {
+  let w = 0;
+  for (let i = 0; i < state.gifts.length; i++) {
+    const g = state.gifts[i];
+    if (!g.alive) continue;
+
+    g.prevX = g.x;
+    g.prevY = g.y;
+    const spec = GIFT_SPECS[g.type] || GIFT_SPECS.STANDARD_RED;
+    stepGiftPhysics(g, spec, state.scrollSpeed, state.windAccel, dt);
+    g.rot += g.vRot * dt;
+
+    let hitSomething = false;
+
+    for (let j = 0; j < state.chimneys.length; j++) {
+      const c = state.chimneys[j];
+      if (c.resolved) continue;
+
+      if (g.prevY <= c.topY && g.y >= c.topY) {
+        const frac = (c.topY - g.prevY) / Math.max(0.0001, g.y - g.prevY);
+        const crossX = lerp(g.prevX, g.x, frac);
+        const dx = Math.abs(crossX - c.cx);
+
+        if (c.type === 'CLOSED_LID' && !c.lidBroken) {
+          if (dx <= c.openW * 0.5 + g.radius * 0.25) {
+            if (g.type === 'HEAVY_GOLD') {
+              c.lidBroken = true;
+              c.resolved = true;
+              c.glowTimer = 0.6;
+              state.lidsShattered += 1;
+              state.consecutiveMisses = 0;
+              state.combo += 1;
+              if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+              const pts = Math.round(CHIMNEY_SPECS.CLOSED_LID.shatterScore * getScoreMultiplier(state));
+              state.score += pts;
+              if (state.score > state.bestScore) state.bestScore = state.score;
+              state.hitstopTimer = CONSTANTS.HITSTOP_SHATTER;
+
+              state.debris.push({
+                id: getNextId(state),
+                kind: 'LID',
+                x: c.cx,
+                y: c.topY - 6,
+                prevX: c.cx,
+                prevY: c.topY - 6,
+                vx: state.scrollSpeed * 0.55 + (state.rng.next() < 0.5 ? -160 : 190),
+                vy: -360,
+                rot: 0,
+                vRot: (state.rng.next() < 0.5 ? -1 : 1) * 9.5,
+                w: c.outerW * 0.92,
+                h: 12,
+                life: 1.4,
+              });
+
+              pushEvent(state, 'LID_SHATTERED', { x: c.cx, y: c.topY, points: pts, chimneyId: c.id });
+              g.alive = false;
+              hitSomething = true;
+              break;
+            } else {
+              c.bounceTimer = 0.35;
+              g.alive = false;
+              hitSomething = true;
+              pushEvent(state, 'LID_BLOCKED', { x: crossX, y: c.topY, chimneyId: c.id, giftType: g.type });
+              loseLife(state, crossX, c.topY, 'CLOSED_LID');
+              break;
+            }
+          }
+          continue;
+        }
+
+        const catchHalf = c.openW * 0.5 + c.rimForgiveness;
+        if (dx <= catchHalf) {
+          c.resolved = true;
+          c.glowTimer = 0.65;
+          state.consecutiveMisses = 0;
+          state.combo += 1;
+          if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+          const isPerfect = dx <= c.openW * 0.22;
+          let base = c.baseScore * spec.scoreMult;
+          if (isPerfect) {
+            base *= 1.5;
+            state.perfectCount += 1;
+            state.feverPips += 1;
+          }
+          const pts = Math.round(base * getScoreMultiplier(state));
+          state.score += pts;
+          if (state.score > state.bestScore) state.bestScore = state.score;
+
+          if (c.type === 'GOLDEN_WISH') {
+            state.sparks += 1;
+            state.feverPips += 2;
+            if (state.sparks >= CONSTANTS.SPARKS_PER_LIFE) {
+              state.sparks = 0;
+              if (state.lives < CONSTANTS.MAX_LIVES) {
+                state.lives += 1;
+                pushEvent(state, 'LIFE_RESTORED', { x: c.cx, y: c.topY, lives: state.lives });
+              }
+            }
+            if (!hasUpcomingClosedLid(state, 420)) {
+              state.nextGiftType = 'STAR_ORNAMENT';
+            }
+          }
+
+          pushEvent(state, isPerfect ? 'PERFECT_DROP' : 'GIFT_SCORED', {
+            x: c.cx,
+            y: c.topY,
+            points: pts,
+            combo: state.combo,
+            chimneyType: c.type,
+            giftType: g.type,
+          });
+
+          maybeTriggerFever(state);
+          g.alive = false;
+          hitSomething = true;
+          break;
+        }
+      }
+    }
+
+    if (hitSomething) continue;
+
+    const roofY = getRoofTopYAt(state, g.x);
+    if (g.y + g.radius * 0.5 >= roofY) {
+      g.alive = false;
+      if (g.type === 'STAR_ORNAMENT') {
+        state.combo = 0;
+        pushEvent(state, 'ORNAMENT_SHATTER', { x: g.x, y: roofY });
+      } else {
+        pushEvent(state, 'ROOF_THUD', { x: g.x, y: roofY, giftType: g.type });
+      }
+      continue;
+    }
+
+    if (g.y < CONSTANTS.SNOWBANK_Y + 80) {
+      state.gifts[w++] = g;
+    }
+  }
+  state.gifts.length = w;
+}
+
+export function updateDebris(state, dt) {
+  let w = 0;
+  for (let i = 0; i < state.debris.length; i++) {
+    const d = state.debris[i];
+    d.prevX = d.x;
+    d.prevY = d.y;
+    d.vy += 980 * dt;
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.rot += d.vRot * dt;
+    d.life -= dt;
+    if (d.life > 0 && d.y < CONSTANTS.SNOWBANK_Y + 120) {
+      state.debris[w++] = d;
+    }
+  }
+  state.debris.length = w;
+}
