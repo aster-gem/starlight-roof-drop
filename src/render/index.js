@@ -1,14 +1,14 @@
 /**
  * src/render/index.js — Render pipeline composer
  * Layers: Sky/Aurora/Moon -> Pines -> Chimneys -> Houses -> Snowbank
- *         -> Camera-space guide stub -> Gifts/Debris -> Sleigh/Scarf/Trail -> FX/Snow -> Fever vignette
+ *         -> Camera-space guide stub -> Gifts/Debris -> Ghost Sleighs -> Sleigh/Scarf/Trail -> FX/Snow -> Fever vignette
  */
 
 import { PALETTE, GIFT_SPECS, lerp } from '../core.js';
 import { createFxController } from './fx.js';
 import { drawSkyAndBackdrop } from './sky.js';
 import { drawVillage, drawSnowbank } from './village.js';
-import { drawAsterSleigh, drawCameraGuideStub } from './sleigh.js';
+import { drawAsterSleigh, drawGhostSleigh, drawCameraGuideStub } from './sleigh.js';
 
 function drawGiftsAndDebris(ctx, state, camX, alpha) {
   for (let i = 0; i < state.gifts.length; i++) {
@@ -77,7 +77,7 @@ function drawGiftsAndDebris(ctx, state, camX, alpha) {
   }
 }
 
-export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = null, cameraArc = null) {
+export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = null, cameraArc = null, ghosts = null) {
   const { dpr, scale, worldTopY, worldBottomY, viewW, cssW, cssH } = viewport;
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -97,6 +97,21 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   drawGiftsAndDebris(ctx, state, camX, alpha);
   fx.drawTrail(ctx);
   fx.drawFeverRings(ctx);
+
+  // Remote partner Ghost Sleighs (drawn behind local Aster sleigh for foreground clarity)
+  if (ghosts && ghosts.length > 0) {
+    let topGhostScore = -1;
+    for (let i = 0; i < ghosts.length; i++) {
+      if (ghosts[i].score > topGhostScore) topGhostScore = ghosts[i].score;
+    }
+    const timeSec = state.elapsedSec + state.titleTime;
+    for (let i = 0; i < ghosts.length; i++) {
+      const g = ghosts[i];
+      const ghostLeading = g.score > state.score && g.score >= topGhostScore;
+      drawGhostSleigh(ctx, g, timeSec, ghostLeading, viewW);
+    }
+  }
+
   drawAsterSleigh(ctx, state, alpha, fx);
   fx.drawWorldFx(ctx, camX);
   fx.drawSnowAndConfetti(ctx, state);
