@@ -231,6 +231,38 @@ export function clamp(v, lo, hi) {
 /**
  * Deterministic Mulberry32 PRNG (no Math.random anywhere).
  */
+/**
+ * Daily Challenge UTC date key (YYYYMMDD) & deterministic Mulberry32 seed.
+ */
+export function getTodayUtcKey(date = new Date()) {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+
+export function getDailySeed(dateInput = getTodayUtcKey()) {
+  const clean = String(dateInput || '').replace(/[^0-9]/g, '').slice(0, 8) || '20261225';
+  let h = 2166136261 >>> 0;
+  const s = `DAILY:${clean}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0) || 1;
+}
+
+export function createRunStats() {
+  return {
+    bellsRung: 0,
+    lanternsRung: 0,
+    goldenWishHits: 0,
+    lidsShattered: 0,
+    perfectDrops: 0,
+    maxCombo: 0,
+  };
+}
+
 export function createRng(seed = 20261225) {
   let s = (seed >>> 0) || 1;
   return {
@@ -463,6 +495,7 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     consecutiveMisses: 0,
     perfectCount: 0,
     lidsShattered: 0,
+    stats: createRunStats(),
 
     // World entities
     houses: [],
@@ -551,6 +584,7 @@ export function resetRunState(state, seed = null) {
   state.consecutiveMisses = 0;
   state.perfectCount = 0;
   state.lidsShattered = 0;
+  state.stats = createRunStats();
 
   state.houses.length = 0;
   state.chimneys.length = 0;
