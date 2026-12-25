@@ -341,6 +341,33 @@ export function createAudioSynth() {
             tone(241, 0.16, 'triangle', 0.14, 175, 0.01);
             break;
 
+          case 'LANTERN_RUNG': {
+            const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
+            const root = info.melodyHz || (523.25 * (state.feverActive ? 2 : 1));
+            const fifth = root * 1.498;
+            tone(fifth, 0.34, 'sine', 0.19);
+            tone(fifth * 2.0, 0.22, 'sine', 0.08, null, 0.015);
+            break;
+          }
+
+          case 'BELL_RUNG': {
+            const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
+            const root = info.melodyHz || (523.25 * (state.feverActive ? 2 : 1));
+            const ninth = root * 2.245;
+            tone(root * 1.498, 0.36, 'triangle', 0.18);
+            tone(ninth, 0.38, 'sine', 0.14, null, 0.025);
+            break;
+          }
+
+          case 'BELL_SHATTER_RING': {
+            const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
+            const root = info.melodyHz || (523.25 * (state.feverActive ? 2 : 1));
+            tone(root * 1.498, 0.42, 'triangle', 0.22);
+            tone(root * 2.245, 0.48, 'sine', 0.18, null, 0.02);
+            noiseBurst(0.18, 2200, 1.1, 0.16);
+            break;
+          }
+
           case 'ORNAMENT_SHATTER':
             // Staggered crystal micro-pings
             tone(2480, 0.10, 'sine', 0.11, 2100);
