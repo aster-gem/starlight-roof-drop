@@ -1,6 +1,6 @@
 /**
  * src/render/sky.js — Twilight sky, TRUE transparent crescent moon (offscreen destination-out),
- * smooth multi-curtain Aurora Borealis, mountain ridges, and layered snowy pines.
+ * smooth multi-curtain Aurora Borealis, periodic shooting stars, mountain ridges, and layered snowy pines.
  */
 
 import { CONSTANTS, PALETTE, clamp } from '../core.js';
@@ -196,6 +196,11 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
     fever ? 'rgba(92,230,192,0.28)' : 'rgba(92,230,192,0.14)',
     clamp((fever ? 0.85 : 0.55) + auroraBoost * 0.2, 0, 1)
   );
+
+  // Graceful periodic wish-bearing shooting stars streaking across the aurora sky
+  if (fx && typeof fx.drawShootingStars === 'function') {
+    fx.drawShootingStars(ctx);
+  }
 
   // TRUE transparent crescent moon with warm ice halo
   const moonX = viewW * 0.80;
