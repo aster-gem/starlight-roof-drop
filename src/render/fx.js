@@ -1,5 +1,6 @@
 /**
- * src/render/fx.js — Multi-depth snow bokeh, wind-bent billowing chimney smoke,
+ * src/render/fx.js — Multi-depth snow bokeh, periodic wish-bearing shooting stars,
+ * wind-bent billowing chimney smoke, gentle bouncy snow-cap puffs on score,
  * golden bell-sparkle trail, Fever ribbon confetti + rising golden embers,
  * harmonic FEVER_START ring burst, hitstop-safe damped shake, particles, and floaters.
  */
@@ -16,6 +17,7 @@ export function createFxController(seed = 9001) {
   const embers = [];
   const rings = [];
   const snow = [];
+  const shootingStars = [];
 
   for (let i = 0; i < 64; i++) {
     const depth = rng.range(0.35, 1.0);
@@ -44,6 +46,24 @@ export function createFxController(seed = 9001) {
   let smokeAcc = 0;
   let emberAcc = 0;
   let feverPulsePhase = 0;
+  let nextShootingStarTimer = 3.2;
+
+  function spawnShootingStar(viewW = 1280, worldTopY = 0, customOpts = null) {
+    const startX = customOpts?.x ?? rng.range(viewW * 0.28, viewW * 0.94);
+    const startY = customOpts?.y ?? (worldTopY + rng.range(24, 130));
+    const speed = customOpts?.speed ?? rng.range(420, 560);
+    const angle = customOpts?.angle ?? rng.range(Math.PI * 0.74, Math.PI * 0.83); // Graceful diagonal left-downward
+    shootingStars.push({
+      x: startX,
+      y: startY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      tailLen: customOpts?.tailLen ?? rng.range(115, 165),
+      life: customOpts?.life ?? 1.05,
+      maxLife: customOpts?.life ?? 1.05,
+      color: rng.next() < 0.35 ? PALETTE.auroraMint : '#FFF3B0',
+    });
+  }
 
   function spawnBurst(x, y, count, color, speedMin, speedMax, sizeMin, sizeMax, lifeMin, lifeMax) {
     for (let i = 0; i < count; i++) {
@@ -59,6 +79,23 @@ export function createFxController(seed = 9001) {
         life: rng.range(lifeMin, lifeMax),
         maxLife: lifeMax,
         gravity: 420,
+      });
+    }
+  }
+
+  function spawnSnowCapPuff(x, y, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const spread = rng.range(-26, 26);
+      particles.push({
+        x: x + spread * 0.45,
+        y: y - 1,
+        vx: spread * 1.9,
+        vy: -rng.range(42, 95),
+        size: rng.range(3.5, 6.2),
+        color: PALETTE.snow,
+        life: rng.range(0.45, 0.75),
+        maxLife: 0.75,
+        gravity: 210,
       });
     }
   }
@@ -81,6 +118,8 @@ export function createFxController(seed = 9001) {
       smoke.length = 0;
       embers.length = 0;
       rings.length = 0;
+      shootingStars.length = 0;
+      nextShootingStarTimer = 3.2;
       shakeAmp = 0;
       shakeTime = 0;
       auroraFlash = 0;
@@ -91,6 +130,13 @@ export function createFxController(seed = 9001) {
     stepFx(events, state, dt) {
       const safeDt = clamp(dt, 0, CONSTANTS.MAX_FRAME_DT);
       feverPulsePhase += safeDt * 3.8;
+
+      // Periodic graceful wish-bearing shooting stars
+      nextShootingStarTimer -= safeDt;
+      if (nextShootingStarTimer <= 0) {
+        spawnShootingStar(state.viewW || 1280, state.viewportMode === 'portrait' ? -220 : 0);
+        nextShootingStarTimer = state.feverActive ? rng.range(2.6, 4.4) : rng.range(5.8, 9.2);
+      }
 
       // Ambient parallax snow bokeh
       const windX = state.windAccel * 2.4 + (state.windTelegraphTimer > 0 ? state.windDir * 95 : 0);
@@ -191,10 +237,12 @@ export function createFxController(seed = 9001) {
               break;
             case 'GIFT_SCORED':
               spawnBurst(ev.x, ev.y, 12, PALETTE.starGold, 45, 160, 2.5, 5, 0.35, 0.7);
+              spawnSnowCapPuff(ev.x, ev.y, 7);
               addFloater(ev.x, ev.y - 26, `+${ev.points}`, PALETTE.snow, 1.0);
               break;
             case 'PERFECT_DROP':
               spawnBurst(ev.x, ev.y, 22, PALETTE.auroraMint, 75, 230, 3, 6, 0.45, 0.85);
+              spawnSnowCapPuff(ev.x, ev.y, 10);
               addFloater(ev.x, ev.y - 34, `✦ +${ev.points}`, PALETTE.starGold, 1.28);
               auroraFlash = Math.max(auroraFlash, 0.45);
               break;
@@ -244,6 +292,16 @@ export function createFxController(seed = 9001) {
       hitFlash = Math.max(0, hitFlash - safeDt * 3.5);
 
       let w = 0;
+      for (let i = 0; i < shootingStars.length; i++) {
+        const st = shootingStars[i];
+        st.x += st.vx * safeDt;
+        st.y += st.vy * safeDt;
+        st.life -= safeDt;
+        if (st.life > 0) shootingStars[w++] = st;
+      }
+      shootingStars.length = w;
+
+      w = 0;
       for (let i = 0; i < smoke.length; i++) {
         const sm = smoke[i];
         sm.vx += (state.windAccel * 1.15 - sm.vx * 0.45) * safeDt;
@@ -330,6 +388,14 @@ export function createFxController(seed = 9001) {
       spawnHarmonicRings(sx, sy);
     },
 
+    triggerShootingStar(opts = null) {
+      spawnShootingStar(1280, 0, opts);
+    },
+
+    triggerSnowCapPuff(x, y, count = 8) {
+      spawnSnowCapPuff(x, y, count);
+    },
+
     triggerGhostEvent(pkt) {
       if (!pkt) return;
       const sx = pkt.x || 260;
@@ -339,6 +405,51 @@ export function createFxController(seed = 9001) {
         rings.push({ x: sx, y: sy, r: 10, maxR: 84, life: 0.55, maxLife: 0.55, color: tint });
       } else if (pkt.eventType === 'FEVER_START') {
         rings.push({ x: sx, y: sy, r: 14, maxR: 130, life: 0.72, maxLife: 0.72, color: PALETTE.starGold });
+      }
+    },
+
+    drawShootingStars(ctx) {
+      for (let i = 0; i < shootingStars.length; i++) {
+        const st = shootingStars[i];
+        const frac = clamp(st.life / st.maxLife, 0, 1);
+        const alpha = Math.sin(frac * Math.PI);
+        const speed = Math.hypot(st.vx, st.vy) || 1;
+        const ux = st.vx / speed;
+        const uy = st.vy / speed;
+        const tailX = st.x - ux * st.tailLen;
+        const tailY = st.y - uy * st.tailLen;
+
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha * 0.95, 0, 1);
+
+        // Soft tapered wish trail
+        const grad = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.25, st.color);
+        grad.addColorStop(1, 'rgba(255, 243, 176, 0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.stroke();
+
+        // Delicate 4-point star head shimmer
+        ctx.translate(st.x, st.y);
+        ctx.shadowColor = st.color;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#FFFFFF';
+        const r = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(1.5, -1.5, r, 0);
+        ctx.quadraticCurveTo(1.5, 1.5, 0, r);
+        ctx.quadraticCurveTo(-1.5, 1.5, -r, 0);
+        ctx.quadraticCurveTo(-1.5, -1.5, 0, -r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
     },
 
