@@ -257,10 +257,76 @@ export function spawnNextChimney(state, forceExpress = false) {
   return chimney;
 }
 
+export function countVisibleLanterns(state) {
+  if (!Array.isArray(state.lanterns)) return 0;
+  const left = state.camX - 40;
+  const right = state.camX + state.viewW + 180;
+  let n = 0;
+  for (let i = 0; i < state.lanterns.length; i++) {
+    const l = state.lanterns[i];
+    if (!l.hit && l.x >= left && l.x <= right) n++;
+  }
+  return n;
+}
+
+export function spawnLanternIfRoom(state, forceType = null, overrideX = null, overrideY = null) {
+  if (!Array.isArray(state.lanterns)) state.lanterns = [];
+  if (overrideX === null && countVisibleLanterns(state) >= (CONSTANTS.LANTERN_MAX_VISIBLE || 2)) {
+    return null;
+  }
+
+  const { wave } = getWaveAtTime(state.elapsedSec);
+  const spawnX = overrideX !== null
+    ? overrideX
+    : state.camX + state.viewW + state.rng.range(90, 220);
+
+  // Enforce generous horizontal spacing between aerial targets
+  if (overrideX === null) {
+    for (let i = 0; i < state.lanterns.length; i++) {
+      if (Math.abs(state.lanterns[i].x - spawnX) < 340) return null;
+    }
+    // Never spawn directly above a CLOSED_LID during early calm wave
+    if (wave.id === 'QUIET_VILLAGE') {
+      for (let i = 0; i < state.chimneys.length; i++) {
+        const c = state.chimneys[i];
+        if (c.type === 'CLOSED_LID' && !c.lidBroken && Math.abs(c.cx - spawnX) < 120) {
+          return null;
+        }
+      }
+    }
+  }
+
+  const kind = forceType || (state.rng.next() < 0.56 ? 'STARLIGHT_LANTERN' : 'WISHING_BELL');
+  const baseY = overrideY !== null
+    ? clamp(overrideY, CONSTANTS.LANTERN_MIN_Y, CONSTANTS.LANTERN_MAX_Y)
+    : state.rng.range(CONSTANTS.LANTERN_MIN_Y + 12, CONSTANTS.LANTERN_MAX_Y - 12);
+
+  const lantern = {
+    id: getNextId(state),
+    type: kind,
+    x: spawnX,
+    baseY,
+    y: baseY,
+    radius: kind === 'WISHING_BELL' ? 22 : 20,
+    phase: state.rng.range(0, Math.PI * 2),
+    swayAngle: 0,
+    ringTimer: 0,
+    hit: false,
+    shattered: false,
+  };
+  state.lanterns.push(lantern);
+  return lantern;
+}
+
 export function ensureWorldAhead(state) {
   const spawnHorizon = state.camX + state.viewW + 580;
   while (state.lastChimneyX < spawnHorizon || state.chimneys.length < 4) {
     spawnNextChimney(state);
+  }
+  if (state.mode === 'PLAYING' && countVisibleLanterns(state) < (CONSTANTS.LANTERN_MAX_VISIBLE || 2)) {
+    if (state.rng.next() < 0.08) {
+      spawnLanternIfRoom(state);
+    }
   }
 }
 
