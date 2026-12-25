@@ -1,6 +1,7 @@
 /**
  * src/render/village.js — Cozy Nordic houses (4 unmistakably distinct silhouettes),
  * brick-course chimneys drawn STRICTLY BEHIND pitched snow-capped roofs,
+ * dynamic warm amber interior hearth flash on gift score,
  * fairy lights, icicles, crooked lantern posts, and diegetic catch-window lock glow.
  */
 
@@ -85,11 +86,12 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
       ctx.stroke();
     }
   } else {
+    const puff = c.glowTimer > 0 ? Math.sin(clamp(c.glowTimer / 0.65, 0, 1) * Math.PI) * 2.5 : 0;
     ctx.fillStyle = '#5B6D8C';
     ctx.fillRect(cx - c.outerW * 0.5, topY, c.outerW, 12);
     ctx.fillStyle = PALETTE.snow;
     ctx.beginPath();
-    ctx.roundRect(cx - c.outerW * 0.5 - 1, topY - 2, c.outerW + 2, 5, 2.5);
+    ctx.roundRect(cx - c.outerW * 0.5 - 1 - puff * 0.5, topY - 2 - puff * 0.4, c.outerW + 2 + puff, 5 + puff * 0.6, 2.5);
     ctx.fill();
   }
 
@@ -99,12 +101,31 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.fillRect(cx - c.openW * 0.44, topY + 2, c.openW * 0.88, 6);
   }
 
-  // Score flash glow
+  // Dynamic warm amber interior hearth flash + rising flue glow when gift scores!
   if (c.glowTimer > 0) {
+    const gNorm = clamp(c.glowTimer / 0.65, 0, 1);
     ctx.save();
-    ctx.globalAlpha = clamp(c.glowTimer / 0.65, 0, 1) * 0.65;
-    ctx.fillStyle = c.type === 'GOLDEN_WISH' ? PALETTE.starGold : PALETTE.auroraMint;
-    ctx.fillRect(cx - c.outerW * 0.5 - 4, topY - 6, c.outerW + 8, 18);
+    // Rising soft amber hearth bloom illuminating the snow rim & flue mouth
+    const hearthGrad = ctx.createRadialGradient(cx, topY + 4, 4, cx, topY - 12, c.outerW * 0.88);
+    hearthGrad.addColorStop(0, `rgba(255, 224, 130, ${(gNorm * 0.92).toFixed(3)})`);
+    hearthGrad.addColorStop(0.38, `rgba(255, 168, 72, ${(gNorm * 0.58).toFixed(3)})`);
+    hearthGrad.addColorStop(1, 'rgba(255, 130, 48, 0)');
+    ctx.fillStyle = hearthGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, topY - 6, c.outerW * 0.88, 44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warm interior hearth lip inside flue opening
+    if (!(c.type === 'CLOSED_LID' && !c.lidBroken)) {
+      ctx.globalAlpha = gNorm * 0.95;
+      ctx.fillStyle = c.type === 'GOLDEN_WISH' ? '#FFE57F' : '#FFB85C';
+      ctx.fillRect(cx - c.openW * 0.42, topY + 2, c.openW * 0.84, 5);
+    }
+
+    // Crisp rim accent glow
+    ctx.globalAlpha = gNorm * 0.55;
+    ctx.fillStyle = c.type === 'GOLDEN_WISH' ? PALETTE.starGold : PALETTE.amberWindow;
+    ctx.fillRect(cx - c.outerW * 0.5 - 3, topY - 4, c.outerW + 6, 14);
     ctx.restore();
   }
 
