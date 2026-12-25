@@ -330,6 +330,18 @@ export function createFxController(seed = 9001) {
       spawnHarmonicRings(sx, sy);
     },
 
+    triggerGhostEvent(pkt) {
+      if (!pkt) return;
+      const sx = pkt.x || 260;
+      const sy = pkt.y || 140;
+      const tint = pkt.color || PALETTE.auroraMint;
+      if (pkt.eventType === 'PERFECT_DROP' || pkt.eventType === 'LID_SHATTERED') {
+        rings.push({ x: sx, y: sy, r: 10, maxR: 84, life: 0.55, maxLife: 0.55, color: tint });
+      } else if (pkt.eventType === 'FEVER_START') {
+        rings.push({ x: sx, y: sy, r: 14, maxR: 130, life: 0.72, maxLife: 0.72, color: PALETTE.starGold });
+      }
+    },
+
     drawSmoke(ctx, camX) {
       for (let i = 0; i < smoke.length; i++) {
         const sm = smoke[i];
