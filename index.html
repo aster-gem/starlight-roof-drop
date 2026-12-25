@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>星芒雪夜：屋顶空投</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Starlight Roof Drop"></canvas>
+
+  <!-- Minimal SVG Icon-Only HUD -->
+  <div id="hud" aria-hidden="true">
+    <div class="hud-left">
+      <div id="hud-lives" class="hud-row">
+        <svg class="life-star" viewBox="0 0 24 24"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></svg>
+        <svg class="life-star" viewBox="0 0 24 24"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></svg>
+        <svg class="life-star" viewBox="0 0 24 24"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></svg>
+      </div>
+      <div class="hud-subrow">
+        <div id="hud-sparks" class="pip-row">
+          <span class="spark-pip"></span><span class="spark-pip"></span><span class="spark-pip"></span>
+        </div>
+        <div id="hud-misses" class="pip-row">
+          <span class="miss-pip"></span><span class="miss-pip"></span><span class="miss-pip"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div id="hud-score">0</div>
+      <div id="hud-combo" class="hidden">×2</div>
+      <div class="fever-track"><div id="hud-fever-bar"></div></div>
+    </div>
+
+    <div class="hud-right">
+      <div class="wind-widget">
+        <svg id="hud-wind-arrow" viewBox="0 0 24 24"><path d="M4 12h14m0 0l-5-5m5 5l-5 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div id="hud-wind-bars" class="wind-bars">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute">
+        <svg id="icon-mute-on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg id="icon-mute-off" class="hidden" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Portrait Mobile Touch Dock (strictly bottom 26%, below snowbank y = 720) -->
+  <div id="touch-dock">
+    <div id="steer-rail" class="steer-rail">
+      <div class="rail-track"></div>
+      <div id="steer-knob" class="rail-knob">
+        <svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+    <div class="drop-slot">
+      <button id="drop-btn" class="drop-btn" type="button" aria-label="Drop">
+        <svg class="charge-svg" viewBox="0 0 84 84">
+          <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(238,244,250,0.22)" stroke-width="4"/>
+          <circle id="drop-ring" cx="42" cy="42" r="36" fill="none" stroke="#FFE066" stroke-width="4" stroke-dasharray="226" stroke-dashoffset="226" stroke-linecap="round" transform="rotate(-90 42 42)"/>
+        </svg>
+        <svg class="gift-icon" viewBox="0 0 24 24"><path d="M12 3v14m0 0l-5-5m5 5l5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Frameless Title Overlay (zero modal card, floats directly over open aurora sky) -->
+  <div id="title-overlay" class="overlay title-frameless">
+    <div class="title-float">
+      <h1 class="title-glow">星芒雪夜</h1>
+      <div class="sub">STARLIGHT ROOF DROP</div>
+      <button id="btn-start" class="primary-btn title-play" type="button">PLAY</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <h2>PAUSED</h2>
+      <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <h2>NIGHT COMPLETE</h2>
+      <div class="stats-grid">
+        <div class="stat"><label>SCORE</label><strong id="go-score">0</strong></div>
+        <div class="stat"><label>BEST</label><strong id="go-best">0</strong></div>
+        <div class="stat"><label>✦</label><strong id="go-perfects">0</strong></div>
+        <div class="stat"><label>CRACK</label><strong id="go-lids">0</strong></div>
+      </div>
+      <button id="btn-restart" class="primary-btn" type="button">AGAIN</button>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
