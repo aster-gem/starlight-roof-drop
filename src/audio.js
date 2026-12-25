@@ -2,12 +2,67 @@
  * src/audio.js — Full procedural Web Audio synth (zero external assets)
  * Signal chain: Sources -> DynamicsCompressorNode -> master GainNode -> destination
  * Features:
+ *   - Adaptive Holiday Musicbox / celesta step sequencer evolving by waveId & Fever
  *   - C-major pentatonic winter chimes (C5–E6), +12 semitones + shimmering fifth in Fever
  *   - Continuous bandpass-filtered noise wind bed (220–900 Hz) modulated by |windAccel|
  *   - Tactile SFX for every SimEvent[]
  */
 
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
+// Delicate 16-step winter lullaby melody (Hz, null = rest)
+const MELODY_HZ = [
+  523.25, null, 659.25, null, 783.99, null, 987.77, null,
+  880.00, null, 783.99, 659.25, 587.33, null, 523.25, null,
+];
+
+// Gentle harmonic counter-melody layered during FESTIVAL_RUSH & STARLIGHT_FEVER
+const COUNTER_HZ = [
+  null, 783.99, null, 1046.50, null, 987.77, null, 1174.66,
+  null, 1046.50, null, 880.00, null, 783.99, 659.25, null,
+];
+
+// Warm bass root movement (C3 -> G2 -> A2 -> F2 -> G2)
+const BASS_HZ = [
+  130.81, null, null, null, 196.00, null, null, null,
+  110.00, null, null, null, 174.61, null, 196.00, null,
+];
+
+/**
+ * Pure musicbox sequencer step evaluator (safe for Node unit tests & browser).
+ */
+export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive = false) {
+  const s = ((step | 0) % 16 + 16) % 16;
+  const isGusty = waveId === 'GUSTY_RIDGE';
+  const isFestival = waveId === 'FESTIVAL_RUSH';
+  const isQuiet = waveId === 'QUIET_VILLAGE' || waveId === 'DAWN_BREATHER' || (!isGusty && !isFestival);
+
+  const octave = feverActive ? 2 : 1;
+  const rawMelody = MELODY_HZ[s];
+  // Quiet village plays a slightly sparser single-bell lullaby
+  const playMelody = rawMelody !== null && (!isQuiet || s % 4 === 0 || s === 10 || s === 12);
+  const melodyHz = playMelody ? rawMelody * octave : null;
+
+  const bassHz = (!isQuiet || feverActive) ? BASS_HZ[s] : null;
+  const counterHz = (isFestival || feverActive) && COUNTER_HZ[s] !== null
+    ? COUNTER_HZ[s] * (feverActive ? 2 : 1)
+    : null;
+
+  const hasSleighBell = feverActive
+    ? (s % 2 === 0)
+    : (isFestival ? (s % 2 === 1) : (isGusty && s % 4 === 2));
+
+  return {
+    step: s,
+    melodyHz,
+    bassHz,
+    counterHz,
+    hasSleighBell,
+    octave,
+    stepSec: feverActive ? 0.245 : (isFestival ? 0.265 : 0.295),
+    shimmer: Boolean(feverActive),
+  };
+}
 
 export function createAudioSynth() {
   let ctx = null;
@@ -18,6 +73,11 @@ export function createAudioSynth() {
   let noiseBuffer = null;
   let windStarted = false;
   let muted = false;
+
+  // Musicbox lookahead sequencer state
+  let seqStep = 0;
+  let nextNoteTime = 0;
+  let seqRunning = false;
 
   function createNoiseBuffer(audioCtx) {
     const length = audioCtx.sampleRate * 2;
@@ -88,53 +148,104 @@ export function createAudioSynth() {
     }
   }
 
-  function tone(freq, duration, type = 'sine', gainPeak = 0.22, endFreq = null, delay = 0) {
+  function toneAt(freq, startTime, duration, type = 'sine', gainPeak = 0.22, endFreq = null) {
     if (muted || !ctx || !compressor || ctx.state !== 'running') return;
     try {
-      const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(freq, startTime);
       if (endFreq !== null) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startTime + duration);
       }
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(gainPeak, startTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
       osc.connect(g);
       g.connect(compressor);
-      osc.start(now);
-      osc.stop(now + duration + 0.025);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.03);
     } catch {
       // Ignore audio scheduling errors in headless mode
     }
   }
 
-  function noiseBurst(duration, freq, Q, gainPeak, delay = 0) {
+  function tone(freq, duration, type = 'sine', gainPeak = 0.22, endFreq = null, delay = 0) {
+    if (!ctx) return;
+    toneAt(freq, ctx.currentTime + delay, duration, type, gainPeak, endFreq);
+  }
+
+  function noiseBurstAt(startTime, duration, freq, Q, gainPeak) {
     if (muted || !ctx || !compressor || !noiseBuffer || ctx.state !== 'running') return;
     try {
-      const now = ctx.currentTime + delay;
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(freq, now);
+      filter.frequency.setValueAtTime(freq, startTime);
       filter.Q.value = Q;
 
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(gainPeak, startTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
       src.connect(filter);
       filter.connect(g);
       g.connect(compressor);
-      src.start(now);
-      src.stop(now + duration + 0.03);
+      src.start(startTime);
+      src.stop(startTime + duration + 0.03);
     } catch {
       // Ignore
+    }
+  }
+
+  function noiseBurst(duration, freq, Q, gainPeak, delay = 0) {
+    if (!ctx) return;
+    noiseBurstAt(ctx.currentTime + delay, duration, freq, Q, gainPeak);
+  }
+
+  function scheduleMusicboxBell(freq, startTime, gainPeak, shimmer) {
+    // Delicate celesta tine: pure fundamental + faint glassy 3rd harmonic
+    toneAt(freq, startTime, shimmer ? 0.56 : 0.44, 'sine', gainPeak);
+    toneAt(freq * 3.0, startTime, 0.14, 'sine', gainPeak * 0.18);
+    if (shimmer) {
+      // Radiant octave-chorus detuned shimmer during STARLIGHT_FEVER
+      toneAt(freq * 1.0035, startTime + 0.008, 0.50, 'sine', gainPeak * 0.42);
+      toneAt(freq * 0.5, startTime, 0.36, 'triangle', gainPeak * 0.25);
+    }
+  }
+
+  function stepMusicbox(state) {
+    if (!ctx || muted || ctx.state !== 'running' || !state || state.mode !== 'PLAYING') {
+      seqRunning = false;
+      return;
+    }
+
+    const now = ctx.currentTime;
+    if (!seqRunning || nextNoteTime < now - 0.15) {
+      seqRunning = true;
+      nextNoteTime = now + 0.04;
+    }
+
+    const scheduleHorizon = now + 0.10;
+    while (nextNoteTime < scheduleHorizon) {
+      const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
+      if (info.melodyHz !== null) {
+        scheduleMusicboxBell(info.melodyHz, nextNoteTime, info.shimmer ? 0.046 : 0.052, info.shimmer);
+      }
+      if (info.counterHz !== null) {
+        scheduleMusicboxBell(info.counterHz, nextNoteTime + 0.012, info.shimmer ? 0.030 : 0.026, false);
+      }
+      if (info.bassHz !== null) {
+        toneAt(info.bassHz, nextNoteTime, 0.48, 'triangle', info.shimmer ? 0.048 : 0.038);
+      }
+      if (info.hasSleighBell) {
+        noiseBurstAt(nextNoteTime, 0.055, info.shimmer ? 5400 : 4600, 3.2, info.shimmer ? 0.026 : 0.019);
+      }
+      nextNoteTime += info.stepSec;
+      seqStep = (seqStep + 1) % 16;
     }
   }
 
@@ -172,6 +283,7 @@ export function createAudioSynth() {
       } catch {
         // Ignore
       }
+      stepMusicbox(state);
     },
 
     handleEvents(events, state) {
