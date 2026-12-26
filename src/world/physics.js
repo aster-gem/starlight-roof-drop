@@ -236,21 +236,63 @@ export function predictCameraArcPoints(state, giftType = null, maxDuration = 0.5
 
   let sx = state.sleigh.screenX;
   let sy = CONSTANTS.RELEASE_Y;
+  const camX = Number.isFinite(state.camX)
+    ? state.camX
+    : ((Number.isFinite(state.sleigh.worldX) ? state.sleigh.worldX : sx) - sx);
   let vxRel = state.sleigh.vx * CONSTANTS.K_INHERIT;
   let vy = CONSTANTS.VY0;
   const dt = CONSTANTS.FIXED_DT;
   const steps = Math.min(90, Math.ceil(maxDuration / dt));
   const points = [{ x: sx, y: sy }];
+  const chimneys = Array.isArray(state.chimneys) ? state.chimneys : [];
+  let hitKind = null;
 
   for (let i = 1; i <= steps; i++) {
+    const prevSx = sx;
+    const prevSy = sy;
+    const prevWorldX = camX + prevSx;
+
     vxRel += state.windAccel * spec.windSens * dt;
     vxRel *= Math.exp(-CONSTANTS.AIR_DRAG * dt);
     vy += spec.gravity * dt;
     sx += vxRel * dt;
     sy += vy * dt;
+    const worldX = camX + sx;
+
+    if (sy >= CONSTANTS.CHIMNEY_MIN_Y - 120) {
+      let hitChimney = false;
+      for (let j = 0; j < chimneys.length; j++) {
+        const c = chimneys[j];
+        if (!c || c.resolved) continue;
+        if (prevSy <= c.topY && sy >= c.topY) {
+          const frac = Math.max(0, Math.min(1, (c.topY - prevSy) / Math.max(0.0001, sy - prevSy)));
+          const crossWorldX = lerp(prevWorldX, worldX, frac);
+          const catchHalf = (c.type === 'CLOSED_LID' && !c.lidBroken)
+            ? c.openW * 0.5
+            : c.openW * 0.5 + (c.rimForgiveness || 0);
+          if (Math.abs(crossWorldX - c.cx) <= catchHalf) {
+            points.push({ x: lerp(prevSx, sx, frac), y: c.topY });
+            hitKind = 'CHIMNEY';
+            hitChimney = true;
+            break;
+          }
+        }
+      }
+      if (hitChimney) break;
+
+      const surfaceY = getRoofTopYAt(state, worldX);
+      if (sy >= surfaceY) {
+        const frac = Math.max(0, Math.min(1, (surfaceY - prevSy) / Math.max(0.0001, sy - prevSy)));
+        points.push({ x: lerp(prevSx, sx, frac), y: surfaceY });
+        hitKind = surfaceY < CONSTANTS.GROUND_Y - 1 ? 'ROOF' : 'GROUND';
+        break;
+      }
+    }
+
     if (sy > CONSTANTS.CHIMNEY_MAX_Y + 40) break;
     points.push({ x: sx, y: sy });
   }
+  points.hitKind = hitKind;
   return points;
 }
 

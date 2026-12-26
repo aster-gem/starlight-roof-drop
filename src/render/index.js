@@ -155,6 +155,18 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   drawFrozenPond(ctx, state, camX, viewport, fx);
   drawLanterns(ctx, state, camX, state.elapsedSec + state.titleTime, cameraArc);
   drawCameraGuideStub(ctx, state, cameraArc);
+  if (state.mode === 'PLAYING' && cameraArc && cameraArc.length >= 2 && cameraArc.hitKind) {
+    const endPt = cameraArc[cameraArc.length - 1];
+    const isCharging = Boolean(state.inputState && state.inputState.holding);
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.strokeStyle = cameraArc.hitKind === 'CHIMNEY' ? '#6BCFC4' : '#F3EDE2';
+    ctx.lineWidth = isCharging ? 1.8 : 1.4;
+    ctx.beginPath();
+    ctx.arc(endPt.x, endPt.y, isCharging ? 4.5 : 3.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // M23 Diegetic Cues: BANK SHOT golden dashed arc & CHARGE_DROP slam ellipse
   if (prediction && state.mode === 'PLAYING') {
@@ -668,12 +680,6 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
       ctx.lineWidth = 2.4;
       ctx.setLineDash([4, 4]);
       ctx.stroke();
-      ctx.setLineDash([6, 6]);
-      ctx.strokeStyle = 'rgba(201, 59, 75, 0.72)';
-      ctx.beginPath();
-      ctx.moveTo(px, py + 18);
-      ctx.quadraticCurveTo(px + 18, py + 115, px + 52, py + 188);
-      ctx.stroke();
     } else if (nt === 'PARACHUTE') {
       // Open mint-gold mini canopy + wind-shifted drift line
       ctx.fillStyle = '#6BCFC4';
@@ -683,14 +689,6 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
       ctx.arc(px, py - 2, 14, Math.PI, 0, false);
       ctx.closePath();
       ctx.fill();
-      ctx.stroke();
-      const windShift = Math.max(-75, Math.min(75, (state.windAccel || 65) * 0.65));
-      ctx.setLineDash([5, 6]);
-      ctx.strokeStyle = 'rgba(107, 207, 196, 0.80)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(px, py + 12);
-      ctx.quadraticCurveTo(px + windShift * 0.45, py + 95, px + windShift, py + 185);
       ctx.stroke();
     }
     ctx.restore();
