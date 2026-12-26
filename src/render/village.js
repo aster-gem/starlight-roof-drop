@@ -169,6 +169,22 @@ const chimneyCache = createOffscreenLruCache({
 let cachedSnowbankGrads = null;
 let cachedSnowbankGradKey = '';
 
+// R7-W1-04: Per-context WeakMap cache for fixed local-origin gradients (zero per-frame allocations)
+const ctxGradCache = new WeakMap();
+
+function getCachedCtxGrad(ctx, key, factory) {
+  if (!ctx || typeof ctx !== 'object') return null;
+  let bucket = ctxGradCache.get(ctx);
+  if (!bucket) {
+    bucket = new Map();
+    ctxGradCache.set(ctx, bucket);
+  }
+  if (bucket.has(key)) return bucket.get(key);
+  const grad = factory(ctx);
+  bucket.set(key, grad);
+  return grad;
+}
+
 function getSnowbankGradients(ctx, viewW, worldBottomY) {
   const bandH = Math.max(80, worldBottomY - CONSTANTS.GROUND_Y + 40);
   const gY = CONSTANTS.GROUND_Y;
@@ -536,17 +552,21 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.save();
     ctx.fillStyle = '#3C5E73';
     ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
-    const iceGrad = ctx.createLinearGradient(cx, topY - 22, cx, topY + 6);
-    iceGrad.addColorStop(0, 'rgba(218, 248, 255, 0.94)');
-    iceGrad.addColorStop(0.55, 'rgba(130, 214, 224, 0.80)');
-    iceGrad.addColorStop(1, 'rgba(92, 166, 188, 0.88)');
+    ctx.translate(cx, topY);
+    const iceGrad = getCachedCtxGrad(ctx, 'ice_sealed', (gCtx) => {
+      const g = gCtx.createLinearGradient(0, -22, 0, 6);
+      g.addColorStop(0, 'rgba(218, 248, 255, 0.94)');
+      g.addColorStop(0.55, 'rgba(130, 214, 224, 0.80)');
+      g.addColorStop(1, 'rgba(92, 166, 188, 0.88)');
+      return g;
+    });
     ctx.fillStyle = iceGrad;
     ctx.beginPath();
-    ctx.moveTo(cx - c.outerW * 0.5 - 3, topY + 6);
-    ctx.lineTo(cx - c.outerW * 0.24, topY - 12);
-    ctx.lineTo(cx, topY - 24);
-    ctx.lineTo(cx + c.outerW * 0.24, topY - 10);
-    ctx.lineTo(cx + c.outerW * 0.5 + 3, topY + 6);
+    ctx.moveTo(-c.outerW * 0.5 - 3, 6);
+    ctx.lineTo(-c.outerW * 0.24, -12);
+    ctx.lineTo(0, -24);
+    ctx.lineTo(c.outerW * 0.24, -10);
+    ctx.lineTo(c.outerW * 0.5 + 3, 6);
     ctx.closePath();
     ctx.fill();
     // Crisp sunlit ice facet highlight
@@ -554,8 +574,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.lineWidth = isChargingHeavy ? 2.6 : 1.6;
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(cx, topY - 24);
-    ctx.lineTo(cx - 4, topY + 4);
+    ctx.moveTo(0, -24);
+    ctx.lineTo(-4, 4);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
@@ -821,13 +841,20 @@ function drawLanternPost(ctx, px, groundY, leanDir, fever) {
   // Warm ambient glow halo
   const lanternX = hookX;
   const lanternY = hookY + 7;
-  const glow = ctx.createRadialGradient(lanternX, lanternY, 2, lanternX, lanternY, 28);
-  glow.addColorStop(0, fever ? 'rgba(255, 232, 125, 0.72)' : 'rgba(255, 196, 102, 0.56)');
-  glow.addColorStop(1, 'rgba(255, 184, 92, 0)');
+  ctx.save();
+  ctx.translate(lanternX, lanternY);
+  const glowKey = fever ? 'lantern_post_fever' : 'lantern_post_norm';
+  const glow = getCachedCtxGrad(ctx, glowKey, (gCtx) => {
+    const g = gCtx.createRadialGradient(0, 0, 2, 0, 0, 28);
+    g.addColorStop(0, fever ? 'rgba(255, 232, 125, 0.72)' : 'rgba(255, 196, 102, 0.56)');
+    g.addColorStop(1, 'rgba(255, 184, 92, 0)');
+    return g;
+  });
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(lanternX, lanternY, 28, 0, Math.PI * 2);
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   // Tiny hanging lantern glass + cap
   ctx.fillStyle = fever ? '#FFE57F' : '#FFC466';
@@ -946,8 +973,9 @@ export function resolveRoofStarFinial(h, prevHadFinial = false) {
   return { draw: true, size };
 }
 
-function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0) {
+function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0, stemH = 9.5) {
   const tipY = peakY - size - 9.5;
+  const starY = stemH === 9.5 ? tipY : (peakY - size - stemH);
   const waist = size * 0.24;
   ctx.save();
   ctx.fillStyle = PALETTE.starGold;
@@ -957,18 +985,18 @@ function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0) {
   ctx.beginPath();
   ctx.moveTo(peakX - 0.9, peakY - 1);
   ctx.lineTo(peakX + 0.9, peakY - 1);
-  ctx.lineTo(peakX + 0.9, tipY + size * 0.55);
-  ctx.lineTo(peakX - 0.9, tipY + size * 0.55);
+  ctx.lineTo(peakX + 0.9, starY + size * 0.55);
+  ctx.lineTo(peakX - 0.9, starY + size * 0.55);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(peakX, tipY - size);
-  ctx.quadraticCurveTo(peakX + waist, tipY - waist, peakX + size, tipY);
-  ctx.quadraticCurveTo(peakX + waist, tipY + waist, peakX, tipY + size);
-  ctx.quadraticCurveTo(peakX - waist, tipY + waist, peakX - size, tipY);
-  ctx.quadraticCurveTo(peakX - waist, tipY - waist, peakX, tipY - size);
+  ctx.moveTo(peakX, starY - size);
+  ctx.quadraticCurveTo(peakX + waist, starY - waist, peakX + size, starY);
+  ctx.quadraticCurveTo(peakX + waist, starY + waist, peakX, starY + size);
+  ctx.quadraticCurveTo(peakX - waist, starY + waist, peakX - size, starY);
+  ctx.quadraticCurveTo(peakX - waist, starY - waist, peakX, starY - size);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -976,12 +1004,12 @@ function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0) {
   // R5-T01: Warm cream core highlight (#FFF6D6, distinct from fairy-light #FFF7DC)
   ctx.fillStyle = '#FFF6D6';
   ctx.beginPath();
-  ctx.arc(peakX, tipY, 1.0, 0, Math.PI * 2);
+  ctx.arc(peakX, starY, 1.0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
-function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) {
+function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false, houseChimney = null) {
   const hx = h.x - camX;
   if (hx + h.w < -100 || hx > state.viewW + 100) return resolveRoofStarFinial(h, prevHadFinial).draw;
 
@@ -1190,10 +1218,21 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) 
     ctx.fill();
   }
 
-  // R4-T04: Sparse non-consecutive brass concave 4-point star finial on pitched ridges (skips bellhouse)
+  // R4-T04 / R7-W1-04: Sparse non-consecutive brass concave 4-point star finial (shifts to clear slope if chimney blocks ridge)
   const finial = resolveRoofStarFinial(h, prevHadFinial);
   if (finial.draw) {
-    drawRoofStarFinial(ctx, peakX, h.peakY, finial.size);
+    const chScreenX = houseChimney ? ((houseChimney.cx || 0) - camX) : NaN;
+    const blocked = Boolean(
+      houseChimney && Math.abs(chScreenX - peakX) < (houseChimney.outerW || 64) * 0.5 + finial.size + 6
+    );
+    if (blocked) {
+      const side = chScreenX >= peakX ? -1 : 1;
+      const fxPos = peakX + side * (h.w * 0.28);
+      const fyPos = h.peakY + (h.eaveY - h.peakY) * 0.28;
+      drawRoofStarFinial(ctx, fxPos, fyPos, finial.size, 6);
+    } else {
+      drawRoofStarFinial(ctx, peakX, h.peakY, finial.size);
+    }
   }
 
   // M18/M31: Gradual winter depth timing (snow cap drawn inside drawGouacheRoof when active)
@@ -1415,9 +1454,29 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
     }
   }
   // 1. Cozy Nordic houses (HB-17 walls + gouache shingled roofs)
+  const chimneyByHouse = new Map();
+  const chimneysList = Array.isArray(state.chimneys) ? state.chimneys : [];
+  for (let i = 0; i < chimneysList.length; i++) {
+    const ch = chimneysList[i];
+    const anchorHouse = findSupportingHouse(houses, ch);
+    if (anchorHouse && !chimneyByHouse.has(anchorHouse)) {
+      chimneyByHouse.set(anchorHouse, ch);
+    }
+  }
   let prevHadFinial = false;
-  for (let i = 0; i < state.houses.length; i++) {
-    prevHadFinial = drawSingleHouse(ctx, state.houses[i], camX, state, fx, prevHadFinial);
+  for (let i = 0; i < houses.length; i++) {
+    const h = houses[i];
+    let houseChimney = chimneyByHouse.get(h) || null;
+    if (!houseChimney) {
+      for (let ci = 0; ci < chimneysList.length; ci++) {
+        const ch = chimneysList[ci];
+        if (ch.cx >= h.x - 24 && ch.cx <= h.x + h.w + 24) {
+          houseChimney = ch;
+          break;
+        }
+      }
+    }
+    prevHadFinial = drawSingleHouse(ctx, h, camX, state, fx, prevHadFinial, houseChimney);
   }
 
   // 2. Gouache brick-course chimneys seated cleanly ON the roof slope with flashing collar & snow saddle
@@ -1525,6 +1584,10 @@ export function drawSnowbank(ctx, viewport) {
   ctx.fillStyle = sg;
   ctx.fillRect(-40, gY, viewW + 80, bandH);
 
+  // R7-W1-04: 6px cool-indigo contact shadow band at house-ground seam (zero VRAM/gradient)
+  ctx.fillStyle = 'rgba(24, 34, 58, 0.14)';
+  ctx.fillRect(-40, gY - 2, viewW + 80, 6);
+
   // Soft layered snowdrift swells for subtle foreground relief (zero shadowBlur)
   ctx.fillStyle = driftGradA;
   ctx.beginPath();
@@ -1557,6 +1620,16 @@ export function drawSnowbank(ctx, viewport) {
   ctx.moveTo(-40, gY + 16);
   for (let dx = -40; dx <= viewW + stepA; dx += stepA) {
     ctx.quadraticCurveTo(dx + stepA * 0.5, gY + 4, dx + stepA, gY + 18);
+  }
+  ctx.stroke();
+
+  // R7-W1-04: Cool blue backlight crease +1.5px below white highlight ridge
+  ctx.strokeStyle = 'rgba(155, 182, 212, 0.32)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-40, gY + 17.5);
+  for (let dx = -40; dx <= viewW + stepA; dx += stepA) {
+    ctx.quadraticCurveTo(dx + stepA * 0.5, gY + 5.5, dx + stepA, gY + 19.5);
   }
   ctx.stroke();
 
@@ -1625,9 +1698,12 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
     ctx.scale(scalePop, scalePop);
 
     // Faint vertical tether cord ascending softly into upper twilight
-    const cordGrad = ctx.createLinearGradient(0, -18, 0, -56);
-    cordGrad.addColorStop(0, 'rgba(18, 25, 43, 0.78)');
-    cordGrad.addColorStop(1, 'rgba(18, 25, 43, 0)');
+    const cordGrad = getCachedCtxGrad(ctx, 'lantern_cord', (gCtx) => {
+      const g = gCtx.createLinearGradient(0, -18, 0, -56);
+      g.addColorStop(0, 'rgba(18, 25, 43, 0.78)');
+      g.addColorStop(1, 'rgba(18, 25, 43, 0)');
+      return g;
+    });
     ctx.strokeStyle = cordGrad;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -1692,10 +1768,13 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
         ctx.stroke();
 
         // Classic silver-gold flared bell silhouette
-        const bellGrad = ctx.createLinearGradient(-14, -12, 14, 14);
-        bellGrad.addColorStop(0, '#FFFFFF');
-        bellGrad.addColorStop(0.45, '#FFF3B0');
-        bellGrad.addColorStop(1, '#D4A843');
+        const bellGrad = getCachedCtxGrad(ctx, 'wishing_bell', (gCtx) => {
+          const g = gCtx.createLinearGradient(-14, -12, 14, 14);
+          g.addColorStop(0, '#FFFFFF');
+          g.addColorStop(0.45, '#FFF3B0');
+          g.addColorStop(1, '#D4A843');
+          return g;
+        });
         ctx.fillStyle = bellGrad;
         ctx.strokeStyle = '#2A334A';
         ctx.lineWidth = 1.6;
@@ -1769,10 +1848,13 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
     ctx.rotate(beamSweep);
     const beamPeak = reduced ? 0.14 : 0.24;
     // Right mist beam (warm golden core fading seamlessly to 0)
-    const bgR = ctx.createLinearGradient(0, 0, 240, 0);
-    bgR.addColorStop(0, `rgba(255, 232, 148, ${beamPeak})`);
-    bgR.addColorStop(0.42, `rgba(255, 232, 148, ${(beamPeak * 0.42).toFixed(3)})`);
-    bgR.addColorStop(1, 'rgba(255, 232, 148, 0)');
+    const bgR = getCachedCtxGrad(ctx, `lh_beam_r_${beamPeak}`, (gCtx) => {
+      const g = gCtx.createLinearGradient(0, 0, 240, 0);
+      g.addColorStop(0, `rgba(255, 232, 148, ${beamPeak})`);
+      g.addColorStop(0.42, `rgba(255, 232, 148, ${(beamPeak * 0.42).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 232, 148, 0)');
+      return g;
+    });
     ctx.fillStyle = bgR;
     ctx.beginPath();
     ctx.moveTo(0, -4);
@@ -1783,10 +1865,13 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
     ctx.fill();
 
     // Left mist counter-beam
-    const bgL = ctx.createLinearGradient(0, 0, -210, 0);
-    bgL.addColorStop(0, `rgba(255, 232, 148, ${beamPeak})`);
-    bgL.addColorStop(0.42, `rgba(255, 232, 148, ${(beamPeak * 0.42).toFixed(3)})`);
-    bgL.addColorStop(1, 'rgba(255, 232, 148, 0)');
+    const bgL = getCachedCtxGrad(ctx, `lh_beam_l_${beamPeak}`, (gCtx) => {
+      const g = gCtx.createLinearGradient(0, 0, -210, 0);
+      g.addColorStop(0, `rgba(255, 232, 148, ${beamPeak})`);
+      g.addColorStop(0.42, `rgba(255, 232, 148, ${(beamPeak * 0.42).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 232, 148, 0)');
+      return g;
+    });
     ctx.fillStyle = bgL;
     ctx.beginPath();
     ctx.moveTo(0, -4);
@@ -1797,13 +1882,7 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
     ctx.fill();
 
     // Soft diffused lantern halo feathering beam origin into winter mist
-    const mistHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, 64);
-    mistHalo.addColorStop(0, `rgba(255, 240, 180, ${(beamPeak * 0.95).toFixed(3)})`);
-    mistHalo.addColorStop(1, 'rgba(255, 232, 148, 0)');
-    ctx.fillStyle = mistHalo;
-    ctx.beginPath();
-    ctx.arc(0, 0, 64, 0, Math.PI * 2);
-    ctx.fill();
+    drawGlowSprite(ctx, 'warm_gold', 0, 0, 64, beamPeak * 0.95, { compositeOperation: 'source-over' });
     ctx.restore();
 
     ctx.fillStyle = '#E8EEF5';
@@ -1821,13 +1900,7 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
 
     ctx.fillStyle = '#1B253A';
     ctx.fillRect(lx - 12, topY + 14, 24, 6);
-    const lg = ctx.createRadialGradient(lx, topY + 8, 2, lx, topY + 8, 22);
-    lg.addColorStop(0, 'rgba(255, 244, 186, 0.96)');
-    lg.addColorStop(1, 'rgba(255, 200, 88, 0)');
-    ctx.fillStyle = lg;
-    ctx.beginPath();
-    ctx.arc(lx, topY + 8, 22, 0, Math.PI * 2);
-    ctx.fill();
+    drawGlowSprite(ctx, 'warm_gold', lx, topY + 8, 22, 0.96, { compositeOperation: 'source-over' });
     ctx.fillStyle = '#FFE57F';
     ctx.fillRect(lx - 7, topY + 4, 14, 10);
 
@@ -1872,15 +1945,21 @@ export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
   ctx.ellipse(lx, py, pw + 8, ph + 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Deep Nordic ice mirror gradient
-  const pg = ctx.createRadialGradient(lx - 10, py - 4, 10, lx, py, pw * 0.96);
-  pg.addColorStop(0, 'rgba(156, 224, 252, 0.92)');
-  pg.addColorStop(0.52, 'rgba(72, 146, 210, 0.88)');
-  pg.addColorStop(1, 'rgba(26, 58, 108, 0.82)');
+  // Deep Nordic ice mirror gradient (cached at local origin)
+  ctx.save();
+  ctx.translate(lx, py);
+  const pg = getCachedCtxGrad(ctx, 'pond_mirror', (gCtx) => {
+    const g = gCtx.createRadialGradient(-10, -4, 10, 0, 0, pw * 0.96);
+    g.addColorStop(0, 'rgba(156, 224, 252, 0.92)');
+    g.addColorStop(0.52, 'rgba(72, 146, 210, 0.88)');
+    g.addColorStop(1, 'rgba(26, 58, 108, 0.82)');
+    return g;
+  });
   ctx.fillStyle = pg;
   ctx.beginPath();
-  ctx.ellipse(lx, py, pw, ph, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, pw, ph, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   // Clip all surface reflections cleanly inside the pond ellipse
   ctx.save();
@@ -1891,13 +1970,7 @@ export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
   // Pale crescent moon reflection
   const moonX = lx - 52;
   const moonY = py - 1;
-  const moonGlow = ctx.createRadialGradient(moonX, moonY, 1, moonX, moonY, 24);
-  moonGlow.addColorStop(0, 'rgba(240, 248, 255, 0.52)');
-  moonGlow.addColorStop(1, 'rgba(180, 224, 255, 0)');
-  ctx.fillStyle = moonGlow;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 24, 0, Math.PI * 2);
-  ctx.fill();
+  drawGlowSprite(ctx, 'moon_white', moonX, moonY, 24, 0.52, { compositeOperation: 'source-over' });
 
   ctx.fillStyle = 'rgba(245, 250, 255, 0.86)';
   ctx.beginPath();
@@ -1933,14 +2006,11 @@ export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
   const glintX = clamp(sleighX, lx - pw + 18, lx + pw - 18);
   const prox = Math.max(0.24, 1 - Math.abs(sleighX - lx) / (pw * 1.8));
   const lanternAlpha = reduced ? (0.34 * prox) : ((0.36 + 0.20 * Math.sin(t * 3.0)) * prox);
-  const lg = ctx.createRadialGradient(glintX, py + 2, 2, glintX, py + 2, 46);
-  lg.addColorStop(0, `rgba(255, 232, 152, ${lanternAlpha.toFixed(3)})`);
-  lg.addColorStop(0.55, `rgba(255, 204, 106, ${(lanternAlpha * 0.38).toFixed(3)})`);
-  lg.addColorStop(1, 'rgba(255, 204, 106, 0)');
-  ctx.fillStyle = lg;
-  ctx.beginPath();
-  ctx.ellipse(glintX, py + 2, 46, 13, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.save();
+  ctx.translate(glintX, py + 2);
+  ctx.scale(1, 13 / 46);
+  drawGlowSprite(ctx, 'amber', 0, 0, 46, lanternAlpha, { compositeOperation: 'source-over' });
+  ctx.restore();
 
   // M19: Interactive "Skim the Pond" crescent-gold ripple glint
   if (state.pondSkim && state.pondSkim.timer > 0) {
