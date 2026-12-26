@@ -1468,7 +1468,12 @@ const loop = createLoop({
       state.inputState.ratchetTick = Boolean(ratchetStep.ratchetTick);
       state.inputState.tuckPulse = ratchetStep.tuckPulse;
       if (state.inputState.ratchetTick && state.mode === 'PLAYING') {
-        audio.handleEvents([{ type: 'RATCHET_TICK', progress: ratchetStep.chargeProgress || ratchetStep.progress || 0 }], state);
+        audio.handleEvents?.([{
+          type: 'RATCHET_TICK',
+          progress: ratchetStep.chargeProgress || ratchetStep.progress || 0,
+          forgeWarn: Boolean(ratchetStep.forgeWarn),
+          overcharged: Boolean(ratchetStep.overcharged),
+        }], state);
         if (!ratchetState.cooldownBlockedHold) {
           haptics.vibrate(ratchetStep.overcharged || ratchetStep.forgeWarn ? [8, 18, 8] : 10);
         }
@@ -1477,13 +1482,23 @@ const loop = createLoop({
     const bufferedEdge = stepInputBuffer(
       inputBuffer,
       simDt,
-      state.inputState ? state.inputState.dropCooldown : 0,
+      state.inputState ? state.inputState.cooldown : 0,
       { x: state.sleigh.screenX, y: state.sleigh.y },
     );
     if (bufferedEdge.consumed && bufferedEdge.kind === 'press' && !input.dropPressed) {
       input.dropPressed = true;
     }
+    const prevMode = state.mode;
+    const prevCombo = Number.isFinite(state.combo) ? state.combo : 0;
     const events = stepSimulation(state, input, simDt);
+    if (
+      prevMode === 'PLAYING'
+      && prevCombo >= 3
+      && (state.combo || 0) === 0
+      && !events.some((e) => e && e.type === 'COMBO_BREAK')
+    ) {
+      audio.handleEvents?.([{ type: 'COMBO_BREAK', prevCombo }], state);
+    }
     stepKittyQuip(kittyQuipTracker, (state.elapsedSec || 0) * 1000);
     input.dropPressed = false;
     input.dropReleased = false;
@@ -1559,7 +1574,9 @@ const loop = createLoop({
           });
         }
         if (ev.type === 'GAME_OVER' || ev.type === 'DAWN_COMPLETE') {
-          audio.handleEvents([{ type: 'SETTLEMENT' }], state);
+          if (ev.type === 'GAME_OVER') {
+            audio.handleEvents?.([{ type: 'SETTLEMENT' }], state);
+          }
           if (activeDailyErrand) {
             dailyErrandRemark = consumeDailyErrandRemark(activeDailyErrand, {
               bankShots: state.stats?.bankShots || 0,
@@ -1676,7 +1693,8 @@ const loop = createLoop({
       }
     }
 
-    audio.updateAmbience(state);
+    audio.updateAmbience?.(state);
+    audio.syncMusicState?.(state);
     updateHud();
   },
   render(alpha) {
@@ -1761,7 +1779,8 @@ window.__starlight = {
     state.feverTimer = CONSTANTS.FEVER_DURATION;
     state.score = Math.max(state.score, 1250);
     state.combo = 6;
-    audio.updateAmbience(state);
+    audio.updateAmbience?.(state);
+    audio.syncMusicState?.(state);
     updateHud();
   },
   setWindForTest: (w) => { state.windAccel = w; state.windTarget = w; state.windDir = Math.sign(w); },
@@ -1965,6 +1984,7 @@ window.__starlight = {
     if (spawnBanner) {
       fx.stepFx([{ type: 'WEATHER_START', id }], state, 0.016);
     }
+    audio.handleEvents?.([{ type: 'WEATHER_START', id }], state);
     if (id === 'POLAR_SQUALL') {
       state.windDir = 1;
       state.windAccel = 142;
@@ -2083,6 +2103,9 @@ toyBtns.forEach((btn) => {
     selectToyGift(state, idx);
     syncToyDialUI();
     if (state.toyWheelIndex !== prevIdx) haptics.vibrate(8);
+    if (state.toyWheelIndex !== prevIdx) {
+      audio.handleEvents?.([{ type: 'DIAL_CLICK', index: state.toyWheelIndex }], state);
+    }
   });
 });
 window.addEventListener('keydown', (e) => {
@@ -2094,11 +2117,17 @@ window.addEventListener('keydown', (e) => {
     cycleToyGift(state, 1);
     syncToyDialUI();
     if (state.toyWheelIndex !== prevIdx) haptics.vibrate(8);
+    if (state.toyWheelIndex !== prevIdx) {
+      audio.handleEvents?.([{ type: 'DIAL_CLICK', index: state.toyWheelIndex }], state);
+    }
   } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
     const prevIdx = Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0;
     selectToyGift(state, Number(e.key) - 1);
     syncToyDialUI();
     if (state.toyWheelIndex !== prevIdx) haptics.vibrate(8);
+    if (state.toyWheelIndex !== prevIdx) {
+      audio.handleEvents?.([{ type: 'DIAL_CLICK', index: state.toyWheelIndex }], state);
+    }
   }
 });
 syncToyDialUI();
