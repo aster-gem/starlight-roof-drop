@@ -11,6 +11,26 @@ import { drawHeavyGoldBox } from './toys/heavy_gold_box.js';
 import { drawCandyCane } from './toys/candy_cane.js';
 import { drawScallopChute } from './toys/scallop_chute.js';
 import { drawCrystalSnowball } from './toys/crystal_snowball.js';
+import { createKittyBustCache } from './actors/sleigh/kitty_bust_cache.js';
+import { drawChargeRatchetArc } from './actors/sleigh/charge_ratchet_arc.js';
+import { getGlowSprites } from './textures.js';
+
+// R14-T11: Single static 128x128 offscreen bust cache (1 drawImage per frame, zero shadowBlur).
+// Hard coordinates inside sleigh local space: anchor x=-5, width/height=40px (38-42px),
+// right edge = 15 <= 16 (>= 3px clearance from prow star left tip x=19), top = -28 >= -28.
+const KITTY_BUST_RECT = Object.freeze({ x: -25, y: -28, w: 40, h: 40 });
+const KITTY_WARM_RIM = Object.freeze({ x: 11, y: -2, r: 12, alpha: 0.12 });
+
+let sharedKittyBustCache = null;
+
+function getKittyBustCache() {
+  if (!sharedKittyBustCache) {
+    const dpr = typeof globalThis.devicePixelRatio === 'number' ? globalThis.devicePixelRatio : 1;
+    sharedKittyBustCache = createKittyBustCache({ dpr });
+    sharedKittyBustCache.warm();
+  }
+  return sharedKittyBustCache;
+}
 
 /**
  * Pure M20 helper: gate & compute icy #DCE8FF scarf tail frost-sparkle intensity
@@ -601,40 +621,29 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.restore();
 
   const ins = state.inputState;
-  // BAL-06: Diegetic heavy-slam cooldown recovery arc (zero ctx.shadowBlur)
-  if ((ins.heavyCooldown || 0) > 0) {
-    const recPct = clamp(1 - ins.heavyCooldown / (CONSTANTS.HEAVY_COOLDOWN || 2.0), 0, 1);
-    ctx.save();
-    ctx.strokeStyle = 'rgba(168, 200, 224, 0.22)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(0, 5, 29, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(168, 208, 232, 0.68)';
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 5, 29, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * recPct);
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (ins.holding && (ins.heavyCooldown || 0) <= 0) {
-    const pct = clamp(ins.holdTime / CONSTANTS.FORGE_MIN_HOLD, 0, 1);
-    const warn = ins.forgeWarn;
-    const warnPct = warn
-      ? clamp((ins.holdTime - CONSTANTS.FORGE_WARN_START) / (CONSTANTS.FORGE_MAX_HOLD - CONSTANTS.FORGE_WARN_START), 0, 1)
-      : 0;
-    const ringR = lerp(35, 25, pct) + (warn ? Math.sin(ins.holdTime * 36) * 2.5 : 0);
-
-    ctx.save();
-    ctx.strokeStyle = warn ? PALETTE.closedLidRim : PALETTE.starGold;
-    ctx.globalAlpha = warn ? 0.94 : (0.5 + pct * 0.45);
-    ctx.lineWidth = warn ? 4 : 3;
-    ctx.beginPath();
-    ctx.arc(0, 5, ringR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * (warn ? (1 - warnPct) : pct));
-    ctx.stroke();
-    ctx.restore();
-  }
+  const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
+  const chargeProgress = ins.holding ? clamp((ins.holdTime || 0) / CONSTANTS.FORGE_FULL_HOLD, 0, 1) : 0;
+  const warnActive = Boolean(ins.holding && ins.forgeWarn);
+  const warnProgress = warnActive
+    ? clamp(((ins.holdTime || 0) - CONSTANTS.FORGE_WARN_START) / Math.max(0.01, CONSTANTS.FORGE_MAX_HOLD - CONSTANTS.FORGE_WARN_START), 0, 1)
+    : 0;
+  // R14-T11: Mount ratchet charge arc under sleigh hull outer ring with explicit CONSTANTS thresholds.
+  drawChargeRatchetArc(ctx, {
+    x: 0,
+    y: 5,
+    radius: 34,
+    progress: chargeProgress,
+    sweetStart: CONSTANTS.FORGE_MIN_HOLD / CONSTANTS.FORGE_FULL_HOLD,
+    sweetEnd: 1.0,
+    sweetSpot: Boolean(ins.holding && ins.forgeReady),
+    overcharged: warnActive,
+    forgeWarn: warnActive,
+    warnProgress,
+    tuckPulse: tuck,
+    heavyCooldown: ins.heavyCooldown || 0,
+    heavyCooldownMax: CONSTANTS.HEAVY_COOLDOWN,
+    timeSec: tNow,
+  });
 
   if (fx.getForgeBloom() > 0) {
     ctx.save();
@@ -663,6 +672,32 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.lineTo(11, 11);
   ctx.stroke();
 
+  // R14-T11: Draw single static 128x128 bust cache before hull so bottom nests cleanly at y=4 rim.
+  const bustDrawn = getKittyBustCache().draw(
+    ctx,
+    KITTY_BUST_RECT.x,
+    KITTY_BUST_RECT.y,
+    KITTY_BUST_RECT.w,
+    KITTY_BUST_RECT.h
+  );
+  if (bustDrawn) {
+    // R14-1B-02: Reuse existing getGlowSprites().amber with soft-light (alpha <= 0.14) on lower-right outer edge only.
+    const amberSprite = getGlowSprites()?.amber;
+    if (amberSprite) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.globalAlpha = KITTY_WARM_RIM.alpha;
+      ctx.drawImage(
+        amberSprite,
+        KITTY_WARM_RIM.x - KITTY_WARM_RIM.r,
+        KITTY_WARM_RIM.y - KITTY_WARM_RIM.r,
+        KITTY_WARM_RIM.r * 2,
+        KITTY_WARM_RIM.r * 2
+      );
+      ctx.restore();
+    }
+  }
+
   ctx.fillStyle = livery.sleighBody || PALETTE.sleighDark;
   ctx.strokeStyle = state.feverActive ? PALETTE.starGold : (livery.trimColor || '#9DBBE0');
   ctx.lineWidth = 1.6;
@@ -678,35 +713,38 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#12192B';
-  ctx.strokeStyle = state.feverActive ? PALETTE.starGold : '#C6DBF2';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(-5, 0, 8, 9, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(-4, -10, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-11, -15);
-  ctx.lineTo(-14, -27);
-  ctx.lineTo(-4, -18);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(2, -15);
-  ctx.lineTo(6, -27);
-  ctx.lineTo(-1, -18);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  if (!bustDrawn) {
+    // L1 procedural silhouette fallback when offscreen bust SVG is not yet loaded.
+    ctx.fillStyle = '#12192B';
+    ctx.strokeStyle = state.feverActive ? PALETTE.starGold : '#C6DBF2';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(-5, 0, 8, 9, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-4, -10, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-11, -15);
+    ctx.lineTo(-14, -27);
+    ctx.lineTo(-4, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(2, -15);
+    ctx.lineTo(6, -27);
+    ctx.lineTo(-1, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.fillStyle = PALETTE.starGold;
-  ctx.beginPath();
-  ctx.arc(-9, -2, 2.3, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.fillStyle = PALETTE.starGold;
+    ctx.beginPath();
+    ctx.arc(-9, -2, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.save();
   ctx.translate(28, -4);
@@ -735,7 +773,6 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.restore();
 
   const heldType = ins.forgeReady ? 'HEAVY_GOLD' : (state.selectedToy || state.nextGiftType);
-  const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
   if (heldType === 'HEAVY_GOLD') {
     drawHeavyGoldBox(ctx, 0, 24, 9.5, { t: tNow });
   } else if (heldType === 'CANDY_BOUNCE') {

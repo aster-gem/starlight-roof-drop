@@ -461,8 +461,6 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
   // 4. Title & date/seed stamp (top-left, crisp breathing room)
   ctx.save();
   ctx.fillStyle = '#FFF6D6';
-  ctx.shadowColor = 'rgba(11, 16, 38, 0.72)';
-  ctx.shadowBlur = 12;
   ctx.font = '800 44px system-ui, -apple-system, "Segoe UI", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
@@ -700,4 +698,248 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
 
   ctx.restore();
   return canvas;
+}
+
+/**
+ * R13-T11: Deterministic highlight tag selector for multiplayer dawn postcards.
+ * Strictly 1-2 short tags (<= 4 CJK chars each) in fixed tie-break priority:
+ *   1. 钟楼守擂 (authoritative belltower final owner / longest hold / most flips)
+ *   2. 占旗最多 (highest total flags)
+ *   3. 极光冲刺 (most flags claimed during aurora rush window)
+ * Explicitly excludes vetoed tags: 破晓收官, 最长连片, 连片街区.
+ */
+export const MULTIPLAYER_TAG_PRIORITY = Object.freeze([
+  '钟楼守擂',
+  '占旗最多',
+  '极光冲刺',
+]);
+
+export function selectMultiplayerHighlightTags(finishCard = {}) {
+  const players = Array.isArray(finishCard?.players) ? finishCard.players : [];
+  if (players.length === 0) return [];
+
+  const chosen = [];
+  const pushTag = (label, playerId) => {
+    if (!label || !playerId || chosen.length >= 2) return;
+    if (label.length > 4) return;
+    if (chosen.some((t) => t.label === label)) return;
+    chosen.push({ label, playerId });
+  };
+
+  // 1) 钟楼守擂
+  const towerOwnerId = finishCard?.belltowerOwnerId || null;
+  if (towerOwnerId && players.some((p) => p && p.id === towerOwnerId)) {
+    pushTag('钟楼守擂', towerOwnerId);
+  } else {
+    const byTower = [...players]
+      .filter((p) => p && (sanitizeInt(p.belltowerHoldMs) > 0 || sanitizeInt(p.belltowerFlips) > 0))
+      .sort((a, b) => (
+        sanitizeInt(b.belltowerHoldMs) - sanitizeInt(a.belltowerHoldMs)
+        || sanitizeInt(b.belltowerFlips) - sanitizeInt(a.belltowerFlips)
+        || String(a.id).localeCompare(String(b.id))
+      ));
+    if (byTower.length > 0) pushTag('钟楼守擂', byTower[0].id);
+  }
+
+  // 2) 占旗最多
+  const byFlags = [...players]
+    .filter((p) => p && sanitizeInt(p.flags) > 0)
+    .sort((a, b) => (
+      sanitizeInt(b.flags) - sanitizeInt(a.flags)
+      || sanitizeInt(b.score) - sanitizeInt(a.score)
+      || String(a.id).localeCompare(String(b.id))
+    ));
+  if (byFlags.length > 0) pushTag('占旗最多', byFlags[0].id);
+
+  // 3) 极光冲刺
+  if (chosen.length < 2) {
+    const byAurora = [...players]
+      .filter((p) => p && sanitizeInt(p.auroraFlags) > 0)
+      .sort((a, b) => (
+        sanitizeInt(b.auroraFlags) - sanitizeInt(a.auroraFlags)
+        || sanitizeInt(b.flags) - sanitizeInt(a.flags)
+        || String(a.id).localeCompare(String(b.id))
+      ));
+    if (byAurora.length > 0) pushTag('极光冲刺', byAurora[0].id);
+  }
+
+  return chosen.slice(0, 2);
+}
+
+/**
+ * R13-T11: Format belltower flip count line (strictly shown ONLY when N >= 2).
+ */
+export function formatBelltowerFlipBadge(belltowerFlipCount) {
+  const n = sanitizeInt(belltowerFlipCount);
+  return n >= 2 ? `钟楼易主 ${n} 次` : null;
+}
+
+/**
+ * R13-T11: Build restrained cream-cardstock multiplayer finish postcard data model
+ * with fixed 3-tier bottom action layout safe for 390x844 viewports.
+ */
+export function buildMultiplayerPostcardData(finishCard = {}, options = {}) {
+  const fc = finishCard || {};
+  const roomCode = typeof (options.roomCode ?? fc.roomCode) === 'string'
+    ? String(options.roomCode ?? fc.roomCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+    : '';
+  const belltowerFlipCount = sanitizeInt(fc.belltowerFlipCount);
+  const players = (Array.isArray(fc.players) ? fc.players : []).map((p) => ({
+    id: String(p?.id ?? ''),
+    label: String(p?.nickname || p?.label || p?.id || '玩家').slice(0, 8),
+    color: p?.color || '#C93B4B',
+    flags: sanitizeInt(p?.flags),
+    disconnected: Boolean(p?.disconnected),
+  }));
+
+  return {
+    theme: 'CREAM_CARDSTOCK',
+    cardBg: '#F6F1E6',
+    borderColor: '#B8924A',
+    borderLayers: 1,
+    borderWidth: 1.5,
+    paperTexture: false,
+    useBackdropBlur: false,
+    roomCode,
+    roundId: sanitizeInt(fc.roundId),
+    roomSeed: fc.roomSeed ?? 20261225,
+    players,
+    tags: selectMultiplayerHighlightTags(fc),
+    belltowerFlipCount,
+    flipBadgeText: formatBelltowerFlipBadge(belltowerFlipCount),
+    actions: Object.freeze([
+      Object.freeze({ id: 'REMATCH_SAME_TOWN', label: '同镇复仇', role: 'primary' }),
+      Object.freeze({ id: 'NEW_STREET', label: '换条街', role: 'secondary' }),
+      Object.freeze({ id: 'BACK', label: '返回', role: 'tertiary' }),
+    ]),
+  };
+}
+
+/**
+ * R13-T11: Compute non-overlapping 390x844 safe-zone layout for the multiplayer postcard
+ * (single cream cardstock + single thin brass border + top thumbnail + compact bottom bar).
+ */
+export function computePostcardSafeLayout(viewW = 390, viewH = 844) {
+  const w = Math.max(320, Number.isFinite(viewW) ? viewW : 390);
+  const h = Math.max(520, Number.isFinite(viewH) ? viewH : 844);
+  const sidePad = w <= 420 ? 16 : 28;
+  const bottomBarH = w <= 420 ? 78 : 72;
+  const bottomSafeMargin = 16;
+  const cardX = sidePad;
+  const cardY = w <= 420 ? 36 : 48;
+  const cardW = Math.min(540, w - sidePad * 2);
+  const cardMaxH = h - cardY - bottomBarH - bottomSafeMargin - 16;
+  const cardH = Math.max(300, Math.min(520, cardMaxH));
+
+  return {
+    viewW: w,
+    viewH: h,
+    cardRect: { x: cardX + (w - sidePad * 2 - cardW) * 0.5, y: cardY, w: cardW, h: cardH },
+    thumbnailRect: { x: cardX + 16, y: cardY + 16, w: cardW - 32, h: Math.round(cardH * 0.30) },
+    bottomBarRect: { x: sidePad, y: h - bottomBarH - bottomSafeMargin, w: w - sidePad * 2, h: bottomBarH },
+    gapBetweenCardAndBar: (h - bottomBarH - bottomSafeMargin) - (cardY + cardH),
+  };
+}
+
+/**
+ * R13-T11: Render restrained single-layer cream cardstock multiplayer postcard.
+ * Zero paper grain overlay, zero golden sweep, zero corner snowflake stamps,
+ * zero shadowBlur, zero backdrop blur.
+ */
+export function renderMultiplayerPostcardToCanvas(canvas, finishCard, options = {}) {
+  const d = buildMultiplayerPostcardData(finishCard, options);
+  const scale = Number.isFinite(options.scale) && options.scale > 0 ? options.scale : 2;
+  const W = 720;
+  const H = 480;
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { canvas, data: d };
+
+  ctx.save();
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+  // Solid cream cardstock base (zero paper texture)
+  ctx.fillStyle = d.cardBg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Single-layer thin brass border (strictly 1 border)
+  ctx.strokeStyle = d.borderColor;
+  ctx.lineWidth = d.borderWidth;
+  ctx.strokeRect(14, 14, W - 28, H - 28);
+
+  // Top compact village thumbnail window
+  ctx.save();
+  ctx.fillStyle = '#1B2742';
+  ctx.fillRect(34, 34, W - 68, 126);
+  ctx.fillStyle = '#DCE8F5';
+  ctx.fillRect(34, 142, W - 68, 18);
+  ctx.restore();
+
+  // Optional flip count (ONLY when >= 2)
+  if (d.flipBadgeText) {
+    ctx.fillStyle = '#5B4626';
+    ctx.font = '700 14px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(d.flipBadgeText, 36, 174);
+  }
+
+  // Deterministic 1-2 short tags (<= 4 chars each)
+  if (d.tags.length > 0) {
+    let tx = W - 36;
+    ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    for (let i = d.tags.length - 1; i >= 0; i--) {
+      const label = d.tags[i].label;
+      const tw = ctx.measureText(label).width + 18;
+      ctx.fillStyle = '#EFE6D2';
+      ctx.strokeStyle = '#B8924A';
+      ctx.lineWidth = 1;
+      ctx.fillRect(tx - tw, 170, tw, 24);
+      ctx.strokeRect(tx - tw, 170, tw, 24);
+      ctx.fillStyle = '#3C2E1B';
+      ctx.fillText(label, tx - 9, 182);
+      tx -= tw + 8;
+    }
+  }
+
+  // Player rows: strictly flag color + short nickname + flag count
+  let py = 216;
+  for (let i = 0; i < d.players.length && i < 6; i++) {
+    const p = d.players[i];
+    ctx.save();
+    ctx.globalAlpha = p.disconnected ? 0.55 : 1;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.moveTo(42, py + 4);
+    ctx.lineTo(58, py + 10);
+    ctx.lineTo(42, py + 16);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#241E18';
+    ctx.font = '700 17px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.label, 70, py + 11);
+
+    ctx.textAlign = 'right';
+    ctx.fillText(String(p.flags), W - 44, py + 11);
+    ctx.restore();
+    py += 32;
+  }
+
+  // Small bottom-right postmark / room code
+  if (d.roomCode) {
+    ctx.fillStyle = '#6E5A3C';
+    ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`ROOM ${d.roomCode}`, W - 36, H - 30);
+  }
+
+  ctx.restore();
+  return { canvas, data: d };
 }
