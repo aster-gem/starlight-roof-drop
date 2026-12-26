@@ -33,9 +33,14 @@
       <div class="fever-track"><div id="hud-fever-bar"></div></div>
       <div id="hud-daily-pill" class="hud-daily-pill hidden">DAILY</div>
       <div id="hud-versus" class="versus-badge hidden">
-        <span class="vs-side vs-self"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot self"></span><span id="vs-self-score">0</span></span>
-        <span class="vs-sep">·</span>
-        <span class="vs-side vs-peer"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot peer"></span><span id="vs-peer-score">0</span></span>
+        <div class="vs-scores">
+          <span class="vs-side vs-self"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot self"></span><span id="vs-self-score">0</span></span>
+          <span class="vs-sep">·</span>
+          <span class="vs-side vs-peer"><svg class="vs-crown hidden" viewBox="0 0 16 12"><path d="M1 10L1 2l4 3.5L8 1l3 4.5L15 2v8z"/></svg><span class="vs-dot peer"></span><span id="vs-peer-score">0</span></span>
+        </div>
+        <div id="bridge-track" class="bridge-track hidden" aria-label="Star-Bridge Charge">
+          <div id="hud-bridge-bar" class="bridge-bar"></div>
+        </div>
       </div>
     </div>
 
@@ -92,6 +97,7 @@
       <button id="room-copy" class="room-mini-btn" type="button" aria-label="Copy Link">
         <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" fill="currentColor"/></svg>
       </button>
+      <button id="room-coop-toggle" class="room-coop-pill" type="button" aria-pressed="false">CO-OP</button>
     </div>
   </div>
 
@@ -122,7 +128,7 @@
   <!-- Game Over Overlay with Christmas Eve Postcard Preview & Save -->
   <div id="gameover-overlay" class="overlay hidden">
     <div class="modal-card gameover-card">
-      <h2>NIGHT COMPLETE</h2>
+      <h2 id="go-heading">NIGHT COMPLETE</h2>
       <canvas id="postcard-preview" class="postcard-preview" width="960" height="540" aria-label="Christmas Eve Postcard"></canvas>
       <div class="stats-grid">
         <div class="stat"><label>SCORE</label><strong id="go-score">0</strong></div>
@@ -132,6 +138,7 @@
       </div>
       <div class="go-actions">
         <button id="btn-restart" class="primary-btn" type="button">AGAIN</button>
+        <button id="btn-endless" class="icon-pill-btn endless-btn hidden" type="button" aria-label="Continue Endless">ENDLESS</button>
         <button id="btn-postcard-save" class="icon-pill-btn" type="button" aria-label="Save Postcard">
           <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
           <span>PNG</span>

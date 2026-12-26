@@ -26,6 +26,9 @@ import {
 import {
   updateWindAndWaves,
   updateInputAndForge,
+  chargeStarBridge,
+  triggerAuroraNova,
+  enterEndlessMode,
 } from './waves.js';
 
 function pushEvent(state, type, payload = null) {
@@ -101,10 +104,37 @@ export function stepSimulation(state, input, dt) {
   state.sleigh.tuckPulse = Math.max(0, state.sleigh.tuckPulse - safeDt * 6.5);
   state.sleigh.recoilPulse = Math.max(0, state.sleigh.recoilPulse - safeDt * 5.0);
 
+  if (state.auroraNovaTimer > 0) {
+    state.auroraNovaTimer = Math.max(0, state.auroraNovaTimer - safeDt);
+  }
+
   for (let i = 0; i < state.chimneys.length; i++) {
     const c = state.chimneys[i];
     if (c.glowTimer > 0) c.glowTimer = Math.max(0, c.glowTimer - safeDt);
     if (c.bounceTimer > 0) c.bounceTimer = Math.max(0, c.bounceTimer - safeDt);
+    if (c.auroraOpened && !c.resolved) {
+      if (c.auroraTimer > 0) {
+        c.auroraTimer = Math.max(0, c.auroraTimer - safeDt);
+      }
+      if (c.auroraTimer <= 0) {
+        let giftOverhead = false;
+        const guardHalf = c.openW * 0.5 + 20;
+        for (let gi = 0; gi < state.gifts.length; gi++) {
+          const g = state.gifts[gi];
+          if (g.alive && g.y <= c.topY + 10 && Math.abs(g.x - c.cx) <= guardHalf) {
+            giftOverhead = true;
+            break;
+          }
+        }
+        if (!giftOverhead) {
+          c.auroraOpened = false;
+          c.type = 'CLOSED_LID';
+          c.lidBroken = false;
+          c.baseScore = 0;
+          c.rimForgiveness = 0;
+        }
+      }
+    }
     c.urgencyPhase += safeDt * 4.2;
   }
 
@@ -192,4 +222,7 @@ export {
   validateGeneratorFairness,
   predictDropImpact,
   predictCameraArcPoints,
+  chargeStarBridge,
+  triggerAuroraNova,
+  enterEndlessMode,
 };

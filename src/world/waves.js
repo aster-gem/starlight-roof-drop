@@ -5,6 +5,7 @@
 
 import {
   CONSTANTS,
+  CHIMNEY_SPECS,
   clamp,
   lerp,
   getWaveAtTime,
@@ -15,10 +16,85 @@ function pushEvent(state, type, payload = null) {
   state.events.push(payload ? { type, ...payload } : { type });
 }
 
+export function triggerAuroraNova(state) {
+  state.auroraNovaTimer = CONSTANTS.AURORA_NOVA_DURATION;
+  let openedCount = 0;
+  const minX = state.camX - 100;
+  const maxX = state.camX + (state.viewW || 1280) + 160;
+  for (let i = 0; i < state.chimneys.length; i++) {
+    const c = state.chimneys[i];
+    if (c.resolved) continue;
+    if (c.type === 'CLOSED_LID' && !c.lidBroken && c.cx >= minX && c.cx <= maxX) {
+      c.type = 'GOLDEN_WISH';
+      c.lidBroken = true;
+      c.auroraOpened = true;
+      c.auroraTimer = CONSTANTS.AURORA_NOVA_DURATION;
+      c.baseScore = CHIMNEY_SPECS.GOLDEN_WISH.baseScore;
+      c.rimForgiveness = 6;
+      c.glowTimer = 1.0;
+      c.bounceTimer = 0.35;
+      openedCount += 1;
+    }
+  }
+  pushEvent(state, 'AURORA_NOVA', {
+    x: state.sleigh.worldX,
+    y: state.sleigh.y,
+    openedCount,
+    duration: CONSTANTS.AURORA_NOVA_DURATION,
+  });
+  return openedCount;
+}
+
+export function chargeStarBridge(state, amount = 1) {
+  const add = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  if (add <= 0) return { bridgeCharge: state.bridgeCharge, novaTriggered: false };
+  const maxCharge = CONSTANTS.BRIDGE_CHARGE_MAX;
+  const next = Math.min(maxCharge, (state.bridgeCharge || 0) + add);
+  if (next >= maxCharge) {
+    state.bridgeCharge = 0;
+    const openedCount = triggerAuroraNova(state);
+    return { bridgeCharge: 0, novaTriggered: true, openedCount };
+  }
+  state.bridgeCharge = next;
+  return { bridgeCharge: next, novaTriggered: false, openedCount: 0 };
+}
+
+export function enterEndlessMode(state) {
+  state.endlessMode = true;
+  state.dawnComplete = false;
+  state.dawnActive = false;
+  state.mode = 'PLAYING';
+  return state.mode;
+}
+
 export function updateWindAndWaves(state, dt) {
   const { wave, cycle } = getWaveAtTime(state.elapsedSec);
   state.waveId = wave.id;
   state.waveCycle = cycle;
+
+  // 3-Cycle "Christmas Eve Dawn" Grand Finale progression
+  if (!state.endlessMode && !state.dawnComplete && cycle >= CONSTANTS.DAWN_CYCLES_REQUIRED) {
+    if (!state.dawnTriggered) {
+      state.dawnTriggered = true;
+      state.dawnActive = true;
+      state.dawnProgress = 0;
+      pushEvent(state, 'DAWN_START', { cycle });
+    }
+    if (state.dawnActive) {
+      state.dawnProgress = clamp(state.dawnProgress + dt / CONSTANTS.DAWN_TRANSITION_SEC, 0, 1);
+      state.windTarget = 0;
+      state.windTelegraphTimer = 0;
+      state.windAccel = lerp(state.windAccel, 0, clamp(dt * 3.0, 0, 1));
+      if (state.dawnProgress >= 1) {
+        state.dawnActive = false;
+        state.dawnComplete = true;
+        state.mode = 'GAME_OVER';
+        if (state.score > state.bestScore) state.bestScore = state.score;
+        pushEvent(state, 'DAWN_COMPLETE', { score: state.score, bestScore: state.bestScore, cycle });
+      }
+      return;
+    }
+  }
 
   if (state.feverActive) {
     state.feverTimer -= dt;

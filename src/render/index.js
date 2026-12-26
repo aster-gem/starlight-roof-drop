@@ -95,6 +95,7 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   drawSnowbank(ctx, viewport);
   drawLanterns(ctx, state, camX, state.elapsedSec + state.titleTime, cameraArc);
   drawCameraGuideStub(ctx, state, cameraArc);
+  if (typeof fx.drawGhostGifts === 'function') fx.drawGhostGifts(ctx);
   drawGiftsAndDebris(ctx, state, camX, alpha);
   fx.drawTrail(ctx);
   fx.drawFeverRings(ctx);
@@ -113,6 +114,7 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
     }
   }
 
+  if (typeof fx.drawStarBridges === 'function') fx.drawStarBridges(ctx, state, ghosts);
   drawAsterSleigh(ctx, state, alpha, fx);
   fx.drawWorldFx(ctx, camX);
   drawForegroundPineTips(ctx, state, camX, viewport);
