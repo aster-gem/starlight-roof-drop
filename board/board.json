@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板",
-  "updated_at": "2026-12-25T20:36:00-08:00",
-  "updated_label": "2026-12-25 20:36（本地时间）",
+  "updated_at": "2026-12-25T20:39:00-08:00",
+  "updated_label": "2026-12-25 20:39（本地时间）",
   "kitty_totals": {
-    "workers": 443,
+    "workers": 446,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -12,47 +12,65 @@
     {
       "id": "running",
       "name": "正在跑",
-      "description": "当前正在执行中的任务",
+      "description": "当前正在执行中的并行任务",
       "items": [
         {
-          "who": "屋身逐件串行验收官",
-          "task": "逐件查验 35 块屋身叶子零件 + HB-17 总装",
+          "who": "屋身 11 件返修组",
+          "task": "返修屋身逐件验收标记为 REVISE 的 11 块零件",
           "status": "进行中",
-          "output_or_blocker": "按顺序串行查验中"
+          "output_or_blocker": "针对 24 PASS / 11 REVISE 中的 11 件返修中"
         },
         {
-          "who": "M30 核验与接线喵",
-          "task": "把 M30-T01..T04 四个原子玩具模块接进 fx.js 与 sleigh.js 并跑全量单测",
+          "who": "1B 表现力组",
+          "task": "按 round_12_atomic_tickets.md 并行推进 M31-1B 表现力原子工单",
           "status": "进行中",
-          "output_or_blocker": "接线与全量单测执行中"
+          "output_or_blocker": "与 1C / 1D / 11 件返修并行执行中"
         },
         {
-          "who": "多人联机方向自主定稿喵（第 441 只）",
-          "task": "团队自主定夺多人联机方向：纯合作 vs 纯竞速",
+          "who": "1C 内容丰富度组",
+          "task": "按 round_12_atomic_tickets.md 并行推进 M31-1C 内容丰富度原子工单",
           "status": "进行中",
-          "output_or_blocker": "用户已授权团队自主决定创意与方向，不再等人工拍板"
+          "output_or_blocker": "与 1B / 1D / 11 件返修并行执行中"
         },
         {
-          "who": "1D 稳健性底座组（第 442 只）",
+          "who": "1D 稳健性底座组",
           "task": "按 round_12_atomic_tickets.md 实现并验证 M31-1D 稳健性底座",
           "status": "进行中",
-          "output_or_blocker": "承接第二关拆单的稳健性底座原子工单"
+          "output_or_blocker": "与 1B / 1C / 11 件返修并行执行中"
         },
         {
-          "who": "1A 手感组（第 443 只）",
-          "task": "按 round_12_atomic_tickets.md 实现并验证 M31-1A 手感原子工单",
+          "who": "多人脑暴团 / 方向定稿喵",
+          "task": "团队自主定夺多人联机方向（纯合作 vs 纯竞速）与方案细化",
           "status": "进行中",
-          "output_or_blocker": "承接第二关拆单的手感原子工单"
+          "output_or_blocker": "用户已授权团队自主决定创意与方向，不再等人工拍板"
         }
       ]
     },
     {
       "id": "done",
       "name": "刚完工",
-      "description": "近期已收工或已完成初审/核验的事项",
+      "description": "近期已收工或已完成验收的事项",
       "items": [
         {
-          "who": "看板管理员喵（首轮上线）",
+          "who": "1A 手感组（6/6）",
+          "task": "按 round_12_atomic_tickets.md 完成 M31-1A 全部 6 项手感原子工单",
+          "status": "已完工",
+          "output_or_blocker": "6/6 完成，全量单测 123/123 全绿"
+        },
+        {
+          "who": "M30 核验与接线喵",
+          "task": "将 M30-T01..T04 四个原子玩具模块接进 fx.js 与 sleigh.js 并跑全量单测",
+          "status": "已完工",
+          "output_or_blocker": "接线完成，单测 112/112 全绿"
+        },
+        {
+          "who": "屋身逐件串行验收官",
+          "task": "逐件查验 35 块屋身叶子零件 + HB-17 总装",
+          "status": "初验完成",
+          "output_or_blocker": "24 PASS / 11 REVISE（11 件已转入并行返修）"
+        },
+        {
+          "who": "看板管理员喵（首轮上线与同步）",
           "task": "搭建并上线 GitHub Pages /board/ 自动刷新看板",
           "status": "已完工",
           "output_or_blocker": "已上线 https://aster-gem.github.io/starlight-roof-drop/board/"
@@ -84,8 +102,8 @@
         {
           "who": "HB-17 屋身纯装配器",
           "task": "编写并落盘屋身纯装配器，串联 35 块屋身叶子零件（零 shadowBlur）",
-          "status": "已完工，验收中",
-          "output_or_blocker": "house_body_assembly.js 已落盘，已交由屋身逐件串行验收官查验"
+          "status": "已完工",
+          "output_or_blocker": "house_body_assembly.js 已落盘并完成首轮串行查验"
         },
         {
           "who": "屋身 35 块叶子零件（HB-01..HB-36 除 HB-17）",
@@ -138,16 +156,16 @@
       "description": "等待前置收工的后续事项（团队自主定夺）",
       "items": [
         {
-          "who": "1B/1C 原子工单（待派）",
-          "task": "推进 1B 表现力与 1C 内容丰富度原子工单",
+          "who": "屋身复验与接入 village.js（待派）",
+          "task": "11 件返修完成后复验屋身零件与 HB-17，再接入 village.js",
           "status": "待开始",
-          "output_or_blocker": "等 1D/1A 收工后推进"
+          "output_or_blocker": "依赖 11 件返修组完工并通过复验"
         },
         {
-          "who": "屋身接入 village.js（待派）",
-          "task": "将屋身 35 块叶子零件与 HB-17 总装接入 village.js",
+          "who": "1B/1C/1D 汇合总验（待派）",
+          "task": "等 1B/1C/1D 原子工单收工后做总装与全量测试验收",
           "status": "待开始",
-          "output_or_blocker": "等屋身逐件验收通过后接入"
+          "output_or_blocker": "依赖 1B/1C/1D 并行组全部收工"
         }
       ]
     }
