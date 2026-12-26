@@ -285,7 +285,7 @@ test('6. 5 consecutive PERFECT drops trigger STARLIGHT_FEVER', () => {
   assert.ok(feverStarted && s.feverActive, '5 consecutive PERFECT drops must trigger STARLIGHT_FEVER');
 });
 
-test('7. Crisp input timing: frame-0 tuck, 0.15s forge, 1.5s cap auto-fire HEAVY_GOLD', () => {
+test('7. Crisp input timing: frame-0 tuck, 0.62s forge, 1.6s cap auto-fire HEAVY_GOLD', () => {
   const s = createInitialState(555, 'desktop', 1280);
   resetRunState(s, 555);
   s.mode = 'PLAYING';
@@ -303,8 +303,8 @@ test('7. Crisp input timing: frame-0 tuck, 0.15s forge, 1.5s cap auto-fire HEAVY
     }
     if (sawAutoFire) break;
   }
-  assert.ok(sawReady, 'Expected FORGE_READY event at >= 0.15 s hold');
-  assert.ok(sawAutoFire, 'Expected auto-fire HEAVY_GOLD at 1.5 s cap');
+  assert.ok(sawReady, 'Expected FORGE_READY event at >= 0.62 s hold');
+  assert.ok(sawAutoFire, 'Expected auto-fire HEAVY_GOLD at 1.6 s cap');
 });
 
 test('8. Generator fairness over 1000 chimneys in FESTIVAL_RUSH', () => {
