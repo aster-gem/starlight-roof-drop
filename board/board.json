@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:07:00+08:00",
-  "updated_label": "2026-12-26 14:07（东八区）",
+  "updated_at": "2026-12-26T14:08:00+08:00",
+  "updated_label": "2026-12-26 14:08（东八区）",
   "kitty_totals": {
-    "workers": 463,
+    "workers": 464,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -15,11 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Chibi 圣诞老猫旧版 9 个 512×512 SVG 归档清理（第 463 只）",
-          "task": "移至 legacy_512/ 并复核 parts/ 只剩 19 个新部件",
+          "who": "手机 HUD P2 修复独立复检官（第 464 只）",
+          "task": "实测 390×844 分数中心坐标与暂停键热区",
           "status": "进行中",
-          "timestamp": "12-26 14:07",
-          "output_or_blocker": "清理 parts/ 遗留的 9 个旧版 512×512 SVG，移至 legacy_512/ 并确认 parts/ 仅剩 19 个新部件"
+          "timestamp": "12-26 14:08",
+          "output_or_blocker": "独立复检 #hud 严格居中与 #btn-pause 40×40px 热区"
         }
       ]
     },
@@ -28,6 +28,20 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "手机 HUD 2 个 P2 微瑕修复（复用 c_1b680c247ac8698a）",
+          "task": "#hud 改对称三列 grid 严格居中，#btn-pause 热区扩至 40×40px（视觉保持 30×30px）",
+          "status": "已完工",
+          "timestamp": "12-26 14:08",
+          "output_or_blocker": "162/162 单测全绿、CI 通过，已交第 464 只独立复检"
+        },
+        {
+          "who": "Chibi 圣诞老猫旧版 11 个残留文件归档清理（第 463 只）",
+          "task": "归档 9 个 512×512 SVG + 2 个旧脚本至 legacy_512/ 并复核 parts/",
+          "status": "已完工",
+          "timestamp": "12-26 14:08",
+          "output_or_blocker": "parts/ 只剩 19 个 R2 通过的新部件，20/20 XML 零报错"
+        },
         {
           "who": "在线开发看板 R2 修复版独立复检（第 462 只）",
           "task": "复检 85f9565 的 1024×768 断点 P1 与 3 处 P2 修复",
@@ -260,18 +274,11 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "MH 2 个 P2 微瑕顺手打磨",
-          "task": "顶栏分数居中、暂停键扩大热区至 >=40px",
-          "status": "待打磨",
-          "timestamp": "12-26 13:43",
-          "output_or_blocker": "源自 qa/mh_independent_qa.md（P2 微瑕，不阻塞）"
-        },
-        {
-          "who": "多人联机 v2 与本地 162/162 游戏代码总审推送",
-          "task": "推进多人联机 v2 与本地 162/162 游戏代码总审推送 main",
-          "status": "待审验",
-          "timestamp": "12-26 14:07",
-          "output_or_blocker": "两笔独立验收账已全部清零，可按序推进"
+          "who": "下一轮大活（多人联机 v2 / 游戏主仓总审推送 main）",
+          "task": "严格从第一关（1A/1B/1C/1D + 2 号冷血否决官一对一串行）起走：推进多人联机 v2 或本地 162/162 游戏主仓总审推送 main",
+          "status": "待启动",
+          "timestamp": "12-26 14:08",
+          "output_or_blocker": "等第 464 只 HUD P2 独立复检收官后按四道闸门第一关开跑"
         }
       ]
     }
