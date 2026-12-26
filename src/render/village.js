@@ -868,3 +868,110 @@ export function drawForegroundPineTips(ctx, state, camX, viewport) {
   }
   ctx.restore();
 }
+
+/**
+ * M16: Rare cozy village landmark (1 per wave cycle, behind cottages).
+ * Even cycles: coastal Nordic lighthouse with gentle sweeping beam.
+ * Odd cycles: glowing frozen pond mirroring stars & warm lantern glow.
+ */
+export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
+  const viewW = viewport.viewW || state.viewW || 1280;
+  const groundY = CONSTANTS.GROUND_Y;
+  const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const t = (state.elapsedSec || 0) + (state.titleTime || 0);
+  const cycle = state.waveCycle || 0;
+  const span = Math.max(980, viewW + 420);
+  const lx = viewW + 180 - (((camX * 0.42) + 260) % span);
+
+  if (lx < -220 || lx > viewW + 220) return;
+
+  ctx.save();
+  if (cycle % 2 === 0) {
+    const baseY = groundY - 4;
+    const h = 112;
+    const topY = baseY - h;
+
+    const beamSweep = reduced ? 0.14 : (Math.sin(t * 0.9) * 0.48);
+    ctx.save();
+    ctx.translate(lx, topY + 12);
+    ctx.rotate(beamSweep);
+    const beamAlpha = reduced ? 0.11 : 0.19;
+    const bg = ctx.createLinearGradient(0, 0, 210, 0);
+    bg.addColorStop(0, `rgba(255, 232, 148, ${beamAlpha})`);
+    bg.addColorStop(1, 'rgba(255, 224, 102, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(210, -44);
+    ctx.lineTo(210, 44);
+    ctx.lineTo(0, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(-175, -36);
+    ctx.lineTo(-175, 36);
+    ctx.lineTo(0, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#E8EEF5';
+    ctx.beginPath();
+    ctx.moveTo(lx - 18, baseY);
+    ctx.lineTo(lx - 10, topY + 20);
+    ctx.lineTo(lx + 10, topY + 20);
+    ctx.lineTo(lx + 18, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#C94252';
+    ctx.fillRect(lx - 15, topY + 54, 30, 18);
+    ctx.fillRect(lx - 17, topY + 84, 34, 16);
+
+    ctx.fillStyle = '#1B253A';
+    ctx.fillRect(lx - 12, topY + 14, 24, 6);
+    const lg = ctx.createRadialGradient(lx, topY + 8, 2, lx, topY + 8, 22);
+    lg.addColorStop(0, 'rgba(255, 244, 186, 0.96)');
+    lg.addColorStop(1, 'rgba(255, 200, 88, 0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.arc(lx, topY + 8, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFE57F';
+    ctx.fillRect(lx - 7, topY + 4, 14, 10);
+
+    ctx.fillStyle = '#24304A';
+    ctx.beginPath();
+    ctx.moveTo(lx - 11, topY + 4);
+    ctx.lineTo(lx, topY - 10);
+    ctx.lineTo(lx + 11, topY + 4);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    const py = groundY + 4;
+    const pw = 104;
+    const ph = 18;
+    const pg = ctx.createRadialGradient(lx, py, 8, lx, py, pw * 0.95);
+    pg.addColorStop(0, 'rgba(130, 212, 248, 0.62)');
+    pg.addColorStop(0.6, 'rgba(72, 138, 198, 0.42)');
+    pg.addColorStop(1, 'rgba(32, 68, 118, 0.10)');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.ellipse(lx, py, pw, ph, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(220, 242, 255, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    const shimmer = reduced ? 0.45 : (0.35 + 0.35 * Math.sin(t * 2.8));
+    ctx.fillStyle = `rgba(255, 244, 196, ${shimmer.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(lx - 26, py - 2, 2.2, 0, Math.PI * 2);
+    ctx.arc(lx + 18, py + 3, 2.6, 0, Math.PI * 2);
+    ctx.arc(lx + 42, py - 4, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}

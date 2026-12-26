@@ -411,6 +411,20 @@ export function createFxController(seed = 9001) {
               shakeTime = Math.max(shakeTime, 0.14);
               break;
             }
+            case 'WISH_STAR_CAUGHT': {
+              const wx = state.camX + (ev.screenX ?? state.sleigh.screenX);
+              const wy = ev.y ?? 200;
+              const sx = ev.screenX ?? state.sleigh.screenX;
+              rings.push({ x: sx, y: wy, r: 8, maxR: 112, life: 0.68, maxLife: 0.68, color: PALETTE.starGold });
+              rings.push({ x: sx, y: wy, r: 5, maxR: 78, life: 0.56, maxLife: 0.56, color: '#FFF6D6' });
+              burst(wx, wy, 20, PALETTE.starGold, 220, 75, 4.2, 0.72);
+              burst(wx, wy, 12, PALETTE.auroraCyan, 175, 55, 3.6, 0.62);
+              addFloater(wx, wy - 20, ev.lifeGranted ? '★ +LIFE' : `★ +${ev.bonusPoints || 250}`, PALETTE.starGold, 1.24);
+              auroraFlash = Math.max(auroraFlash, 0.45);
+              shakeAmp = Math.max(shakeAmp, 4.2);
+              shakeTime = Math.max(shakeTime, 0.16);
+              break;
+            }
             default:
               break;
           }
@@ -759,6 +773,64 @@ export function createFxController(seed = 9001) {
         ctx.fillText(em.glyph, 0, 1);
         ctx.restore();
       }
+    },
+
+    drawWishStar(ctx, state) {
+      const ws = state && state.wishStar;
+      if (!ws || ws.caught) return;
+      const t = state.elapsedSec || 0;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 9.5);
+      const reduced = reducedMotion;
+
+      ctx.save();
+      const tailLen = ws.trail.length;
+      if (tailLen > 1) {
+        for (let i = 0; i < tailLen - 1; i++) {
+          const a = ws.trail[i];
+          const b = ws.trail[i + 1];
+          const frac = 1 - i / tailLen;
+          ctx.strokeStyle = i < 4
+            ? `rgba(255, 246, 200, ${(frac * 0.85).toFixed(3)})`
+            : `rgba(255, 212, 92, ${(frac * 0.52).toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.2, frac * (reduced ? 5.5 : 8.5));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+
+      const haloR = (reduced ? 22 : 28) + pulse * 6;
+      const hg = ctx.createRadialGradient(ws.screenX, ws.y, 2, ws.screenX, ws.y, haloR);
+      hg.addColorStop(0, 'rgba(255, 250, 214, 0.92)');
+      hg.addColorStop(0.45, 'rgba(255, 214, 88, 0.44)');
+      hg.addColorStop(1, 'rgba(255, 198, 64, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(ws.screenX, ws.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(ws.screenX, ws.y);
+      ctx.rotate(t * (reduced ? 0.5 : 1.8));
+      const outerR = 13 + pulse * 2.5;
+      const innerR = 4.2;
+      ctx.fillStyle = '#FFF9DB';
+      ctx.strokeStyle = '#FFD166';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let p = 0; p < 8; p++) {
+        const ang = (p * Math.PI) / 4;
+        const r = p % 2 === 0 ? outerR : innerR;
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * r;
+        if (p === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     },
 
     drawEchoGifts(ctx, state) {

@@ -23,6 +23,7 @@ import {
   EMOTE_COOLDOWN_MS,
   EMOTE_DUET_WINDOW_MS,
   checkEmoteDuet,
+  canEmitEmote,
   sanitizeEmoteId,
 } from './core.js';
 import {
@@ -36,6 +37,7 @@ import {
   enterEndlessMode,
   rollWeatherEvent,
   spawnEchoGift,
+  spawnWishStar,
 } from './world/index.js';
 import {
   createFxController,
@@ -213,7 +215,7 @@ try {
 
 function emitLocalEmote(rawId) {
   const emoteId = sanitizeEmoteId(rawId);
-  if (!emoteId || state.mode !== 'PLAYING') return false;
+  if (!emoteId || !canEmitEmote(state.mode)) return false;
   const now = performance.now();
   if (now - lastLocalEmoteAt < EMOTE_COOLDOWN_MS) return false;
   lastLocalEmoteAt = now;
@@ -789,9 +791,9 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 
   if (state.mode === 'PLAYING') {
-    if (e.code === 'Digit1') { emitLocalEmote('SPARK'); return; }
-    if (e.code === 'Digit2') { emitLocalEmote('HEART'); return; }
-    if (e.code === 'Digit3') { emitLocalEmote('NOTE'); return; }
+    if (e.code === 'Digit1' && canEmitEmote(state.mode)) { emitLocalEmote('SPARK'); return; }
+    if (e.code === 'Digit2' && canEmitEmote(state.mode)) { emitLocalEmote('HEART'); return; }
+    if (e.code === 'Digit3' && canEmitEmote(state.mode)) { emitLocalEmote('NOTE'); return; }
     if (e.code === 'Space' || e.code === 'KeyS' || e.code === 'ArrowDown') {
       e.preventDefault();
       audio.unlock();
@@ -1228,6 +1230,17 @@ window.__starlight = {
     fx.setReducedMotion(Boolean(on));
     return fx.isReducedMotion();
   },
+  spawnWishStarForTest: (opts = null) => {
+    const ws = spawnWishStar(state, opts);
+    if (ws) {
+      const dir = ws.vx >= 0 ? -1 : 1;
+      for (let i = 0; i < 14; i++) {
+        ws.trail.push({ x: ws.screenX + dir * i * 9, y: ws.y + Math.sin(i * 0.45) * 3 });
+      }
+    }
+    return ws;
+  },
+  setCycleForTest: (c) => { state.waveCycle = c; },
   triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);
     audio.handleEvents([{ type: 'AURORA_NOVA' }], state);

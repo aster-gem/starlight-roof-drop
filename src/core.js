@@ -679,6 +679,8 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     debris: [],
     lanterns: [],
     echoGifts: [],
+    wishStar: null,
+    wishStarWaveKey: '',
     selectedLivery: 'CLASSIC',
     lastChimneyX: 0,
     lastChimneyType: 'STANDARD',
@@ -781,6 +783,8 @@ export function resetRunState(state, seed = null) {
   state.debris.length = 0;
   if (Array.isArray(state.lanterns)) state.lanterns.length = 0; else state.lanterns = [];
   if (Array.isArray(state.echoGifts)) state.echoGifts.length = 0; else state.echoGifts = [];
+  state.wishStar = null;
+  state.wishStarWaveKey = '';
   state.lastChimneyX = 0;
   state.lastChimneyType = 'STANDARD';
   state.spawnedCount = 0;
@@ -861,4 +865,9 @@ export function checkEmoteDuet(lastRemoteEmoteAt, nowMs, windowMs = EMOTE_DUET_W
   if (!Number.isFinite(lastRemoteEmoteAt) || !Number.isFinite(nowMs)) return false;
   const elapsed = nowMs - lastRemoteEmoteAt;
   return elapsed >= 0 && elapsed <= windowMs;
+}
+
+// M16: Strict emote state gating (only allowed during PLAYING)
+export function canEmitEmote(mode) {
+  return mode === 'PLAYING';
 }
