@@ -69,6 +69,20 @@ export function checkPondSkim({
   return { triggered: false, hitX: pondX, source: null };
 }
 
+/**
+ * Pure M20 helper: spawn 3 tiny upward-drifting ice-star sparkles when a dropped
+ * gift (not just the headlamp sweep) triggers a frozen pond skim.
+ */
+export function createPondSkimSparkles(source, hitX, groundY = CONSTANTS.GROUND_Y) {
+  if (source !== 'gift' || !Number.isFinite(hitX)) return [];
+  const baseY = groundY + 18;
+  return [
+    { x: hitX - 10, y: baseY, vx: -12, vy: -34, size: 3.0, life: 1.05, maxLife: 1.05 },
+    { x: hitX + 2, y: baseY - 3, vx: 4, vy: -44, size: 3.8, life: 1.15, maxLife: 1.15 },
+    { x: hitX + 14, y: baseY + 1, vx: 14, vy: -30, size: 2.8, life: 0.95, maxLife: 0.95 },
+  ];
+}
+
 export function computeWinterDepth(waveCycle = 0) {
   const c = Number.isFinite(waveCycle) ? Math.max(0, waveCycle) : 0;
   const t = clamp(c / 6, 0, 1);
@@ -1222,6 +1236,32 @@ export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
   ctx.beginPath();
   ctx.ellipse(lx, py, pw, ph, 0, 0, Math.PI * 2);
   ctx.stroke();
+
+  // M20: Tiny upward-drifting ice-star sparkles from gift pond skims
+  const skimSparkles = state.pondSkim && Array.isArray(state.pondSkim.sparkles) ? state.pondSkim.sparkles : null;
+  if (skimSparkles && skimSparkles.length > 0) {
+    for (let i = 0; i < skimSparkles.length; i++) {
+      const sp = skimSparkles[i];
+      if (!sp || sp.life <= 0) continue;
+      const a = clamp(sp.life / sp.maxLife, 0, 1);
+      const sr = sp.size * (0.65 + 0.35 * a);
+      ctx.save();
+      ctx.globalAlpha = a * (reduced ? 0.65 : 0.95);
+      ctx.fillStyle = i === 1 ? '#FFF6CC' : '#DCE8FF';
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y - sr);
+      ctx.lineTo(sp.x + sr * 0.32, sp.y - sr * 0.32);
+      ctx.lineTo(sp.x + sr, sp.y);
+      ctx.lineTo(sp.x + sr * 0.32, sp.y + sr * 0.32);
+      ctx.lineTo(sp.x, sp.y + sr);
+      ctx.lineTo(sp.x - sr * 0.32, sp.y + sr * 0.32);
+      ctx.lineTo(sp.x - sr, sp.y);
+      ctx.lineTo(sp.x - sr * 0.32, sp.y - sr * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 
   ctx.restore();
 }

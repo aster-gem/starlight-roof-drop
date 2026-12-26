@@ -43,7 +43,7 @@ import {
   createFxController,
   renderFrame,
 } from './render/index.js';
-import { getFrozenPondX, checkPondSkim } from './render/village.js';
+import { getFrozenPondX, checkPondSkim, createPondSkimSparkles } from './render/village.js';
 import {
   buildPostcardData,
   renderPostcardToCanvas,
@@ -195,7 +195,7 @@ let coopMode = urlParams.get('coop') === '1' || urlParams.get('coop') === 'true'
 const state = createInitialState(roomSeed, 'desktop', 1280);
 state.bestScore = loadBestScore();
 const liveryData = loadLiveryData();
-let pondSkim = { lastSec: -999, timer: 0, hitX: 0 };
+let pondSkim = { lastSec: -999, timer: 0, hitX: 0, sparkles: [] };
 state.selectedLivery = liveryData.selected;
 const liveryStripTitle = document.getElementById('livery-strip-title');
 const liveryStripGo = document.getElementById('livery-strip-go');
@@ -632,7 +632,7 @@ function startRun() {
   resetRunState(state, seed);
   state.mode = 'PLAYING';
   rematchCtrl.reset();
-  pondSkim = { lastSec: -999, timer: 0, hitX: 0 };
+  pondSkim = { lastSec: -999, timer: 0, hitX: 0, sparkles: [] };
   state.pondSkim = pondSkim;
   syncRematchButton();
   pbRecorder.reset();
@@ -1001,6 +1001,17 @@ const loop = createLoop({
       if (pondSkim.timer > 0) {
         pondSkim.timer = Math.max(0, pondSkim.timer - dt);
       }
+      if (Array.isArray(pondSkim.sparkles) && pondSkim.sparkles.length > 0) {
+        let w = 0;
+        for (let i = 0; i < pondSkim.sparkles.length; i++) {
+          const sp = pondSkim.sparkles[i];
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.life -= dt;
+          if (sp.life > 0) pondSkim.sparkles[w++] = sp;
+        }
+        pondSkim.sparkles.length = w;
+      }
       const isPondVisible = (state.waveCycle || 0) % 2 !== 0;
       const pondX = getFrozenPondX(state.viewW, state.camX);
       const skim = checkPondSkim({
@@ -1017,6 +1028,7 @@ const loop = createLoop({
         pondSkim.lastSec = state.elapsedSec;
         pondSkim.timer = 1.15;
         pondSkim.hitX = skim.hitX;
+        pondSkim.sparkles = createPondSkimSparkles(skim.source, skim.hitX);
         audio.handleEvents([{ type: 'POND_SKIM' }], state);
       }
       state.pondSkim = pondSkim;
@@ -1309,13 +1321,14 @@ window.__starlight = {
     return ws;
   },
   setCycleForTest: (c) => { state.waveCycle = c; },
-  triggerPondSkimForTest: (hitX = null) => {
+  triggerPondSkimForTest: (hitX = null, source = 'gift') => {
     const px = hitX !== null ? hitX : getFrozenPondX(state.viewW, state.camX);
     pondSkim.lastSec = state.elapsedSec;
     pondSkim.timer = 0.92;
     pondSkim.hitX = px;
+    pondSkim.sparkles = createPondSkimSparkles(source, px);
     state.pondSkim = pondSkim;
-    return { hitX: px, timer: pondSkim.timer };
+    return { hitX: px, timer: pondSkim.timer, sparkleCount: pondSkim.sparkles.length };
   },
   triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);

@@ -8,7 +8,27 @@
 
 import { CONSTANTS, PALETTE, GIFT_SPECS, LIVERIES, sanitizeLiveryId, clamp, lerp } from '../core.js';
 
-function drawTaperedScarf(ctx, scarf, feverActive, livery = null) {
+/**
+ * Pure M20 helper: gate & compute icy #DCE8FF scarf tail frost-sparkle intensity
+ * during deep-winter odd wave cycles (damped under prefers-reduced-motion).
+ */
+export function getScarfFrostSparkle(waveCycle = 0, timeSec = 0, reduced = false) {
+  const c = Number.isFinite(waveCycle) ? Math.floor(Math.max(0, waveCycle)) : 0;
+  if (c % 2 === 0) return { active: false, alpha: 0, driftX: 0, driftY: 0 };
+  const t = Number.isFinite(timeSec) ? timeSec : 0;
+  if (reduced) {
+    return { active: true, alpha: 0.36, driftX: -6, driftY: -2 };
+  }
+  const wave = 0.5 + 0.5 * Math.sin(t * 5.2);
+  return {
+    active: wave > 0.32,
+    alpha: wave > 0.32 ? Number(((wave - 0.32) / 0.68 * 0.78).toFixed(3)) : 0,
+    driftX: -5 - ((t * 18) % 14),
+    driftY: Math.sin(t * 3.8) * 3.5,
+  };
+}
+
+function drawTaperedScarf(ctx, scarf, feverActive, livery = null, frost = null) {
   const nodes = scarf.nodes;
   if (!nodes || nodes.length < 2) return;
 
@@ -61,6 +81,32 @@ function drawTaperedScarf(ctx, scarf, feverActive, livery = null) {
   for (let i = lower.length - 1; i >= 0; i--) ctx.lineTo(lower[i].x, lower[i].y);
   ctx.closePath();
   ctx.fill();
+
+  // M20: Faint icy #DCE8FF frost-sparkle off the scarf tail tip in odd wave cycles
+  if (frost && frost.active && frost.alpha > 0) {
+    const fx0 = tail.x + frost.driftX;
+    const fy0 = tail.y + frost.driftY;
+    ctx.globalAlpha = frost.alpha;
+    ctx.fillStyle = '#DCE8FF';
+    ctx.shadowColor = '#DCE8FF';
+    ctx.shadowBlur = 8;
+    const r = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(fx0, fy0 - r);
+    ctx.lineTo(fx0 + r * 0.35, fy0 - r * 0.35);
+    ctx.lineTo(fx0 + r, fy0);
+    ctx.lineTo(fx0 + r * 0.35, fy0 + r * 0.35);
+    ctx.lineTo(fx0, fy0 + r);
+    ctx.lineTo(fx0 - r * 0.35, fy0 + r * 0.35);
+    ctx.lineTo(fx0 - r, fy0);
+    ctx.lineTo(fx0 - r * 0.35, fy0 - r * 0.35);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(fx0 - 7, fy0 + 2.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -521,7 +567,9 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     drawFeverReindeerGuide(ctx, sx, sy, state.elapsedSec + state.titleTime, livery.antlerOrbs);
   }
 
-  drawTaperedScarf(ctx, state.scarf, state.feverActive, livery);
+  const reducedMotion = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const frostSparkle = getScarfFrostSparkle(state.waveCycle || 0, (state.elapsedSec || 0) + (state.titleTime || 0), reducedMotion);
+  drawTaperedScarf(ctx, state.scarf, state.feverActive, livery, frostSparkle);
 
   ctx.save();
   ctx.translate(sx, sy + tuck * 5 - recoil * 4);
