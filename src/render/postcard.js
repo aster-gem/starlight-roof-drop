@@ -4,6 +4,28 @@
  * Also provides pure data formatting helper `buildPostcardData()` safe for Node tests.
  */
 
+/**
+ * Pure M19 helper: select icon-only corner souvenir stamps for the Dawn Postcard
+ * based on unlocked keepsake liveries and Wish Star catch status.
+ */
+export function selectPostcardStamps({ unlockedLiveries = [], wishStarCaught = false } = {}) {
+  const list = Array.isArray(unlockedLiveries) ? new Set(unlockedLiveries) : new Set();
+  const stamps = [];
+  if (list.has('VELVET_BERRY')) {
+    stamps.push({ id: 'VELVET_BERRY', glyph: '♥', color: '#FF758F', ring: '#FFD1DA' });
+  }
+  if (list.has('STARLIGHT_GOLD')) {
+    stamps.push({ id: 'STARLIGHT_GOLD', glyph: '✦', color: '#FFE066', ring: '#FFF6CC' });
+  }
+  if (list.has('FROST_MINT_REINDEER')) {
+    stamps.push({ id: 'FROST_MINT_REINDEER', glyph: '❄', color: '#5CE6C0', ring: '#D9FFF4' });
+  }
+  if (wishStarCaught) {
+    stamps.push({ id: 'WISH_STAR', glyph: '★', color: '#FFF0A8', ring: '#FFE066' });
+  }
+  return stamps;
+}
+
 export function sanitizeInt(val) {
   const n = Number(val);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -47,6 +69,10 @@ export function buildPostcardData(state, options = {}) {
     dailyDate,
     roomCode,
     dawnComplete,
+    stamps: selectPostcardStamps({
+      unlockedLiveries: options.unlockedLiveries || [],
+      wishStarCaught: Boolean(options.wishStarCaught || (stats.wishStarsCaught > 0)),
+    }),
   };
 }
 
@@ -455,6 +481,30 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
     ctx.fillText(dawnLabel, dawnX + 12, 138.5);
   }
   ctx.restore();
+
+  // 4b. M19: Subtle icon-only keepsake corner stamps (top-right inner frame)
+  if (Array.isArray(d.stamps) && d.stamps.length > 0) {
+    ctx.save();
+    for (let si = 0; si < d.stamps.length; si++) {
+      const st = d.stamps[si];
+      const scx = W - 46 - si * 34;
+      const scy = 46;
+      ctx.fillStyle = 'rgba(11, 16, 38, 0.56)';
+      ctx.strokeStyle = st.ring;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(scx, scy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = st.color;
+      ctx.font = '800 13px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(st.glyph, scx, scy + 0.5);
+    }
+    ctx.restore();
+  }
 
   // 5. Crisp bottom snowbank stat strip (dark ink on bright snow — ultra-readable!)
   const stripY = H - 86;

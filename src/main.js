@@ -43,6 +43,7 @@ import {
   createFxController,
   renderFrame,
 } from './render/index.js';
+import { getFrozenPondX, checkPondSkim } from './render/village.js';
 import {
   buildPostcardData,
   renderPostcardToCanvas,
@@ -194,6 +195,7 @@ let coopMode = urlParams.get('coop') === '1' || urlParams.get('coop') === 'true'
 const state = createInitialState(roomSeed, 'desktop', 1280);
 state.bestScore = loadBestScore();
 const liveryData = loadLiveryData();
+let pondSkim = { lastSec: -999, timer: 0, hitX: 0 };
 state.selectedLivery = liveryData.selected;
 const liveryStripTitle = document.getElementById('livery-strip-title');
 const liveryStripGo = document.getElementById('livery-strip-go');
@@ -419,6 +421,8 @@ function updatePostcardPreview() {
     dailyDate: today,
     roomCode: activeRoomCode,
     partnerScore,
+    unlockedLiveries: liveryData ? liveryData.unlocked : [],
+    wishStarCaught: Boolean(state.stats && state.stats.wishStarsCaught > 0),
   });
   renderPostcardToCanvas(postcardPreview, data, 2);
 }
@@ -628,6 +632,8 @@ function startRun() {
   resetRunState(state, seed);
   state.mode = 'PLAYING';
   rematchCtrl.reset();
+  pondSkim = { lastSec: -999, timer: 0, hitX: 0 };
+  state.pondSkim = pondSkim;
   syncRematchButton();
   pbRecorder.reset();
   fx.reset();
@@ -992,6 +998,28 @@ const loop = createLoop({
     }
     if (state.mode === 'PLAYING') {
       pbRecorder.record(state.elapsedSec, state.sleigh.screenX, state.sleigh.y, state.score, dt);
+      if (pondSkim.timer > 0) {
+        pondSkim.timer = Math.max(0, pondSkim.timer - dt);
+      }
+      const isPondVisible = (state.waveCycle || 0) % 2 !== 0;
+      const pondX = getFrozenPondX(state.viewW, state.camX);
+      const skim = checkPondSkim({
+        pondX,
+        pondHalfW: 132,
+        sleighScreenX: state.sleigh.screenX,
+        gifts: state.gifts,
+        camX: state.camX,
+        nowSec: state.elapsedSec,
+        lastSkimSec: pondSkim.lastSec,
+        isPondVisible,
+      });
+      if (skim.triggered) {
+        pondSkim.lastSec = state.elapsedSec;
+        pondSkim.timer = 1.15;
+        pondSkim.hitX = skim.hitX;
+        audio.handleEvents([{ type: 'POND_SKIM' }], state);
+      }
+      state.pondSkim = pondSkim;
     }
     if (events.length > 0) {
       audio.handleEvents(events, state);
@@ -1281,6 +1309,14 @@ window.__starlight = {
     return ws;
   },
   setCycleForTest: (c) => { state.waveCycle = c; },
+  triggerPondSkimForTest: (hitX = null) => {
+    const px = hitX !== null ? hitX : getFrozenPondX(state.viewW, state.camX);
+    pondSkim.lastSec = state.elapsedSec;
+    pondSkim.timer = 0.92;
+    pondSkim.hitX = px;
+    state.pondSkim = pondSkim;
+    return { hitX: px, timer: pondSkim.timer };
+  },
   triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);
     audio.handleEvents([{ type: 'AURORA_NOVA' }], state);

@@ -564,6 +564,12 @@ export function createAudioSynth() {
             noiseBurst(0.36, 4400, 2.2, 0.08, 0.16);
             break;
 
+          case 'POND_SKIM':
+            // Gentle crystalline ice-mirror chime when gift/headlamp skims the frozen pond
+            tone(1174.66, 0.42, 'sine', 0.11);
+            tone(1760.00, 0.56, 'sine', 0.06, null, 0.06);
+            break;
+
           case 'GAME_OVER':
             // Gentle closing chord
             tone(392.0, 0.42, 'triangle', 0.18);

@@ -111,8 +111,18 @@ export function createFxController(seed = 9001) {
     }
   }
 
-  function addFloater(x, y, text, color, scale = 1) {
-    floaters.push({ x, y, text, color, life: 0.9, maxLife: 0.9, vy: -54, scale });
+  function addFloater(x, y, text, color, scale = 1, opts = null) {
+    floaters.push({
+      x,
+      y,
+      text,
+      color,
+      life: opts && opts.life ? opts.life : 0.9,
+      maxLife: opts && opts.life ? opts.life : 0.9,
+      vy: opts && opts.vy !== undefined ? opts.vy : -54,
+      scale,
+      halo: Boolean(opts && opts.halo),
+    });
   }
 
   function spawnHarmonicRings(sx, sy) {
@@ -298,8 +308,16 @@ export function createFxController(seed = 9001) {
             case 'WEATHER_START': {
               const label = ev.id === 'SILVER_STARFALL' ? '✦ 银色星雨' : (ev.id === 'POLAR_SQUALL' ? '❄ 极地疾风' : '♪ 烟囱高峰');
               const clr = ev.id === 'SILVER_STARFALL' ? '#DCE8FF' : (ev.id === 'POLAR_SQUALL' ? '#7FC8F8' : PALETTE.starGold);
+              const isNarrow = (state.viewW || 1280) <= 640;
               auroraFlash = Math.max(auroraFlash, 0.55);
-              addFloater(state.camX + (state.viewW || 1280) * 0.5, 168, label, clr, 1.32);
+              addFloater(
+                state.camX + (state.viewW || 1280) * 0.5,
+                isNarrow ? 114 : 156,
+                label,
+                clr,
+                isNarrow ? 1.18 : 1.32,
+                { halo: true, vy: isNarrow ? -24 : -42, life: 1.25 }
+              );
               break;
             }
             case 'GIFT_SCORED':
@@ -1038,8 +1056,15 @@ export function createFxController(seed = 9001) {
         ctx.globalAlpha = a;
         ctx.font = `800 ${Math.round(18 * f.scale)}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(11,16,38,0.7)';
-        ctx.fillText(f.text, f.x - camX + 1, f.y + 1);
+        if (f.halo) {
+          ctx.strokeStyle = 'rgba(11, 16, 38, 0.90)';
+          ctx.lineWidth = 4.6;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(f.text, f.x - camX, f.y);
+        } else {
+          ctx.fillStyle = 'rgba(11,16,38,0.7)';
+          ctx.fillText(f.text, f.x - camX + 1, f.y + 1);
+        }
         ctx.fillStyle = f.color;
         ctx.fillText(f.text, f.x - camX, f.y);
         ctx.restore();

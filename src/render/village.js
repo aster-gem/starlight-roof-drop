@@ -11,6 +11,64 @@ import { CONSTANTS, PALETTE, CHIMNEY_SPECS, clamp } from '../core.js';
  * Pure helper computing gradual winter snow accumulation & icicle depth
  * as waveCycle rises during long or Endless runs.
  */
+/**
+ * Shared horizontal screen coordinate for the rare village landmark
+ * (coastal lighthouse on even cycles, frozen pond on odd cycles).
+ */
+export function getFrozenPondX(viewW, camX) {
+  const vw = Number.isFinite(viewW) && viewW > 0 ? viewW : 1280;
+  const cx = Number.isFinite(camX) ? camX : 0;
+  const span = Math.max(980, vw + 420);
+  return vw + 180 - (((cx * 0.42) + 260) % span);
+}
+
+/**
+ * Pure M19 helper: suppress foreground corner pine tip whenever the odd-cycle
+ * frozen pond overlaps its horizontal zone so desktop framing stays spotless.
+ */
+export function shouldSkipCornerPine(pineX, pondX, isPondVisible = false, minGap = 176) {
+  if (!isPondVisible) return false;
+  if (!Number.isFinite(pineX) || !Number.isFinite(pondX)) return false;
+  return Math.abs(pineX - pondX) < minGap;
+}
+
+/**
+ * Pure M19 helper: detect when a falling gift or Aster's headlamp sweeps over
+ * the odd-cycle frozen pond, gated by cooldownSec so audio never spams.
+ */
+export function checkPondSkim({
+  pondX = -999,
+  pondHalfW = 132,
+  sleighScreenX = -999,
+  gifts = [],
+  camX = 0,
+  nowSec = 0,
+  lastSkimSec = -999,
+  cooldownSec = 2.6,
+  isPondVisible = false,
+  groundY = CONSTANTS.GROUND_Y,
+} = {}) {
+  if (!isPondVisible) return { triggered: false, hitX: pondX, source: null };
+  if (!Number.isFinite(nowSec) || nowSec - lastSkimSec < cooldownSec) {
+    return { triggered: false, hitX: pondX, source: null };
+  }
+  if (Array.isArray(gifts)) {
+    for (let i = 0; i < gifts.length; i++) {
+      const g = gifts[i];
+      if (!g || g.resolved) continue;
+      const gx = g.x - camX;
+      if (Math.abs(gx - pondX) <= pondHalfW && g.y >= groundY - 120) {
+        return { triggered: true, hitX: gx, source: 'gift' };
+      }
+    }
+  }
+  const beamCenterX = sleighScreenX + 58;
+  if (Number.isFinite(sleighScreenX) && Math.abs(beamCenterX - pondX) <= pondHalfW * 0.85) {
+    return { triggered: true, hitX: beamCenterX, source: 'headlamp' };
+  }
+  return { triggered: false, hitX: pondX, source: null };
+}
+
 export function computeWinterDepth(waveCycle = 0) {
   const c = Number.isFinite(waveCycle) ? Math.max(0, waveCycle) : 0;
   const t = clamp(c / 6, 0, 1);
@@ -903,6 +961,10 @@ export function drawForegroundPineTips(ctx, state, camX, viewport) {
     const cx = viewW + 180 - ((offset + clusters[i]) % span);
     // Keep strictly outside central gameplay lane
     if (cx > 140 && cx < viewW - 140) continue;
+    // M19: Keep desktop odd-cycle frozen pond completely unobstructed by corner pines
+    const pondVisible = (state.waveCycle || 0) % 2 !== 0;
+    const pondX = getFrozenPondX(viewW, camX);
+    if (shouldSkipCornerPine(cx, pondX, pondVisible, 176)) continue;
     const h = i % 2 === 0 ? 58 : 48;
     ctx.beginPath();
     ctx.moveTo(cx, baseY - h);
@@ -925,8 +987,7 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
   const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
   const t = (state.elapsedSec || 0) + (state.titleTime || 0);
   const cycle = state.waveCycle || 0;
-  const span = Math.max(980, viewW + 420);
-  const lx = viewW + 180 - (((camX * 0.42) + 260) % span);
+  const lx = getFrozenPondX(viewW, camX);
 
   if (lx < -220 || lx > viewW + 220) return;
 
@@ -1028,8 +1089,7 @@ export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
   const groundY = CONSTANTS.GROUND_Y;
   const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
   const t = (state.elapsedSec || 0) + (state.titleTime || 0);
-  const span = Math.max(980, viewW + 420);
-  const lx = viewW + 180 - (((camX * 0.42) + 260) % span);
+  const lx = getFrozenPondX(viewW, camX);
 
   if (lx < -220 || lx > viewW + 220) return;
 
@@ -1115,6 +1175,27 @@ export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
   ctx.beginPath();
   ctx.ellipse(glintX, py + 2, 46, 13, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // M19: Interactive "Skim the Pond" crescent-gold ripple glint
+  if (state.pondSkim && state.pondSkim.timer > 0) {
+    const pFrac = 1 - clamp(state.pondSkim.timer / 1.15, 0, 1);
+    const rx = clamp(state.pondSkim.hitX, lx - pw + 24, lx + pw - 24);
+    const rAlpha = (1 - pFrac) * (reduced ? 0.45 : 0.85);
+    const rRad = 12 + pFrac * (reduced ? 34 : 58);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 232, 148, ${rAlpha.toFixed(3)})`;
+    ctx.lineWidth = reduced ? 1.6 : (2.6 - pFrac * 1.4);
+    ctx.beginPath();
+    ctx.ellipse(rx, py + 1, rRad, Math.max(4, rRad * 0.24), 0, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(255, 246, 200, ${(rAlpha * 0.65).toFixed(3)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(rx, py + 2, rRad * 0.62, Math.max(3, rRad * 0.15), 0, Math.PI * 0.12, Math.PI * 0.88);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Twinkling reflected stars
   const stars = [
