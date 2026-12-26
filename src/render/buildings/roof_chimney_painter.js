@@ -567,6 +567,25 @@ export function drawGouacheRoof(ctx, house, camX, opts = {}) {
     ctx.fillStyle = '#9BB4CE';
   }
 
+  // R8-W1-05 (1B-2a): 2 asymmetric half-buried hanging snow lobes near left/right eaves (baked into roofCache)
+  const asymLobes = [
+    { x: sxL + Math.min(20, hw * 0.14), y: eaveY + 1.8, r: Math.max(3.2, lobeR * 0.78) },
+    { x: sxR - Math.min(18, hw * 0.12), y: eaveY + 2.2, r: Math.max(2.8, lobeR * 0.64) },
+  ];
+  for (const al of asymLobes) {
+    ctx.fillStyle = '#9BB4CE';
+    ctx.strokeStyle = '#2F3658';
+    ctx.lineWidth = innerLineW;
+    ctx.beginPath();
+    ctx.arc(al.x, al.y, al.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.snow || '#EEF4FA';
+    ctx.beginPath();
+    ctx.arc(al.x - 0.5, al.y - 0.8, al.r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.restore();
   return { ok: true, outlineWidth: inkW, innerLineWidth: innerLineW };
 }
@@ -708,6 +727,10 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
   ctx.globalAlpha = 0.36;
   ctx.fillRect(shaftLeft + 2.0, shaftTop + 2, 2.8, seatY - shaftTop);
   ctx.globalAlpha = 1;
+
+  // R8-W1-05 (1B-1): 2.5px cool-indigo contact shadow band directly under crown lip
+  ctx.fillStyle = 'rgba(20, 24, 42, 0.24)';
+  ctx.fillRect(shaftLeft, shaftTop, shaftRight - shaftLeft, 2.5);
 
   ctx.restore();
 
@@ -977,14 +1000,29 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.beginPath();
     ctx.roundRect(cx - openW * 0.44, topY + 2, openW * 0.88, 6.2, 2);
     ctx.fill();
+    // R8-W1-05 (1B-1 / P2-a): 1px warm reflective lower-front lip on unresolved open chimneys only
+    const isSealedUnbroken = (c.type === 'CLOSED_LID' || c.type === 'ICE_SEALED') && !c.lidBroken;
+    if (!c.resolved && !isSealedUnbroken) {
+      ctx.strokeStyle = 'rgba(255, 224, 168, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - openW * 0.38, topY + 7.4);
+      ctx.lineTo(cx + openW * 0.38, topY + 7.4);
+      ctx.stroke();
+    }
   }
 
   // Hearth / Fever beat-synced radial glow
   const hearthActive = Boolean(!c.resolved && (state?.feverActive || (state?.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH')));
   if (hearthActive && !(c.type === 'CLOSED_LID' && !c.lidBroken)) {
     const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+    const rawBeatPhase = Number.isFinite(state?.beatPhase) ? state.beatPhase : null;
     const tBeat = safeNum(state?.elapsedSec, 0) + safeNum(state?.titleTime, 0) + safeNum(c.cx, 0) * 0.002;
-    const hPulse = reduced ? 0.32 : Number((0.22 + Math.pow(0.5 + 0.5 * Math.sin(tBeat * Math.PI * 2 * 1.04), 1.6) * 0.78).toFixed(3));
+    const phaseRad = rawBeatPhase !== null
+      ? (rawBeatPhase * Math.PI * 2 + safeNum(c.cx, 0) * 0.002 * Math.PI * 2)
+      : (tBeat * Math.PI * 2 * 1.04);
+    const hPulse = reduced ? 0.32 : Number((0.22 + Math.pow(0.5 + 0.5 * Math.sin(phaseRad), 1.6) * 0.78).toFixed(3));
     if (hPulse > 0) {
       ctx.save();
       const hr = outerW * (0.72 + hPulse * 0.34);
