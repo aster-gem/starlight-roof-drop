@@ -188,6 +188,20 @@ function getFeverVignetteGradient(ctx, viewW, spanH) {
   return vig;
 }
 
+// R7-W1-05: Local-origin UPDRAFT thermal column gradient cache keyed by ctx
+const updraftGradCache = new WeakMap();
+
+function getUpdraftGradient(ctx) {
+  let ug = updraftGradCache.get(ctx);
+  if (ug) return ug;
+  ug = ctx.createLinearGradient(0, 0, 0, -260);
+  ug.addColorStop(0, 'rgba(255, 224, 150, 0.36)');
+  ug.addColorStop(0.6, 'rgba(255, 244, 214, 0.16)');
+  ug.addColorStop(1, 'rgba(255, 244, 214, 0)');
+  updraftGradCache.set(ctx, ug);
+  return ug;
+}
+
 export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = null, cameraArc = null, ghosts = null) {
   const { dpr, scale, worldTopY, worldBottomY, viewW, cssW, cssH } = viewport;
   ctx.save();
@@ -322,29 +336,26 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
       if (ux < -80 || ux > viewport.viewW + 80) continue;
       const tU = (state.elapsedSec || 0) * 3.8;
       ctx.save();
-      const ug = ctx.createLinearGradient(ux, ch.topY, ux, ch.topY - 260);
-      ug.addColorStop(0, 'rgba(255, 224, 150, 0.36)');
-      ug.addColorStop(0.6, 'rgba(255, 244, 214, 0.16)');
-      ug.addColorStop(1, 'rgba(255, 244, 214, 0)');
-      ctx.fillStyle = ug;
+      ctx.translate(ux, ch.topY);
+      ctx.fillStyle = getUpdraftGradient(ctx);
       const sw1 = Math.sin(tU * 1.1) * 9;
       const sw2 = Math.cos(tU * 0.9) * 11;
       ctx.beginPath();
-      ctx.moveTo(ux - 30, ch.topY);
-      ctx.bezierCurveTo(ux - 42 + sw1, ch.topY - 90, ux - 26 + sw2, ch.topY - 180, ux - 36 - sw1, ch.topY - 260);
-      ctx.lineTo(ux + 36 - sw1, ch.topY - 260);
-      ctx.bezierCurveTo(ux + 26 + sw2, ch.topY - 180, ux + 42 + sw1, ch.topY - 90, ux + 30, ch.topY);
+      ctx.moveTo(-30, 0);
+      ctx.bezierCurveTo(-42 + sw1, -90, -26 + sw2, -180, -36 - sw1, -260);
+      ctx.lineTo(36 - sw1, -260);
+      ctx.bezierCurveTo(26 + sw2, -180, 42 + sw1, -90, 30, 0);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 236, 178, 0.72)';
       ctx.lineWidth = 2;
       for (let ri = 0; ri < 3; ri++) {
         const yOff = ((tU * 42 + ri * 85) % 245);
-        const ry = ch.topY - yOff;
+        const ry = -yOff;
         const w = 18 + Math.sin(tU + ri) * 8;
         ctx.globalAlpha = 1 - yOff / 245;
         ctx.beginPath();
-        ctx.ellipse(ux, ry, w, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, ry, w, 5, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
