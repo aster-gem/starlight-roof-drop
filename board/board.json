@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T15:13:00+08:00",
-  "updated_label": "2026-12-26 15:13（东八区）",
+  "updated_at": "2026-12-26T15:37:00+08:00",
+  "updated_label": "2026-12-26 15:37（东八区）",
   "kitty_totals": {
-    "workers": 501,
-    "workers_note": "由看板管理员喵统一维护（#500 R14-T13 193/193 全绿、#501 Round 14 第四关 13/13 PASS）",
+    "workers": 514,
+    "workers_note": "由看板管理员喵统一维护（含 #502 全量稳态发布、#513 Round 15 独立验收、#514 Round 15 增量上线）",
     "images": 1
   },
   "sections": [
@@ -13,13 +13,35 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": []
+      "items": [
+        {
+          "who": "Round 15 增量上线喵（第 514 只）",
+          "task": "将已通过 11/11 PASS（230/230 PASS、--strict-lifecycle PASSED）的 Round 15 增量推送上 main",
+          "status": "推送中",
+          "timestamp": "12-26 15:36",
+          "output_or_blocker": "基于稳态 main 基线 6394a15a125f1ecdb31c4e47d41b126b917ec0e3 增量上线"
+        }
+      ]
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "Round 15 第四关 · 独立逐件串行验收（第 513 只）",
+          "task": "逐件核查 Round 15 全部修复项与全仓契约门禁",
+          "status": "11/11 PASS",
+          "timestamp": "12-26 15:36",
+          "output_or_blocker": "11/11 PASS、230/230 PASS、--strict-lifecycle 门禁 PASSED；修掉 src/main.js dropCooldown→cooldown 吞缓冲输入真 Bug、重投缓冲防双发/续命、远山缓存渐变+冷月银薄脊线、幽灵胶囊瘦身与分层、振感与音频/房间加固、接入 LifecycleLedger 清零裸 setInterval、CI 门禁 Fail-Closed 封堵（/tmp/starlight_m2/qa/round_15_gate4_independent_qa.md）；正由第 514 只小猫增量推送上 main"
+        },
+        {
+          "who": "全量稳态发布上线（第 502 只，Batch 21–26b）",
+          "task": "推送 68 个稳态文件（含 Chibi 圣诞老猫 SVG、Round 13、Round 14）至 GitHub Pages main",
+          "status": "已上线",
+          "timestamp": "12-26 15:34",
+          "output_or_blocker": "main 6394a15a125f1ecdb31c4e47d41b126b917ec0e3；线上 https://aster-gem.github.io/starlight-roof-drop/ 核验 HTTP 200、title-postman-bust 已上线"
+        },
         {
           "who": "Round 14 第四关 · 独立逐件串行验收（第 501 只）",
           "task": "逐件核查 Chibi 圣诞老猫 SVG 实装接线 & 商业级微打磨（R14-T01..R14-T13）与 4 条否决黑名单",
@@ -425,22 +447,7 @@
       "id": "todo",
       "name": "待办",
       "description": "接下来要接力的事项",
-      "items": [
-        {
-          "who": "游戏主站阶段发布 15699af 后续补推",
-          "task": "Batch 20（25502343）已成功推送后任务已取消，待用户决定继续 MCP 补推或本机 git push",
-          "status": "待决策",
-          "timestamp": "12-26 15:13",
-          "output_or_blocker": "Batch 1–20 已上线 main（最新 25502343: src/render/index.js, src/world/physics.js），剩余部分待用户确认方式"
-        },
-        {
-          "who": "Round 13 & Round 14 增量上线（25 张卡）",
-          "task": "待主站 15699af 收尾后，将已通过验收的 Round 13（12/12 PASS）与 Round 14（13/13 PASS）增量推上 main",
-          "status": "待办",
-          "timestamp": "12-26 15:13",
-          "output_or_blocker": "193/193 全绿，等待主站阶段发布收尾；本轮严格未触碰游戏根目录"
-        }
-      ]
+      "items": []
     }
   ],
   "maintenance": [
