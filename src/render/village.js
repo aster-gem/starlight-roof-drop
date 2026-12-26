@@ -23,6 +23,7 @@ export const ROOF_CACHE_MAX_BYTES = 10 * MB_BYTES;
 export const CHIMNEY_CACHE_MAX_BYTES = 6 * MB_BYTES;
 export const VILLAGE_CACHE_TOTAL_MAX_BYTES =
   HOUSE_BODY_CACHE_MAX_BYTES + ROOF_CACHE_MAX_BYTES + CHIMNEY_CACHE_MAX_BYTES;
+export const MAX_OFFSCREEN_BAKES_PER_FRAME = 1;
 
 function estimateSurfaceBytes(entry) {
   if (!entry || typeof entry !== 'object') return 0;
@@ -328,10 +329,9 @@ export function buildRoofCacheKey(h, opts = {}) {
   const roofStyle = h?.style || 'cottage';
   const snowTier = quantizeSnowTier(opts.snowcapBonus ?? 0);
   const bevelTier = quantizeSnowTier(opts.bevelOffset ?? 0);
-  const feverTier = opts.fever ? 1 : 0;
   const mobileTier = opts.isMobile ? 1 : 0;
   const dprTier = resolveVillageCacheDpr(opts.dpr);
-  return `rf|${id}|${w}x${rise}|${roofStyle}|s${snowTier}|b${bevelTier}|f${feverTier}|m${mobileTier}|d${dprTier}`;
+  return `rf|${id}|${w}x${rise}|${roofStyle}|s${snowTier}|b${bevelTier}|m${mobileTier}|d${dprTier}`;
 }
 
 export function buildChimneyCacheKey(ch, anchorHouse, opts = {}) {
@@ -1009,7 +1009,7 @@ function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0, stemH = 9.5) {
   ctx.restore();
 }
 
-function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false, houseChimney = null) {
+function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false, houseChimney = null, bakeBudget = null) {
   const hx = h.x - camX;
   if (hx + h.w < -100 || hx > state.viewW + 100) return resolveRoofStarFinial(h, prevHadFinial).draw;
 
@@ -1069,10 +1069,12 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false, 
         shutters: w.shutters !== undefined ? w.shutters : facadeArch.shutters,
       }))
       : undefined;
-    const surface = typeof ctx.drawImage === 'function'
+    const canBakeBody = !bakeBudget || bakeBudget.remaining > 0;
+    const surface = canBakeBody && typeof ctx.drawImage === 'function'
       ? createOffscreenSurface(h.w + padX * 2, wallH + padTop + padBottom, cacheDpr)
       : null;
     if (surface) {
+      if (bakeBudget) bakeBudget.remaining--;
       try {
         const res = drawHouseBody(surface.ctx, {
           x: padX,
@@ -1152,7 +1154,6 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false, 
     isMobile: isMobileView,
     snowcapBonus: wd.snowcapBonus,
     bevelOffset: wd.bevelOffset,
-    fever,
     dpr: cacheDpr,
   });
   let roofPainted = false;
@@ -1165,10 +1166,12 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false, 
     const rPadTop = 28;
     const rPadBottom = 32;
     const roofRise = Math.max(12, h.eaveY - h.peakY);
-    const surface = typeof ctx.drawImage === 'function'
+    const canBakeRoof = !bakeBudget || bakeBudget.remaining > 0;
+    const surface = canBakeRoof && typeof ctx.drawImage === 'function'
       ? createOffscreenSurface(h.w + rPadX * 2, roofRise + rPadTop + rPadBottom, cacheDpr)
       : null;
     if (surface) {
+      if (bakeBudget) bakeBudget.remaining--;
       try {
         const localHouse = {
           ...h,
@@ -1463,6 +1466,7 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
       chimneyByHouse.set(anchorHouse, ch);
     }
   }
+  const bakeBudget = { remaining: MAX_OFFSCREEN_BAKES_PER_FRAME };
   let prevHadFinial = false;
   for (let i = 0; i < houses.length; i++) {
     const h = houses[i];
@@ -1476,17 +1480,13 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
         }
       }
     }
-    prevHadFinial = drawSingleHouse(ctx, h, camX, state, fx, prevHadFinial, houseChimney);
+    prevHadFinial = drawSingleHouse(ctx, h, camX, state, fx, prevHadFinial, houseChimney, bakeBudget);
   }
 
   // 2. Gouache brick-course chimneys seated cleanly ON the roof slope with flashing collar & snow saddle
   const chMobile = Boolean(state.isMobile || (state.viewW && state.viewW < 640));
   const chDpr = resolveVillageCacheDpr(state.dpr);
   const chWd = computeWinterDepth(state.waveCycle || 0);
-  const chCharging = Boolean(
-    state?.inputState?.holding
-      && (state.inputState.forgeReady || (Number.isFinite(state.inputState.holdTime) && state.inputState.holdTime >= 0.62))
-  );
   for (let i = 0; i < state.chimneys.length; i++) {
     const ch = state.chimneys[i];
     const anchorHouse = findSupportingHouse(houses, ch);
@@ -1495,15 +1495,14 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
     if (chScreenX + chOuterW < -100 || chScreenX - chOuterW > (state.viewW || 1280) + 100) {
       continue;
     }
+    // R8-W1-01: Split isDynamicChimney — only bounce/glow deform or flash the shaft;
+    // targeting/charging/crown/updraft reuse the static brick shaft in chimneyCache.
     const isDynamicChimney = Boolean(
-      chCharging
-        || (prediction && prediction.hitChimneyId === ch.id && !ch.resolved)
-        || (ch.bounceTimer && ch.bounceTimer > 0)
+      (ch.bounceTimer && ch.bounceTimer > 0)
         || (ch.glowTimer && ch.glowTimer > 0)
-        || ch.isCrown
-        || ch.isUpdraft
     );
     let chimneyPainted = false;
+    let chimneyFromCache = false;
     if (!isDynamicChimney && typeof ctx.drawImage === 'function') {
       const chKey = buildChimneyCacheKey(ch, anchorHouse, {
         isMobile: chMobile,
@@ -1515,14 +1514,26 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
       if (cachedCh) {
         ctx.drawImage(cachedCh.canvas, chScreenX - cachedCh.anchorX, ch.topY - cachedCh.anchorY, cachedCh.cssW, cachedCh.cssH);
         chimneyPainted = true;
+        chimneyFromCache = true;
       } else {
         const anchorX = Math.max(54, Math.ceil(chOuterW * 0.85));
         const anchorY = 44;
         const chSpanH = Math.max(96, Math.ceil(((anchorHouse?.eaveY ?? ch.baseY) - ch.topY) + 48));
-        const surface = createOffscreenSurface(anchorX * 2, anchorY + chSpanH, chDpr);
+        const surface = bakeBudget.remaining > 0
+          ? createOffscreenSurface(anchorX * 2, anchorY + chSpanH, chDpr)
+          : null;
         if (surface) {
+          bakeBudget.remaining--;
           try {
-            const localCh = { ...ch, cx: anchorX, topY: anchorY, baseY: anchorY + (ch.baseY - ch.topY) };
+            // R8-4-DEF-04: Bake only static chimney geometry into the bounded offscreen cache;
+            // render wide-radius Fever / CHIMNEY_RUSH / goldenChain radial glows unclipped on ctx.
+            const localCh = {
+              ...ch,
+              cx: anchorX,
+              topY: anchorY,
+              baseY: anchorY + (ch.baseY - ch.topY),
+              goldenChainTimer: 0,
+            };
             const localAnchor = anchorHouse
               ? {
                 ...anchorHouse,
@@ -1532,18 +1543,61 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
                 baseY: (anchorHouse.baseY - ch.topY) + anchorY,
               }
               : null;
-            const localState = { ...state, viewW: surface.cssW, inputState: null };
+            const localState = {
+              ...state,
+              viewW: surface.cssW,
+              inputState: null,
+              feverActive: false,
+              weatherEvent: null,
+            };
             const cr = drawGouacheChimney(surface.ctx, localCh, 0, localState, null, fx, localAnchor);
             if (cr && cr.ok && !cr.skipped) {
               const entry = { canvas: surface.canvas, anchorX, anchorY, cssW: surface.cssW, cssH: surface.cssH };
               chimneyCache.set(chKey, entry);
               ctx.drawImage(entry.canvas, chScreenX - anchorX, ch.topY - anchorY, entry.cssW, entry.cssH);
               chimneyPainted = true;
+              chimneyFromCache = true;
             }
           } catch {
             chimneyPainted = false;
           }
         }
+      }
+    }
+    if (chimneyFromCache) {
+      // Unclipped live hearth / Fever & golden-chain radial glows via glow_atlas (zero VRAM/gradient)
+      const isClosedUnbroken = ch.type === 'CLOSED_LID' && !ch.lidBroken;
+      const hearthActive = Boolean(!ch.resolved && !isClosedUnbroken && (state.feverActive || state.weatherEvent?.id === 'CHIMNEY_RUSH'));
+      if (hearthActive) {
+        const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+        const rawBeatPhase = Number.isFinite(state?.beatPhase) ? state.beatPhase : null;
+        const cxVal = Number.isFinite(ch.cx) ? ch.cx : 0;
+        const tBeat = (Number.isFinite(state?.elapsedSec) ? state.elapsedSec : 0)
+          + (Number.isFinite(state?.titleTime) ? state.titleTime : 0)
+          + cxVal * 0.002;
+        const phaseRad = rawBeatPhase !== null
+          ? (rawBeatPhase * Math.PI * 2 + cxVal * 0.002 * Math.PI * 2)
+          : (tBeat * Math.PI * 2 * 1.04);
+        const hPulse = reduced ? 0.32 : (0.22 + Math.pow(0.5 + 0.5 * Math.sin(phaseRad), 1.6) * 0.78);
+        if (hPulse > 0) {
+          const hr = chOuterW * (0.72 + hPulse * 0.34);
+          drawGlowSprite(ctx, 'amber', chScreenX, ch.topY + 2, hr, 0.40 * hPulse, { compositeOperation: 'source-over' });
+        }
+      }
+      if (Number.isFinite(ch.goldenChainTimer) && ch.goldenChainTimer > 0 && !ch.resolved) {
+        const elapsed = Number.isFinite(state?.elapsedSec) ? state.elapsedSec : 0;
+        const cxVal = Number.isFinite(ch.cx) ? ch.cx : 0;
+        const tPulse = 0.55 + 0.45 * Math.sin(elapsed * 7.5 + cxVal * 0.03);
+        const chNorm = clamp(ch.goldenChainTimer / 4.5, 0.25, 1);
+        const rChain = chOuterW * 0.92 + tPulse * 4;
+        drawGlowSprite(ctx, 'warm_gold', chScreenX, ch.topY + 2, rChain, 0.52 * chNorm * (0.75 + 0.25 * tPulse), { compositeOperation: 'source-over' });
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 232, 130, ${(0.68 + 0.28 * tPulse).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(chScreenX - chOuterW * 0.5 - 3, ch.topY - 3, chOuterW + 6, 11, 3);
+        ctx.stroke();
+        ctx.restore();
       }
     }
     if (!chimneyPainted) {
