@@ -46,6 +46,20 @@ export const CONSTANTS = {
   FEVER_SCORE_MULT: 1.5,
   HITSTOP_SHATTER: 0.060,
   HITSTOP_BELL_SHATTER: 0.035,
+  HITSTOP_CHARGE_SLAM: 0.045,
+  HITSTOP_BANK_SHOT: 0.032,
+  CHARGE_DROP_VY0: 320,
+  BANK_SHOT_BONUS: 80,
+  BANK_SHOT_FLAT_BONUS: 40,
+  BANK_SHOT_MAX_DX: 190,
+  POND_SKIP_BONUS: 45,
+  POND_SKIP_MAX: 2,
+  NOVA_CHARGE_MAX: 100,
+  NOVA_DURATION: 6.0,
+  NOVA_ANTICIPATION: 0.25,
+  NOVA_TIME_SCALE: 0.65,
+  NOVA_ANTICIPATION_SCALE: 0.28,
+  NOVA_MAGNET_RANGE: 175,
   LANTERN_MIN_Y: 210,
   LANTERN_MAX_Y: 325,
   LANTERN_MAX_VISIBLE: 2,
@@ -90,30 +104,31 @@ export const CONSTANTS = {
 };
 
 export const PALETTE = {
-  skyZenith: '#0B1026',
-  skyHorizon: '#1B2A4E',
-  dawnBlush: '#3A2C4A',
-  auroraMint: '#5CE6C0',
-  auroraCyan: '#7FC8F8',
-  auroraGold: '#FFE066',
-  farPines: '#12323A',
-  midSpruce: '#1B4347',
-  snow: '#EEF4FA',
-  snowShadow: '#B8CBE0',
-  houseTimber: '#242B3E',
-  houseRoof: '#1A2236',
-  amberWindow: '#FFB85C',
-  starGold: '#FFE066',
-  berryCrimson: '#D94452',
-  closedLidIron: '#4A5568',
-  closedLidRim: '#FF7A7A',
-  standardBrick: '#52607A',
-  wideBrick: '#3E5A68',
-  goldenBrick: '#C99A2E',
-  sleighDark: '#161E33',
-  scarfCrimson: '#E04F5F',
-  scarfGold: '#FFE066',
-  inkMuted: 'rgba(238, 244, 250, 0.72)',
+  skyZenith: '#0D182E',
+  skyMid: '#1A2D4A',
+  skyHorizon: '#4A3F52',
+  dawnBlush: '#4A3F52',
+  auroraMint: '#6BCFC4',
+  auroraCyan: '#7B8CE0',
+  auroraGold: '#FFE6A7',
+  farPines: '#162F38',
+  midSpruce: '#203F44',
+  snow: '#F3EDE2',
+  snowShadow: '#C2C7D1',
+  houseTimber: '#2A2D3C',
+  houseRoof: '#1E2638',
+  amberWindow: '#FFA947',
+  starGold: '#FFE6A7',
+  berryCrimson: '#C93B4B',
+  closedLidIron: '#4A5264',
+  closedLidRim: '#D8757E',
+  standardBrick: '#5B5E73',
+  wideBrick: '#435C66',
+  goldenBrick: '#C69942',
+  sleighDark: '#1A2033',
+  scarfCrimson: '#C93B4B',
+  scarfGold: '#FFE6A7',
+  inkMuted: 'rgba(243, 237, 226, 0.74)',
 };
 
 export const GIFT_SPECS = {
@@ -183,6 +198,16 @@ export const CHIMNEY_SPECS = {
     shatterScore: 120,
     color: '#3A4354',
     rimColor: '#FF7A7A',
+  },
+  ICE_SEALED: {
+    type: 'ICE_SEALED',
+    openW: 72,
+    outerW: 88,
+    rimForgiveness: 0,
+    baseScore: 0,
+    shatterScore: 120,
+    color: '#3D5D73',
+    rimColor: '#9CE3EE',
   },
 };
 
@@ -599,6 +624,16 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     prevCamX: 0,
     scrollSpeed: computeScrollSpeed(0, safeMode),
     hitstopTimer: 0,
+    novaCharge: 0,
+    novaState: { phase: 'IDLE', timer: 0, duration: 6.0, timeScale: 1.0, burstScore: 0 },
+    skyFireworks: [],
+    fireworkCooldown: 14.0,
+    startleTimer: 0,
+    diveIntroTimer: 0,
+    blessings: [],
+    blessingShield: 0,
+    blessingDraft: null,
+    iceStreak: 0,
 
     // Wave & wind
     waveId: 'QUIET_VILLAGE',
@@ -718,6 +753,16 @@ export function resetRunState(state, seed = null) {
   state.prevCamX = 0;
   state.scrollSpeed = computeScrollSpeed(0, state.viewportMode);
   state.hitstopTimer = 0;
+  state.novaCharge = 0;
+  state.novaState = { phase: 'IDLE', timer: 0, duration: CONSTANTS.NOVA_DURATION, timeScale: 1.0, burstScore: 0 };
+  if (Array.isArray(state.skyFireworks)) state.skyFireworks.length = 0; else state.skyFireworks = [];
+  state.fireworkCooldown = 14.0;
+  state.startleTimer = 0;
+  state.diveIntroTimer = 1.1;
+  state.blessings = [];
+  state.blessingShield = 0;
+  state.blessingDraft = null;
+  state.iceStreak = 0;
 
   state.waveId = 'QUIET_VILLAGE';
   state.waveCycle = 0;
@@ -880,4 +925,56 @@ export function checkEmoteDuet(lastRemoteEmoteAt, nowMs, windowMs = EMOTE_DUET_W
 // M16: Strict emote state gating (only allowed during PLAYING)
 export function canEmitEmote(mode) {
   return mode === 'PLAYING';
+}
+
+export function addNovaCharge(state, amount = 0) {
+  if (!state || !Number.isFinite(amount) || amount <= 0) return 0;
+  if (state.novaState && state.novaState.phase !== 'IDLE') return state.novaCharge || 0;
+  const max = CONSTANTS.NOVA_CHARGE_MAX || 100;
+  state.novaCharge = Math.min(max, (state.novaCharge || 0) + amount);
+  return state.novaCharge;
+}
+
+export function activateAuroraNova(state) {
+  if (!state) return false;
+  const max = CONSTANTS.NOVA_CHARGE_MAX || 100;
+  if ((state.novaCharge || 0) < max) return false;
+  if (state.novaState && state.novaState.phase !== 'IDLE') return false;
+  state.novaCharge = 0;
+  state.novaState = {
+    phase: 'ANTICIPATION',
+    timer: CONSTANTS.NOVA_DURATION || 6.0,
+    duration: CONSTANTS.NOVA_DURATION || 6.0,
+    timeScale: CONSTANTS.NOVA_ANTICIPATION_SCALE || 0.28,
+    burstScore: 0,
+  };
+  return true;
+}
+
+export function stepAuroraNovaState(state, rawDt) {
+  if (!state || !state.novaState || state.novaState.phase === 'IDLE') {
+    return { timeScale: 1.0, phase: 'IDLE', ended: false, burstBonus: 0 };
+  }
+  const ns = state.novaState;
+  const dt = Number.isFinite(rawDt) ? Math.max(0, Math.min(rawDt, 0.1)) : 0;
+  ns.timer = Math.max(0, ns.timer - dt);
+  const elapsed = ns.duration - ns.timer;
+  const antic = CONSTANTS.NOVA_ANTICIPATION || 0.25;
+
+  if (ns.timer <= 0) {
+    const burstBonus = Math.round((ns.burstScore || 0) + 250);
+    state.score = (state.score || 0) + burstBonus;
+    if (state.score > (state.bestScore || 0)) state.bestScore = state.score;
+    state.novaState = { phase: 'IDLE', timer: 0, duration: ns.duration, timeScale: 1.0, burstScore: 0 };
+    return { timeScale: 1.0, phase: 'FINALE', ended: true, burstBonus };
+  }
+
+  if (elapsed < antic) {
+    ns.phase = 'ANTICIPATION';
+    ns.timeScale = CONSTANTS.NOVA_ANTICIPATION_SCALE || 0.28;
+  } else {
+    ns.phase = 'ACTIVE';
+    ns.timeScale = CONSTANTS.NOVA_TIME_SCALE || 0.65;
+  }
+  return { timeScale: ns.timeScale, phase: ns.phase, ended: false, burstBonus: 0 };
 }
