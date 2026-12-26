@@ -15,6 +15,7 @@
   --danger: #D8757E;
   --glass: rgba(13, 24, 46, 0.68);
   --border: rgba(255, 230, 167, 0.34);
+  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 * {
@@ -195,6 +196,17 @@ html, body {
   height: 18px;
   color: var(--snow);
   transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+@keyframes windArrowPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+#hud-wind-arrow.wind-pulse {
+  animation: windArrowPulse 180ms ease-out;
+  will-change: transform;
 }
 
 .wind-bars {
@@ -2093,5 +2105,9 @@ body.portrait .emote-bar {
   .icon-btn,
   .toy-btn {
     transition: none;
+  }
+  #hud-wind-arrow.wind-pulse {
+    animation: none !important;
+    color: var(--star-gold);
   }
 }
