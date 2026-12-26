@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T19:15:00+08:00",
-  "updated_label": "2026-12-26 19:15（东八区）",
+  "updated_at": "2026-12-26T19:27:00+08:00",
+  "updated_label": "2026-12-26 19:27（东八区）",
   "kitty_totals": {
     "workers": 544,
-    "workers_note": "由看板管理员喵统一维护（#543 r4-4 首轮 REVISE，#544 r4-4 R2 独立复检进行中）",
+    "workers_note": "由看板管理员喵统一维护（#544 r4-4 R2 独立复检 PASS，r4-5 已上线 HTTP 200）",
     "images": 1
   },
   "sections": [
@@ -13,21 +13,27 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "r4-4 R2 独立复检喵（第 544 只）",
-          "task": "针对 R4-QA-01 / R4-QA-02 最小修复开展 R2 独立复检",
-          "status": "复检中",
-          "timestamp": "12-26 19:15",
-          "output_or_blocker": "接续 #543 r4-4 首轮 REVISE 报告，核验探针导入路径与幽灵雪橇视口实拍"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r4-5 发布上线喵（复用 #502）",
+          "task": "分批推送 r4 全部已验收改动（14 个文件）至 main 并同步看板",
+          "status": "已上线（HTTP 200）",
+          "timestamp": "12-26 19:27",
+          "output_or_blocker": "14 个文件分 6 安全批次推送完成（r4-A 2bafd180 / r4-B 47cf5271 / r4-C c1fe4550 / r4-D 3152eacf / r4-E 6ec770cb / r4-F 8971aed8），代码最新 commit SHA 8971aed8606d53033e966bd6ce2b3e4cdea850bd；线上游戏页与看板页均核验 HTTP 200"
+        },
+        {
+          "who": "r4-4 R2 独立复检喵（第 544 只）",
+          "task": "针对 R4-QA-01 / R4-QA-02 最小修复开展 R2 独立复检",
+          "status": "PASS（通过）",
+          "timestamp": "12-26 19:15",
+          "output_or_blocker": "276/276 全绿、CI PASSED、python3 scripts/headless_render_probe.py --serve-http exit 0 / ok: true / consoleErrors: 0 / shotsCaptured: 7 / level: \"L0\" / baked: true / fallbackRate: 0（报告 /tmp/starlight_m2/qa/r4_4_r2_fix_independent_qa.md）"
+        },
         {
           "who": "r4-4 独立总验收喵（第 543 只）",
           "task": "执行 r4 全量单测/契约门禁与 7 张全场景无头探针真截图审查",
