@@ -25,8 +25,6 @@ import {
   checkEmoteDuet,
   canEmitEmote,
   sanitizeEmoteId,
-  activateAuroraNova,
-  stepAuroraNovaState,
 } from './core.js';
 import {
   stepSimulation,
@@ -40,10 +38,6 @@ import {
   rollWeatherEvent,
   spawnEchoGift,
   spawnWishStar,
-  spawnSkyFirework,
-  startBlessingDraft,
-  pickBlessingByIndex,
-  stepBlessingDraft,
 } from './world/index.js';
 import {
   createFxController,
@@ -366,6 +360,7 @@ function makeClient(code) {
         audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
         const res = chargeStarBridge(state, 1);
         if (res.novaTriggered) {
+          state.auroraWaveTimer = 2.6;
           audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
           fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
         }
@@ -647,6 +642,8 @@ function startRun() {
   rematchCtrl.reset();
   pondSkim = { lastSec: -999, timer: 0, hitX: 0, sparkles: [] };
   state.pondSkim = pondSkim;
+  state.auroraWaveTimer = 0;
+  state.bellSwayTimer = 0;
   syncRematchButton();
   pbRecorder.reset();
   fx.reset();
@@ -993,131 +990,6 @@ renderLiveryStrips();
 syncOverlays();
 updateHud();
 
-
-const btnNova = document.getElementById('btn-nova');
-const novaFillEl = document.getElementById('nova-fill');
-const blessingOverlay = document.getElementById('blessing-overlay');
-const blessingCardsEl = document.getElementById('blessing-cards');
-const blessingTimerBar = document.getElementById('blessing-timer-bar');
-let renderedDraftRef = null;
-
-function syncNovaButton() {
-  if (!btnNova) return;
-  const pct = Math.max(0, Math.min(100, Math.round(state.novaCharge || 0)));
-  if (novaFillEl) novaFillEl.style.height = `${pct}%`;
-  const active = Boolean(state.novaState && state.novaState.phase !== 'IDLE');
-  btnNova.classList.toggle('active', active);
-  btnNova.classList.toggle('ready', !active && pct >= 100);
-}
-
-function tryActivateNova() {
-  if (state.mode !== 'PLAYING') return false;
-  if (activateAuroraNova(state)) {
-    audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
-    fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
-    syncNovaButton();
-    return true;
-  }
-  return false;
-}
-
-if (btnNova) {
-  btnNova.addEventListener('click', (e) => {
-    e.stopPropagation();
-    tryActivateNova();
-  });
-}
-
-function syncBlessingOverlay(dt) {
-  if (!blessingOverlay || !blessingCardsEl) return;
-  const draft = state.blessingDraft;
-  if (!draft || !draft.active || state.mode !== 'PLAYING') {
-    blessingOverlay.classList.add('hidden');
-    renderedDraftRef = null;
-    return;
-  }
-  blessingOverlay.classList.remove('hidden');
-  if (renderedDraftRef !== draft) {
-    renderedDraftRef = draft;
-    blessingCardsEl.innerHTML = '';
-    draft.choices.forEach((b, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'blessing-card';
-      btn.innerHTML = `<span class="blessing-key">${idx + 1}</span><span class="blessing-glyph" style="border-color:${b.accent}">${b.glyph}</span><span class="blessing-name">${b.name}</span><span class="blessing-tag">${b.tag}</span>`;
-      btn.addEventListener('click', () => {
-        if (pickBlessingByIndex(state, idx)) {
-          audio.handleEvents([{ type: 'BLESSING_PICKED', id: b.id }], state);
-          syncBlessingOverlay(0);
-        }
-      });
-      blessingCardsEl.appendChild(btn);
-    });
-  }
-  if (dt > 0) {
-    const picked = stepBlessingDraft(state, dt);
-    if (picked) {
-      audio.handleEvents([{ type: 'BLESSING_PICKED' }], state);
-      blessingOverlay.classList.add('hidden');
-      renderedDraftRef = null;
-      return;
-    }
-  }
-  if (blessingTimerBar) {
-    const frac = Math.max(0, Math.min(1, draft.timer / (draft.duration || 6)));
-    blessingTimerBar.style.transform = `scaleX(${frac.toFixed(3)})`;
-  }
-}
-
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyE' || e.code === 'KeyQ') {
-    tryActivateNova();
-    return;
-  }
-  if (state.blessingDraft && state.blessingDraft.active) {
-    if (e.code === 'Digit1') { pickBlessingByIndex(state, 0); audio.handleEvents([{ type: 'BLESSING_PICKED' }], state); syncBlessingOverlay(0); return; }
-    if (e.code === 'Digit2') { pickBlessingByIndex(state, 1); audio.handleEvents([{ type: 'BLESSING_PICKED' }], state); syncBlessingOverlay(0); return; }
-    if (e.code === 'Digit3') { pickBlessingByIndex(state, 2); audio.handleEvents([{ type: 'BLESSING_PICKED' }], state); syncBlessingOverlay(0); return; }
-  }
-  if (state.diveIntroTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {
-    state.diveIntroTimer = 0;
-  }
-});
-
-// Expose lightweight deterministic visual verification hooks
-window.__STARLIGHT_TEST__ = window.__STARLIGHT_TEST__ || {};
-Object.assign(window.__STARLIGHT_TEST__, {
-  getState: () => state,
-  triggerChargeSlamForTest() {
-    state.diveIntroTimer = 0;
-    const ev = { type: 'CHARGE_SLAM', x: state.sleigh.worldX, y: CONSTANTS.GROUND_Y - 130, points: 240 };
-    fx.stepFx([ev], state, 0.016);
-  },
-  triggerIceAndFireworkForTest() {
-    state.diveIntroTimer = 0;
-    if (state.chimneys && state.chimneys.length > 0) {
-      const c = state.chimneys.find((x) => x.cx > state.camX + 120 && x.cx < state.camX + state.viewW - 120) || state.chimneys[0];
-      c.type = 'ICE_SEALED';
-      c.lidBroken = false;
-      c.resolved = false;
-      fx.stepFx([{ type: 'ICE_SHATTER', x: c.cx, y: c.topY, points: 120 }], state, 0.016);
-    }
-    spawnSkyFirework(state, { screenX: (state.viewW || 1280) * 0.62, y: 420, warnTimer: 1.0 });
-  },
-  triggerBlessingDraftForTest() {
-    state.diveIntroTimer = 0;
-    startBlessingDraft(state);
-    syncBlessingOverlay(0);
-  },
-  triggerNovaActiveForTest() {
-    state.diveIntroTimer = 0;
-    state.novaCharge = 100;
-    tryActivateNova();
-    stepAuroraNovaState(state, 0.3);
-    syncNovaButton();
-  },
-});
-
 const loop = createLoop({
   fixedDt: CONSTANTS.FIXED_DT,
   maxFrameDt: CONSTANTS.MAX_FRAME_DT,
@@ -1125,15 +997,7 @@ const loop = createLoop({
     input.moveX = readMoveInput();
     input.dropHeld = keyDropHeld || pointerDropHeld;
 
-    const novaStep = stepAuroraNovaState(state, dt);
-    if (novaStep.ended) {
-      audio.handleEvents([{ type: 'AURORA_NOVA_END', burstBonus: novaStep.burstBonus }], state);
-      fx.stepFx([{ type: 'AURORA_NOVA_END', burstBonus: novaStep.burstBonus }], state, dt);
-    }
-    syncNovaButton();
-    syncBlessingOverlay(dt);
-    const simDt = state.blessingDraft && state.blessingDraft.active ? 0 : dt * (novaStep.timeScale || 1.0);
-    const events = stepSimulation(state, input, simDt);
+    const events = stepSimulation(state, input, dt);
     input.dropPressed = false;
     input.dropReleased = false;
     input.heavyInstant = false;
@@ -1144,6 +1008,12 @@ const loop = createLoop({
     }
     if (state.mode === 'PLAYING') {
       pbRecorder.record(state.elapsedSec, state.sleigh.screenX, state.sleigh.y, state.score, dt);
+      if (state.auroraWaveTimer > 0) {
+        state.auroraWaveTimer = Math.max(0, state.auroraWaveTimer - dt);
+      }
+      if (state.bellSwayTimer > 0) {
+        state.bellSwayTimer = Math.max(0, state.bellSwayTimer - dt);
+      }
       if (pondSkim.timer > 0) {
         pondSkim.timer = Math.max(0, pondSkim.timer - dt);
       }
@@ -1222,12 +1092,16 @@ const loop = createLoop({
           audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
           const res = chargeStarBridge(state, 1);
           if (res.novaTriggered) {
+            state.auroraWaveTimer = 2.6;
             audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
             fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
             roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
           }
         }
         // Co-op Gift-Echo rebound bounce & catch broadcast
+        if (ev.type === 'BELL_RING' || ev.type === 'BELL_BOUNCE' || ev.type === 'BELL_SHATTER') {
+          state.bellSwayTimer = 1.8;
+        }
         if (ev.type === 'ROOF_THUD' && ev.giftType === 'STANDARD_RED' && coopMode && activeRoomCode) {
           roomClient.sendEvent('ECHO_BOUNCE', ev.screenX, ev.y, 0, {
             screenX: ev.screenX,
@@ -1239,6 +1113,7 @@ const loop = createLoop({
         if (ev.type === 'ECHO_CATCH' && coopMode && activeRoomCode) {
           roomClient.sendEvent('ECHO_CATCH', ev.screenX, ev.y, ev.points || CONSTANTS.ECHO_CATCH_SCORE);
           if (ev.novaTriggered) {
+            state.auroraWaveTimer = 2.6;
             audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
             fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
             roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
@@ -1476,8 +1351,10 @@ window.__starlight = {
     state.pondSkim = pondSkim;
     return { hitX: px, timer: pondSkim.timer, sparkleCount: pondSkim.sparkles.length };
   },
-  triggerAuroraNovaForTest: () => {
+  triggerAuroraNovaForTest: (waveTimer = 1.65) => {
     const opened = triggerAuroraNova(state);
+    state.auroraWaveTimer = waveTimer;
+    state.bellSwayTimer = 1.4;
     audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
     fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
     return opened;

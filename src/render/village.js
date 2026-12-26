@@ -87,6 +87,17 @@ export function createPondSkimSparkles(source, hitX, groundY = CONSTANTS.GROUND_
  * Pure M21 helper: cozy musicbox beat-synced radial hearth glow pulse
  * active during CHIMNEY_RUSH or STARLIGHT_FEVER (damped under reduced motion).
  */
+/**
+ * Pure M22 helper: decaying gentle pendulum sway angle (radians) for the tiny
+ * golden brass bell inside bellhouse steeples after a nearby WISHING_BELL shockwave.
+ */
+export function computeBellhouseSwayAngle(timerSec = 0, reduced = false) {
+  if (!Number.isFinite(timerSec) || timerSec <= 0) return 0;
+  const env = Math.min(1, timerSec / 1.4);
+  const amp = reduced ? 0.08 : 0.28;
+  return Number((Math.sin(timerSec * 14.0) * env * amp).toFixed(4));
+}
+
 export function computeHearthBeatPulse(timeSec = 0, active = false, reduced = false) {
   if (!active || !Number.isFinite(timeSec)) return 0;
   if (reduced) return 0.32;
@@ -154,8 +165,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
         ctx.fillRect(cx - c.outerW * 0.5 - 4, topY + 3, c.outerW + 8, 5);
         ctx.save();
         ctx.strokeStyle = rimWarn;
-        
-        /* gouache: replaced shadowBlur with soft glow sprite */
+        ctx.shadowColor = rimWarn;
+        ctx.shadowBlur = 12;
         ctx.globalAlpha = 0.88;
         ctx.lineWidth = 2.8;
         const rr = c.openW * (0.34 + frac * 0.42);
@@ -184,35 +195,6 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.beginPath();
     ctx.roundRect(cx - c.outerW * 0.5 - 2, topY - 2, c.outerW + 4, 6, 3);
     ctx.fill();
-  } else if (c.type === 'ICE_SEALED' && !c.lidBroken) {
-    // Distinct translucent ice-crystal pointed cap (mistake-proof vs iron CLOSED_LID)
-    ctx.save();
-    ctx.fillStyle = '#3C5E73';
-    ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
-    const iceGrad = ctx.createLinearGradient(cx, topY - 22, cx, topY + 6);
-    iceGrad.addColorStop(0, 'rgba(218, 248, 255, 0.94)');
-    iceGrad.addColorStop(0.55, 'rgba(130, 214, 224, 0.80)');
-    iceGrad.addColorStop(1, 'rgba(92, 166, 188, 0.88)');
-    ctx.fillStyle = iceGrad;
-    ctx.beginPath();
-    ctx.moveTo(cx - c.outerW * 0.5 - 3, topY + 6);
-    ctx.lineTo(cx - c.outerW * 0.24, topY - 12);
-    ctx.lineTo(cx, topY - 24);
-    ctx.lineTo(cx + c.outerW * 0.24, topY - 10);
-    ctx.lineTo(cx + c.outerW * 0.5 + 3, topY + 6);
-    ctx.closePath();
-    ctx.fill();
-    // Crisp sunlit ice facet highlight
-    ctx.strokeStyle = isChargingHeavy ? PALETTE.starGold : '#EAFBFF';
-    ctx.lineWidth = isChargingHeavy ? 2.6 : 1.6;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx, topY - 24);
-    ctx.lineTo(cx - 4, topY + 4);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.restore();
   } else if (c.type === 'CLOSED_LID' && !c.lidBroken) {
     ctx.fillStyle = PALETTE.closedLidIron;
     ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
@@ -288,8 +270,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.arc(cx, topY + 2, rChain, 0, Math.PI * 2);
     ctx.fill();
 
-    
-    /* gouache: replaced shadowBlur with soft glow sprite */
+    ctx.shadowColor = PALETTE.starGold;
+    ctx.shadowBlur = 10 + tPulse * 8;
     ctx.strokeStyle = `rgba(255, 232, 130, ${(0.68 + 0.28 * tPulse).toFixed(3)})`;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -334,8 +316,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
       : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
     const halfW = c.openW * 0.5 + c.rimForgiveness + 4;
     ctx.save();
-    
-    /* gouache: replaced shadowBlur with soft glow sprite */
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 18;
     ctx.strokeStyle = glowColor;
     ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
     ctx.beginPath();
@@ -366,8 +348,8 @@ function drawChimneyLockOverlay(ctx, c, camX, state, prediction) {
     : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
   const halfW = c.openW * 0.5 + c.rimForgiveness + 4;
   ctx.save();
-  
-  /* gouache: replaced shadowBlur with soft glow sprite */
+  ctx.shadowColor = glowColor;
+  ctx.shadowBlur = 18;
   ctx.strokeStyle = glowColor;
   ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
   ctx.beginPath();
@@ -408,8 +390,8 @@ function drawWindow(ctx, x, y, w, h, lit, fever, arch, shutters = false) {
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
-    
-    /* gouache: replaced shadowBlur with soft glow sprite */
+    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
+    ctx.shadowBlur = fever ? 14 : 9;
   }
   ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFB85C') : '#34415A';
   ctx.beginPath();
@@ -444,8 +426,8 @@ function drawRoundWindow(ctx, cx, cy, r, lit, fever) {
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
-    
-    /* gouache: replaced shadowBlur with soft glow sprite */
+    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
+    ctx.shadowBlur = fever ? 15 : 10;
   }
   ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFC06B') : '#34415A';
   ctx.beginPath();
@@ -511,7 +493,7 @@ function drawLanternPost(ctx, px, groundY, leanDir, fever) {
   ctx.restore();
 }
 
-function drawBellhouseSteeple(ctx, h, camX, fever) {
+function drawBellhouseSteeple(ctx, h, camX, fever, state = null, fx = null) {
   const tx = (h.towerX ?? (h.x + h.w * 0.5)) - camX;
   const tw = 44; // Tall narrow Nordic tower silhouette
   const halfTw = tw * 0.5;
@@ -543,23 +525,27 @@ function drawBellhouseSteeple(ctx, h, camX, fever) {
   ctx.fill();
   ctx.restore();
 
-  // Tiny brass belfry bell silhouette
+  // Tiny brass belfry bell silhouette (sways softly after nearby WISHING_BELL shockwave)
+  const reducedBell = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const swayAngle = computeBellhouseSwayAngle((state && state.bellSwayTimer) || 0, reducedBell);
   ctx.save();
+  ctx.translate(tx, belfryY + 6);
+  if (swayAngle !== 0) ctx.rotate(swayAngle);
   ctx.fillStyle = PALETTE.starGold;
-  
-  /* gouache: replaced shadowBlur with soft glow sprite */
+  ctx.shadowColor = PALETTE.starGold;
+  ctx.shadowBlur = fever ? 12 : 6;
   ctx.beginPath();
-  ctx.moveTo(tx - 5.5, belfryY + belfryH - 5);
-  ctx.quadraticCurveTo(tx - 4.5, belfryY + 6, tx, belfryY + 6);
-  ctx.quadraticCurveTo(tx + 4.5, belfryY + 6, tx + 5.5, belfryY + belfryH - 5);
-  ctx.lineTo(tx + 7, belfryY + belfryH - 3);
-  ctx.lineTo(tx - 7, belfryY + belfryH - 3);
+  ctx.moveTo(-5.5, belfryH - 11);
+  ctx.quadraticCurveTo(-4.5, 0, 0, 0);
+  ctx.quadraticCurveTo(4.5, 0, 5.5, belfryH - 11);
+  ctx.lineTo(7, belfryH - 9);
+  ctx.lineTo(-7, belfryH - 9);
   ctx.closePath();
   ctx.fill();
   // Clapper dot
   ctx.fillStyle = '#FFEAB0';
   ctx.beginPath();
-  ctx.arc(tx, belfryY + belfryH - 2, 1.8, 0, Math.PI * 2);
+  ctx.arc(0, belfryH - 8, 1.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -613,7 +599,7 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
 
   // Bellhouse tall steeple tower drawn behind main eave rim but above main ridge
   if (h.style === 'bellhouse') {
-    drawBellhouseSteeple(ctx, h, camX, fever);
+    drawBellhouseSteeple(ctx, h, camX, fever, state, fx);
   }
 
   // Main timber siding
@@ -878,8 +864,8 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
       ctx.strokeStyle = l.type === 'WISHING_BELL' ? '#FFF3B0' : '#FFD089';
       ctx.globalAlpha = sp * 0.92;
       ctx.lineWidth = 2.4;
-      
-      /* gouache: replaced shadowBlur with soft glow sprite */
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 14;
       ctx.beginPath();
       ctx.arc(0, 0, (l.radius || 20) + 9 + (1 - sp) * 4, 0, Math.PI * 2);
       ctx.stroke();

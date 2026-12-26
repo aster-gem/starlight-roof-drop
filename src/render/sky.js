@@ -4,7 +4,6 @@
  */
 
 import { CONSTANTS, PALETTE, clamp, lerp } from '../core.js';
-import { drawGlow } from './textures.js';
 
 function lerpHexColor(hexA, hexB, t) {
   const k = clamp(t, 0, 1);
@@ -145,6 +144,20 @@ function drawPineLayer(ctx, scrollX, viewW, baseY, spacing, height, color, snowC
   ctx.restore();
 }
 
+/**
+ * Pure M22 helper: compute AURORA_NOVA northern lights sweeping curtain wave
+ * progress and luminous alpha envelope (damped smoothly under reduced motion).
+ */
+export function computeAuroraWaveProgress(timerSec = 0, durationSec = 2.6, reduced = false) {
+  if (!Number.isFinite(timerSec) || !Number.isFinite(durationSec) || timerSec <= 0 || durationSec <= 0) {
+    return { active: false, progress: 0, alpha: 0 };
+  }
+  const progress = clamp(1 - timerSec / durationSec, 0, 1);
+  const env = Math.sin(progress * Math.PI);
+  const alpha = Number((env * (reduced ? 0.42 : 0.90)).toFixed(3));
+  return { active: true, progress: Number(progress.toFixed(3)), alpha };
+}
+
 export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   const { viewW, worldTopY, worldBottomY } = viewport;
   const isDawn = state.waveId === 'DAWN_BREATHER';
@@ -158,10 +171,10 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
 
   // Deep twilight sky smoothly blending into golden-rose Nordic sunrise at dawnP -> 1
   const grad = ctx.createLinearGradient(0, worldTopY, 0, CONSTANTS.SNOWBANK_Y);
-  grad.addColorStop(0, lerpHexColor(isStarfall ? '#0A1326' : (isSquall ? '#0C172B' : '#0D182E'), '#2A2542', dawnP));
-  grad.addColorStop(0.42, lerpHexColor(fever ? '#16304A' : (isSquall ? '#152A44' : '#1A2D4A'), '#5E4259', dawnP));
-  grad.addColorStop(0.78, lerpHexColor(fever ? '#283F52' : (isRush ? '#38324A' : '#35374E'), '#C67B65', dawnP));
-  grad.addColorStop(1, lerpHexColor(isDawn ? '#524052' : '#4A3F52', '#F0C78E', dawnP));
+  grad.addColorStop(0, lerpHexColor(isStarfall ? '#050819' : (isSquall ? '#071124' : '#070C1E'), '#2A234E', dawnP));
+  grad.addColorStop(0.35, lerpHexColor(fever ? '#0E2440' : (isSquall ? '#0F2746' : (isStarfall ? '#10183A' : '#0E1734')), '#6E3E66', dawnP));
+  grad.addColorStop(0.72, lerpHexColor(fever ? '#1B445E' : (isRush ? '#2B2B52' : (isSquall ? '#183C5C' : '#1C2E56')), '#DF8368', dawnP));
+  grad.addColorStop(1, lerpHexColor(isDawn ? '#463352' : (isRush ? '#4B3952' : '#263961'), '#FFD28A', dawnP));
   ctx.fillStyle = grad;
   ctx.fillRect(-40, worldTopY - 20, viewW + 80, (worldBottomY - worldTopY) + 40);
 
@@ -218,40 +231,59 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   // Multi-curtain smooth Aurora Borealis (drawn BEFORE transparent crescent moon so aurora peeks through unlit half!)
   const aY = Math.min(118, worldTopY + (viewport.mode === 'portrait' ? 230 : 112));
   drawAuroraCurtain(
-    ctx, viewW, aY, isSquall ? 42 : 30, 0.0040, isSquall ? 0.72 : 0.36, t, (fever || isSquall) ? 168 : 124,
-    fever ? 'rgba(107,207,196,0.42)' : (isSquall ? 'rgba(107,207,196,0.36)' : (isStarfall ? 'rgba(206,218,238,0.26)' : 'rgba(107,207,196,0.22)')),
-    fever ? 'rgba(255,230,167,0.24)' : (isSquall ? 'rgba(123,140,224,0.26)' : (isStarfall ? 'rgba(255,230,167,0.16)' : 'rgba(123,140,224,0.15)')),
-    clamp(((fever || isSquall) ? 0.78 : 0.58) + auroraBoost * 0.20, 0, 0.92)
+    ctx, viewW, aY, isSquall ? 46 : 34, 0.0042, isSquall ? 0.85 : 0.42, t, (fever || isSquall) ? 185 : 130,
+    fever ? 'rgba(92,230,192,0.58)' : (isSquall ? 'rgba(92,230,192,0.52)' : (isStarfall ? 'rgba(220,232,255,0.36)' : 'rgba(92,230,192,0.28)')),
+    fever ? 'rgba(255,224,102,0.34)' : (isSquall ? 'rgba(127,200,248,0.36)' : (isStarfall ? 'rgba(255,236,179,0.22)' : 'rgba(127,200,248,0.16)')),
+    clamp(((fever || isSquall) ? 0.92 : 0.65) + auroraBoost * 0.25, 0, 1)
   );
   drawAuroraCurtain(
-    ctx, viewW, aY + 36, 22, 0.0058, -0.26, t + 2.4, fever ? 132 : 90,
-    fever ? 'rgba(255,230,167,0.32)' : 'rgba(123,140,224,0.20)',
-    fever ? 'rgba(107,207,196,0.22)' : 'rgba(107,207,196,0.11)',
-    clamp((fever ? 0.68 : 0.48) + auroraBoost * 0.16, 0, 0.84)
+    ctx, viewW, aY + 34, 24, 0.0061, -0.31, t + 2.4, fever ? 145 : 95,
+    fever ? 'rgba(255,224,102,0.48)' : 'rgba(127,200,248,0.24)',
+    fever ? 'rgba(92,230,192,0.28)' : 'rgba(92,230,192,0.14)',
+    clamp((fever ? 0.85 : 0.55) + auroraBoost * 0.2, 0, 1)
   );
+
+  // M22: Sweeping luminous mint-gold AURORA_NOVA northern lights curtain ripple
+  const reducedSky = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const aw = computeAuroraWaveProgress(state.auroraWaveTimer || 0, 2.6, reducedSky);
+  if (aw.active && aw.alpha > 0.01) {
+    const waveX = aw.progress * (viewW + 380) - 190;
+    const bandW = reducedSky ? 180 : 280;
+    ctx.save();
+    ctx.globalAlpha = aw.alpha;
+
+    // Soft radially feathered mint-gold luminous aurora wash (zero hard edges!)
+    const wg = ctx.createRadialGradient(waveX, aY + 24, 18, waveX, aY + 44, bandW * 1.18);
+    wg.addColorStop(0, 'rgba(255, 238, 156, 0.62)');
+    wg.addColorStop(0.36, 'rgba(92, 230, 192, 0.42)');
+    wg.addColorStop(0.72, 'rgba(127, 200, 248, 0.16)');
+    wg.addColorStop(1, 'rgba(127, 200, 248, 0)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(waveX - bandW * 1.3, worldTopY - 20, bandW * 2.6, Math.max(420, (aY + 260) - worldTopY));
+
+    // Soft glowing ribbon crest arching across the full twilight sky
+    const rg = ctx.createLinearGradient(0, aY + 20, viewW, aY + 20);
+    rg.addColorStop(0, 'rgba(92, 230, 192, 0)');
+    rg.addColorStop(clamp(aw.progress - 0.16, 0, 1), 'rgba(92, 230, 192, 0.52)');
+    rg.addColorStop(clamp(aw.progress, 0, 1), 'rgba(255, 244, 186, 0.92)');
+    rg.addColorStop(clamp(aw.progress + 0.18, 0, 1), 'rgba(92, 230, 192, 0.42)');
+    rg.addColorStop(1, 'rgba(92, 230, 192, 0)');
+    ctx.strokeStyle = rg;
+    ctx.lineWidth = reducedSky ? 2.5 : 4.2;
+    ctx.beginPath();
+    for (let x = 0; x <= viewW; x += 36) {
+      const y = aY + 42 + Math.sin(x * 0.008 - aw.progress * 6) * 26;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Graceful periodic wish-bearing shooting stars streaking across the aurora sky
   if (fx && typeof fx.drawShootingStars === 'function') {
     fx.drawShootingStars(ctx);
   }
-
-  // Soft winter mist layers separating sky, ridges, and foreground village
-  ctx.save();
-  const mistBands = [
-    { y: CONSTANTS.GROUND_Y - 210, h: 120, color: 'rgba(123, 140, 224, 0.055)' },
-    { y: CONSTANTS.GROUND_Y - 125, h: 110, color: 'rgba(243, 237, 226, 0.065)' },
-    { y: CONSTANTS.GROUND_Y - 58, h: 85, color: 'rgba(74, 63, 82, 0.12)' },
-  ];
-  for (let i = 0; i < mistBands.length; i++) {
-    const mb = mistBands[i];
-    const mg = ctx.createLinearGradient(0, mb.y, 0, mb.y + mb.h);
-    mg.addColorStop(0, 'rgba(243, 237, 226, 0)');
-    mg.addColorStop(0.55, mb.color);
-    mg.addColorStop(1, 'rgba(243, 237, 226, 0)');
-    ctx.fillStyle = mg;
-    ctx.fillRect(-40, mb.y, viewW + 80, mb.h);
-  }
-  ctx.restore();
 
   // TRUE transparent crescent moon with warm ice halo
   const moonX = viewW * 0.80;
@@ -261,8 +293,10 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   halo.addColorStop(0, 'rgba(255, 240, 195, 0.34)');
   halo.addColorStop(0.5, 'rgba(127, 200, 248, 0.14)');
   halo.addColorStop(1, 'rgba(127, 200, 248, 0)');
-  drawGlow(ctx, 'amber', moonX, moonY, 86, 0.42);
-  drawGlow(ctx, 'ice', moonX, moonY, 112, 0.18);
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 82, 0, Math.PI * 2);
+  ctx.fill();
 
   const mc = getMoonCanvas();
   if (mc) {
@@ -277,19 +311,4 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   // Multi-layer snowy pines (peek cleanly between spaced cottages!)
   drawPineLayer(ctx, camX * 0.16, viewW, 622, 66, 76, '#102B35', 'rgba(220,236,248,0.22)', 0.92);
   drawPineLayer(ctx, camX * 0.30, viewW, 638, 52, 62, '#15383E', 'rgba(232,244,252,0.32)', 0.98);
-}
-
-/**
- * M28 pure helper: compute horizon warmth (0..1) rising smoothly with combo & waveCycle
- * from Prussian deep blue into twilight indigo -> Dawn Rose-Gold (#E89B96) / Warm Apricot (#FFD1A9).
- */
-export function computeDawnWarmth(state) {
-  if (!state) return 0;
-  if (Number.isFinite(state.dawnWarmthOverride)) {
-    return Math.max(0, Math.min(1, state.dawnWarmthOverride));
-  }
-  const comboBoost = Math.min(0.65, (state.combo || 0) * 0.08);
-  const cycleBoost = Math.min(0.35, (state.waveCycle || 0) * 0.14);
-  const dawnBoost = state.dawnProgress ? state.dawnProgress * 0.55 : 0;
-  return Math.max(0, Math.min(1, comboBoost + cycleBoost + dawnBoost));
 }
