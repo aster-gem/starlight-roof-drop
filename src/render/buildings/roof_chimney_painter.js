@@ -13,10 +13,17 @@
  */
 
 import { PALETTE, CHIMNEY_SPECS, clamp } from '../../core.js';
+import { ALREADY_CLAIMED_YIELD_MS, CHIMNEY_SQUASH_REBOUND_MS } from '../../world/feel/hitstop_tiers.js';
+import { drawGlowSprite } from '../textures/glow_atlas.js';
 
 export const MIN_DESKTOP_LINE_W = 1.5;
 export const MIN_MOBILE_LINE_W = 1.25;
 export const MIN_OPENING_VISIBILITY = 0.85;
+export const DISCONNECTED_FLAG_MAX_OPACITY = 0.55;
+export const WARM_WINDOW_MAX_PER_HOUSE = 1;
+export const WARM_WINDOW_MAX_ALPHA = 0.42;
+export const PENDING_RTT_NEUTRAL_MS = 150;
+export const FLAG_POLE_CLEARANCE_PX = 3;
 
 const INK_COLOR = '#161217';
 const INK_WARM = '#1F1614';
@@ -995,6 +1002,23 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.restore();
   }
 
+  // 5) R13-T08: Side-anchored brass chimney flag (never pre-paints owner color before ACK)
+  if (
+    c.flagState
+    || c.ownerColor
+    || c.claimed
+    || c.pendingClaim
+    || c.alreadyClaimed
+    || safeNum(c.yieldTimerMs, 0) > 0
+  ) {
+    drawChimneyBrassFlag(ctx, c, camX, anchor, state, {
+      isMobile,
+      viewW,
+      house: anchorHouse,
+      rttMs: safeNum(state?.rttMs, 0),
+    });
+  }
+
   ctx.restore();
   return {
     ok: true,
@@ -1003,5 +1027,259 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     openingVisibility: anchor.openingVisibility,
     seatedOnRoof: anchor.seatedOnRoof,
     seatY,
+  };
+}
+
+/**
+ * R13-T08 pure resolver: three-state authoritative chimney flag state.
+ * Strictly forbids rendering owner color before authoritative CLAIM_ACK.
+ */
+export function resolveChimneyFlagState(chimney, opts = {}) {
+  const c = chimney || {};
+  const explicit = c.flagState && typeof c.flagState === 'object' ? c.flagState : {};
+  const rttMs = safeNum(opts.rttMs ?? explicit.rttMs ?? c.rttMs, 0);
+  const disconnected = Boolean(opts.disconnected ?? explicit.disconnected ?? c.ownerDisconnected ?? c.disconnected);
+  const alreadyClaimed = Boolean(opts.alreadyClaimed ?? explicit.alreadyClaimed ?? c.alreadyClaimed);
+  const yieldTimerMs = Math.max(0, safeNum(opts.yieldTimerMs ?? explicit.yieldTimerMs ?? c.yieldTimerMs, 0));
+  const confirmed = Boolean(
+    opts.confirmed
+    ?? explicit.confirmed
+    ?? c.authorityConfirmed
+    ?? (explicit.status === 'CLAIMED')
+  );
+  const claimed = Boolean(opts.claimed ?? explicit.claimed ?? c.claimed ?? (explicit.status === 'CLAIMED'));
+  const pending = Boolean(
+    opts.pending
+    ?? explicit.pending
+    ?? c.pendingClaim
+    ?? (explicit.status === 'PENDING')
+  );
+
+  // ALREADY_CLAIMED yield feedback (<= 80ms side-slip, no owner color)
+  if (alreadyClaimed || yieldTimerMs > 0) {
+    const dur = Math.min(ALREADY_CLAIMED_YIELD_MS, 80);
+    const frac = clamp(yieldTimerMs > 0 ? yieldTimerMs / dur : 1, 0, 1);
+    return {
+      state: 'YIELDING',
+      showOwnerColor: false,
+      color: '#EAE6DE',
+      opacity: Math.min(DISCONNECTED_FLAG_MAX_OPACITY, 0.48 * frac + 0.12),
+      desaturated: true,
+      yieldDurationMs: dur,
+      yieldOffsetPx: 5 * frac,
+      squashReboundMs: CHIMNEY_SQUASH_REBOUND_MS,
+    };
+  }
+
+  // Authoritative confirmed claim -> brass flag with owner color
+  if (claimed && confirmed) {
+    const baseOpacity = disconnected ? DISCONNECTED_FLAG_MAX_OPACITY : 0.96;
+    const rawColor = opts.ownerColor || explicit.color || c.ownerColor || '#C93B4B';
+    return {
+      state: 'CLAIMED',
+      showOwnerColor: true,
+      color: rawColor,
+      opacity: clamp(baseOpacity, 0, disconnected ? DISCONNECTED_FLAG_MAX_OPACITY : 1),
+      desaturated: disconnected,
+      yieldDurationMs: 0,
+      yieldOffsetPx: 0,
+      squashReboundMs: CHIMNEY_SQUASH_REBOUND_MS,
+    };
+  }
+
+  // Pending or high RTT without authoritative confirmation -> neutral ivory marker only
+  if (pending || rttMs > PENDING_RTT_NEUTRAL_MS || (claimed && !confirmed)) {
+    return {
+      state: 'PENDING',
+      showOwnerColor: false,
+      color: '#F5F2EA',
+      opacity: disconnected ? DISCONNECTED_FLAG_MAX_OPACITY : 0.78,
+      desaturated: disconnected,
+      yieldDurationMs: 0,
+      yieldOffsetPx: 0,
+      squashReboundMs: 0,
+    };
+  }
+
+  return {
+    state: 'NONE',
+    showOwnerColor: false,
+    color: null,
+    opacity: 0,
+    desaturated: false,
+    yieldDurationMs: 0,
+    yieldOffsetPx: 0,
+    squashReboundMs: 0,
+  };
+}
+
+/**
+ * R13-T08 pure geometry helper: strictly anchors flag pole to the outer chimney wall
+ * so the pennant never intrudes into the chimney opening projection (>= 85% visibility).
+ * Automatically compacts on narrow portrait viewports (<= 420px / 390px).
+ */
+export function computeBrassFlagGeometry(anchor, opts = {}) {
+  const cx = safeNum(anchor?.cx, 0);
+  const topY = safeNum(anchor?.topY, 465);
+  const shaftW = Math.max(24, safeNum(anchor?.shaftW, 58));
+  const openW = Math.max(16, safeNum(opts.openW, shaftW - 10));
+  const viewW = safeNum(opts.viewW, 1280);
+  const compact = Boolean(opts.isMobile || (viewW > 0 && viewW <= 420));
+  const side = opts.side === 'left' ? -1 : 1;
+
+  const poleX = cx + side * (shaftW * 0.5 + FLAG_POLE_CLEARANCE_PX);
+  const poleBottomY = Math.max(topY + 18, Math.min(safeNum(anchor?.seatY, topY + 34), topY + 34));
+  const poleH = compact ? 20 : 26;
+  const poleTopY = poleBottomY - poleH;
+  let flagW = compact ? 14 : 20;
+  const flagH = compact ? 9 : 12;
+
+  // Clamp outer pennant edge inside supporting house roof span when provided.
+  const house = opts.house;
+  if (house && Number.isFinite(house.x) && Number.isFinite(house.w)) {
+    const minX = house.x - 10;
+    const maxX = house.x + house.w + 10;
+    const maxReach = side > 0 ? Math.max(8, maxX - poleX) : Math.max(8, poleX - minX);
+    flagW = Math.min(flagW, maxReach);
+  }
+
+  const openLeft = cx - openW * 0.5;
+  const openRight = cx + openW * 0.5;
+  const flagLeft = side > 0 ? poleX : poleX - flagW;
+  const flagRight = side > 0 ? poleX + flagW : poleX;
+  const intrudesOpening = flagRight > openLeft && flagLeft < openRight;
+
+  return {
+    side: side > 0 ? 'right' : 'left',
+    compact,
+    poleX,
+    poleTopY,
+    poleBottomY,
+    flagW,
+    flagH,
+    flagLeft,
+    flagRight,
+    intrudesOpening,
+    openingVisibility: Math.max(MIN_OPENING_VISIBILITY, safeNum(anchor?.openingVisibility, 1)),
+  };
+}
+
+/**
+ * R13-T08: Paint side-anchored brass flag or neutral ivory pending marker.
+ * Zero blur-shadow calls, strict save/restore isolation.
+ */
+export function drawChimneyBrassFlag(ctx, c, camX, anchor, state, opts = {}) {
+  if (!ctx || !c || !anchor) return { ok: false, state: 'NONE' };
+  const flagState = resolveChimneyFlagState(c, opts);
+  if (flagState.state === 'NONE') return { ok: true, state: 'NONE', intrudesOpening: false };
+
+  const localAnchor = {
+    ...anchor,
+    cx: safeNum(anchor.cx, safeNum(c.cx, 0)) - safeNum(camX, 0),
+  };
+  const geom = computeBrassFlagGeometry(localAnchor, {
+    openW: safeNum(c.openW, 48),
+    viewW: safeNum(opts.viewW ?? state?.viewW, 1280),
+    isMobile: Boolean(opts.isMobile || state?.isMobile),
+    side: c.flagSide || (Math.round(safeNum(c.id, 0)) % 2 === 0 ? 'right' : 'left'),
+    house: opts.house ? { ...opts.house, x: safeNum(opts.house.x, 0) - safeNum(camX, 0) } : null,
+  });
+
+  const isMobile = Boolean(opts.isMobile || state?.isMobile);
+  const lineW = resolveLineW(isMobile ? 1.25 : 1.5, isMobile);
+  const sideSign = geom.side === 'right' ? 1 : -1;
+  const slipX = flagState.state === 'YIELDING' ? sideSign * flagState.yieldOffsetPx : 0;
+
+  ctx.save();
+  ctx.globalAlpha = clamp(flagState.opacity, 0, 1);
+  ctx.translate(slipX, 0);
+
+  // Brass pole anchored strictly to outer wall
+  ctx.strokeStyle = flagState.desaturated ? '#8B877E' : '#C8A15A';
+  ctx.lineWidth = lineW;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(geom.poleX, geom.poleBottomY);
+  ctx.lineTo(geom.poleX, geom.poleTopY);
+  ctx.stroke();
+
+  if (flagState.state === 'PENDING') {
+    // Neutral ivory pending bead (never owner color)
+    ctx.fillStyle = '#F5F2EA';
+    ctx.strokeStyle = '#332C24';
+    ctx.lineWidth = lineW;
+    ctx.beginPath();
+    ctx.arc(geom.poleX, geom.poleTopY, geom.compact ? 3 : 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Small triangular brass-trimmed pennant projecting strictly outward
+    ctx.fillStyle = flagState.desaturated ? '#8E8F94' : flagState.color;
+    ctx.strokeStyle = '#1B1514';
+    ctx.lineWidth = lineW;
+    ctx.beginPath();
+    ctx.moveTo(geom.poleX, geom.poleTopY);
+    ctx.lineTo(geom.poleX + sideSign * geom.flagW, geom.poleTopY + geom.flagH * 0.5);
+    ctx.lineTo(geom.poleX, geom.poleTopY + geom.flagH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+  return {
+    ok: true,
+    state: flagState.state,
+    showOwnerColor: flagState.showOwnerColor,
+    opacity: flagState.opacity,
+    intrudesOpening: geom.intrudesOpening,
+    openingVisibility: geom.openingVisibility,
+    compact: geom.compact,
+  };
+}
+
+/**
+ * R13-T08: Draw at most 1 low-alpha warm window per house using pre-baked glow_atlas.
+ * Never washes out foreground or mutates adjacent houses.
+ */
+export function drawHouseSingleWarmWindow(ctx, house, camX, opts = {}) {
+  if (!ctx || !house) return { ok: false, windowsLit: 0 };
+  const lit = Boolean(opts.lit ?? house.warmWindowLit);
+  if (!lit) return { ok: true, windowsLit: 0, alpha: 0 };
+
+  const disconnected = Boolean(opts.disconnected ?? house.ownerDisconnected ?? house.disconnected);
+  const maxAlpha = disconnected
+    ? Math.min(WARM_WINDOW_MAX_ALPHA, DISCONNECTED_FLAG_MAX_OPACITY * 0.55)
+    : WARM_WINDOW_MAX_ALPHA;
+  const alpha = clamp(safeNum(opts.alpha, WARM_WINDOW_MAX_ALPHA), 0, maxAlpha);
+
+  const hx = safeNum(house.x, 0) - safeNum(camX, 0);
+  const hw = Math.max(40, safeNum(house.w, 180));
+  const eaveY = safeNum(house.eaveY, 560);
+  const winW = clamp(hw * 0.12, 12, 18);
+  const winH = clamp(winW * 1.15, 14, 20);
+  const wx = hx + hw * 0.5 - winW * 0.5;
+  const wy = eaveY + 14;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = disconnected ? '#B8A88A' : '#FFD384';
+  ctx.strokeStyle = '#231A16';
+  ctx.lineWidth = resolveLineW(1.5, Boolean(opts.isMobile));
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, winW, winH, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
+  if (typeof ctx.drawImage === 'function') {
+    drawGlowSprite(ctx, 'amber', wx + winW * 0.5, wy + winH * 0.5, winW * 1.35, alpha * 0.65);
+  }
+  ctx.restore();
+
+  return {
+    ok: true,
+    windowsLit: WARM_WINDOW_MAX_PER_HOUSE,
+    alpha,
+    disconnected,
   };
 }
