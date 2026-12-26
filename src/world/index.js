@@ -1,3 +1,5 @@
+import { spawnSkyFirework, updateSkyFireworks } from './hazards.js';
+import { startBlessingDraft, applyBlessing, pickBlessingByIndex, stepBlessingDraft, hasBlessing, BLESSINGS } from './blessings.js';
 /**
  * src/world/index.js — Pure simulation entry point & re-exports
  * Zero DOM, Canvas, Audio, or Math.random.
@@ -206,7 +208,9 @@ export function stepSimulation(state, input, dt) {
   updateGiftsAndCollisions(state, safeDt);
   updateDebris(state, safeDt);
   updateEchoGifts(state, safeDt, (amt) => chargeStarBridge(state, amt));
+  if (state.diveIntroTimer > 0) state.diveIntroTimer = Math.max(0, state.diveIntroTimer - safeDt);
   updateWishStar(state, safeDt);
+  updateSkyFireworks(state, safeDt);
   pruneBehind(state);
 
   stepScarf(
@@ -239,4 +243,12 @@ export {
   updateEchoGifts,
   spawnWishStar,
   updateWishStar,
+  spawnSkyFirework,
+  updateSkyFireworks,
+  startBlessingDraft,
+  applyBlessing,
+  pickBlessingByIndex,
+  stepBlessingDraft,
+  hasBlessing,
+  BLESSINGS,
 };
