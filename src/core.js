@@ -51,6 +51,10 @@ export const CONSTANTS = {
   LANTERN_MAX_VISIBLE: 2,
   WIND_TELEGRAPH_SEC: 2.0,
   CYCLE_DURATION: 92,
+  BRIDGE_CHARGE_MAX: 5,
+  AURORA_NOVA_DURATION: 4.0,
+  DAWN_CYCLES_REQUIRED: 3,
+  DAWN_TRANSITION_SEC: 3.5,
 
   // Chimney heights & world ground
   CHIMNEY_MIN_Y: 390,
@@ -454,6 +458,15 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     feverPips: 0,
     expressRemaining: 0,
 
+    // Co-op Star-Bridge & 3-cycle Dawn Finale (M11)
+    bridgeCharge: 0,
+    auroraNovaTimer: 0,
+    dawnTriggered: false,
+    dawnActive: false,
+    dawnProgress: 0,
+    dawnComplete: false,
+    endlessMode: false,
+
     // Player sleigh
     sleigh: {
       screenX: homeX,
@@ -551,6 +564,13 @@ export function resetRunState(state, seed = null) {
   state.feverTimer = 0;
   state.feverPips = 0;
   state.expressRemaining = 0;
+  state.bridgeCharge = 0;
+  state.auroraNovaTimer = 0;
+  state.dawnTriggered = false;
+  state.dawnActive = false;
+  state.dawnProgress = 0;
+  state.dawnComplete = false;
+  state.endlessMode = false;
 
   state.sleigh.screenX = homeX;
   state.sleigh.prevScreenX = homeX;

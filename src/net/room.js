@@ -21,7 +21,12 @@ const ALLOWED_EVENTS = new Set([
   'FEVER_START',
   'LIFE_LOST',
   'LIFE_RESTORED',
+  'LANTERN_RUNG',
+  'BELL_RUNG',
+  'BELL_SHATTER_RING',
+  'AURORA_NOVA',
 ]);
+const ALLOWED_GIFT_TYPES = new Set(['STANDARD_RED', 'HEAVY_GOLD', 'STAR_ORNAMENT']);
 
 function clampNum(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -150,7 +155,8 @@ export function sanitizeRemotePacket(raw, selfId = null) {
   if (pkt.y !== undefined && !isFiniteNum(pkt.y)) return null;
   if (pkt.points !== undefined && !isFiniteNum(pkt.points)) return null;
 
-  return {
+  const giftType = ALLOWED_GIFT_TYPES.has(pkt.giftType) ? pkt.giftType : null;
+  const out = {
     type: 'event',
     seed: cleanSeed,
     id,
@@ -161,6 +167,8 @@ export function sanitizeRemotePacket(raw, selfId = null) {
     y: isFiniteNum(pkt.y) ? clampNum(pkt.y, -400, 1600) : 0,
     points: isFiniteNum(pkt.points) ? Math.floor(clampNum(pkt.points, 0, 1e6)) : 0,
   };
+  if (giftType) out.giftType = giftType;
+  return out;
 }
 
 /**
@@ -420,9 +428,9 @@ export function createRoomClient({
     return true;
   }
 
-  function sendEvent(eventType, x = 0, y = 0, points = 0) {
+  function sendEvent(eventType, x = 0, y = 0, points = 0, extra = null) {
     if (!code || !started || !ALLOWED_EVENTS.has(eventType)) return false;
-    emitPacket({
+    const pkt = {
       type: 'event',
       seed,
       id: cleanId,
@@ -432,7 +440,11 @@ export function createRoomClient({
       x: Number(x) || 0,
       y: Number(y) || 0,
       points: Math.floor(Number(points) || 0),
-    });
+    };
+    if (extra && ALLOWED_GIFT_TYPES.has(extra.giftType)) {
+      pkt.giftType = extra.giftType;
+    }
+    emitPacket(pkt);
     return true;
   }
 
