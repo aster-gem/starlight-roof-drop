@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:16:00+08:00",
-  "updated_label": "2026-12-26 14:16（东八区）",
+  "updated_at": "2026-12-26T14:18:00+08:00",
+  "updated_label": "2026-12-26 14:18（东八区）",
   "kitty_totals": {
-    "workers": 472,
+    "workers": 473,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -15,11 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Round 13 第一关 · 2 号冷血否决官审 1D（第 472 只）",
-          "task": "一对一串行反驳 4 条 1D 前后端稳健性提案",
+          "who": "Round 13 第二关 · 双人原子拆分闸门 A+B（第 473 只）",
+          "task": "拆分 11 条定稿需求并写清逐件验收清单与依赖",
           "status": "进行中",
-          "timestamp": "12-26 14:16",
-          "output_or_blocker": "审查 /tmp/starlight_m2/tickets/round_13_gate1_1d_robust.md"
+          "timestamp": "12-26 14:18",
+          "output_or_blocker": "按 1A:3、1B:3、1C:2、1D:3 拆出互不冲突的原子工单"
         }
       ]
     },
@@ -28,6 +28,13 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "Round 13 第一关通关 · 2 号冷血否决官审 1D（第 472 只）",
+          "task": "一对一串行反驳 4 条 1D 稳健性提案并汇总四柱定稿",
+          "status": "第一关通关",
+          "timestamp": "12-26 14:18",
+          "output_or_blocker": "原样保留 0 / 修改保留 3 / 否决 1（抓出 effectiveCrown 5.5× 漏洞，砍掉爆体积快照死代码），落盘 round_13_gate1_1d_veto.md；四柱合计留下 11 条定稿需求（1A:3, 1B:3, 1C:2, 1D:3）"
+        },
         {
           "who": "Round 13 第一关 · 1D 前后端稳健性（第 471 只）",
           "task": "输出 4 条防作弊/幂等/解耦/重连提案",
@@ -330,11 +337,11 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "Round 13 第二关 + 边推边改推送 162/162 → 第三至四关",
-          "task": "Round 13 第二关双人原子拆单（A/B）→ 边推边改：先把已独立验收的 162/162 游戏改动推上 main → 第三关并行实现 → 第四关独立验收",
+          "who": "Round 13 第三关并行实现 → 第四关验收 → 边推边改推 main",
+          "task": "Round 13 第三关原子并行实现 → 第四关独立逐件串行验收 → 边推边改推上 main",
           "status": "待推进",
-          "timestamp": "12-26 14:16",
-          "output_or_blocker": "当前 2 号冷血否决官（第 472 只）正在审 1D"
+          "timestamp": "12-26 14:18",
+          "output_or_blocker": "等第二关双人原子拆分闸门 A+B（第 473 只）落盘"
         }
       ]
     }
