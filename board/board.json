@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T20:53:10+08:00",
-  "updated_label": "2026-12-26 20:53（东八区）",
+  "updated_at": "2026-12-26T21:17:00+08:00",
+  "updated_label": "2026-12-26 21:17（东八区）",
   "kitty_totals": {
-    "workers": 572,
-    "workers_note": "由看板管理员喵统一维护（r6-4 R2 独立复检全票 PASS、r6-5 商业级多音轨音频与 SFX 已上线 HTTP 200）",
+    "workers": 582,
+    "workers_note": "由看板管理员喵统一维护（r7-4 R2 独立复检全票 PASS，r7-5 通过 #502 推送上线中）",
     "images": 1
   },
   "sections": [
@@ -13,13 +13,42 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": []
+      "items": [
+        {
+          "who": "r7-5 发布上线喵（复用 #502）",
+          "task": "推送 r7 已验收 9 个白名单文件至 main 并同步看板",
+          "status": "推送中",
+          "timestamp": "12-26 21:17",
+          "output_or_blocker": "接续 r7-4 R2 PASS（314/314、CI PASSED、15/15 音频回归）"
+        }
+      ]
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r7-4 R2 独立复检喵（复用 #571）",
+          "task": "独立复检 portrait/desktop village_specials 实拍取景与白名单",
+          "status": "PASS（全票通过）",
+          "timestamp": "12-26 21:16",
+          "output_or_blocker": "R7-4-DEF-01 彻底闭环：竖屏 bellhouse 无切边、桌面 901–905 五栋完整入镜；314/314、CI PASSED、15/15 音频零回归（报告 /tmp/starlight_m2/qa/r7_4_r2_independent_qa.md）"
+        },
+        {
+          "who": "r7-4 独立总验收喵（复用 #571）",
+          "task": "串行执行 r7 全量单测、CI 门禁、15/15 音频回归与 9 图真看图验收",
+          "status": "REVISE（取景假绿）",
+          "timestamp": "12-26 21:09",
+          "output_or_blocker": "生产代码/314/314/CI/15/15 音频全绿；真看图抓到竖屏 bellhouse 切边与 camX:0 假绿（报告 /tmp/starlight_m2/qa/r7_4_independent_qa.md）"
+        },
+        {
+          "who": "r7-2 否决裁决与零冲突拆单喵",
+          "task": "输出 r7 裁决与 Wave 1/Wave 2 零冲突原子工单表",
+          "status": "PASS（已定稿）",
+          "timestamp": "12-26 21:00",
+          "output_or_blocker": "产出 /tmp/starlight_m2/tickets/r7_2_veto_and_split.md（含 #581 R7-W2-01 粒子合批与 #582 R7-W2-02 探针取景）"
+        },
         {
           "who": "r6-5 发布上线喵（复用 #502）",
           "task": "分批推送 r6 全部 7 个白名单文件（7+1 多音轨 + 5 声部绘本配乐 + SFX 修复 + P0 cooldown 输入缓冲 + 15 项 48kHz 离线 DSP 探针）至 main 并同步看板",
