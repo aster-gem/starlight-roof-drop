@@ -4,10 +4,15 @@
  * Maintains a continuous, monotonically non-decreasing musical beat timeline
  * mapped onto `AudioContext.currentTime` (seconds), supporting dynamic BPM
  * transitions via phase-anchor recalculation with zero division-by-zero risk.
+ *
+ * R2-BGM-01: Enforces a hard upper bound on the `segments` history array
+ * (`maxSegments`, default 64) to prevent unbounded memory growth in endless play.
  */
 
 const DEFAULT_BPM = 120;
 const DEFAULT_BEATS_PER_BAR = 4;
+export const DEFAULT_MAX_SEGMENTS = 64;
+export const MIN_MAX_SEGMENTS = 2;
 const EPS = 1e-9;
 
 function sanitizePositiveFinite(value, fallback) {
@@ -22,6 +27,13 @@ function sanitizeFinite(value, fallback) {
     : fallback;
 }
 
+function sanitizeMaxSegments(value) {
+  const num = typeof value === 'number' && Number.isFinite(value)
+    ? Math.floor(value)
+    : DEFAULT_MAX_SEGMENTS;
+  return Math.max(MIN_MAX_SEGMENTS, num);
+}
+
 /**
  * Create a bar/beat quantizer instance.
  *
@@ -29,23 +41,34 @@ function sanitizeFinite(value, fallback) {
  * @param {number} [options.bpm=120] Initial tempo in beats per minute (> 0).
  * @param {number} [options.beatsPerBar=4] Beats per musical bar (> 0).
  * @param {number} [options.startTime=0] Reference `AudioContext.currentTime` at beat 0.
+ * @param {number} [options.maxSegments=64] Maximum retained tempo history segments (>= 2).
  */
 export function createBarQuantizer({
   bpm = DEFAULT_BPM,
   beatsPerBar = DEFAULT_BEATS_PER_BAR,
   startTime = 0,
+  maxSegments = DEFAULT_MAX_SEGMENTS,
 } = {}) {
   const safeBeatsPerBar = sanitizePositiveFinite(beatsPerBar, DEFAULT_BEATS_PER_BAR);
-  const safeStartTime = sanitizeFinite(startTime, 0);
+  const safeMaxSegments = sanitizeMaxSegments(maxSegments);
 
+  let safeStartTime = sanitizeFinite(startTime, 0);
   let currentBpm = sanitizePositiveFinite(bpm, DEFAULT_BPM);
   let anchorTime = safeStartTime;
   let anchorBeat = 0;
+  let trimmedSegmentCount = 0;
 
-  // Ordered, non-overlapping tempo segments for accurate historical lookups.
+  // Ordered, non-overlapping tempo segments capped at `safeMaxSegments`.
   const segments = [
     { startTime: safeStartTime, startBeat: 0, bpm: currentBpm },
   ];
+
+  function trimSegmentsIfNeeded() {
+    if (segments.length <= safeMaxSegments) return;
+    const overflow = segments.length - safeMaxSegments;
+    segments.splice(0, overflow);
+    trimmedSegmentCount += overflow;
+  }
 
   function findSegmentByTime(timeSec) {
     if (timeSec >= anchorTime) {
@@ -145,8 +168,23 @@ export function createBarQuantizer({
         startBeat: beatAtSwitch,
         bpm: newBpm,
       });
+      trimSegmentsIfNeeded();
     }
 
+    return getState();
+  }
+
+  function reset({ bpm: nextBpm = currentBpm, startTime: nextStartTime = safeStartTime } = {}) {
+    safeStartTime = sanitizeFinite(nextStartTime, safeStartTime);
+    currentBpm = sanitizePositiveFinite(nextBpm, currentBpm);
+    anchorTime = safeStartTime;
+    anchorBeat = 0;
+    segments.length = 0;
+    segments.push({
+      startTime: safeStartTime,
+      startBeat: 0,
+      bpm: currentBpm,
+    });
     return getState();
   }
 
@@ -161,6 +199,8 @@ export function createBarQuantizer({
       secondsPerBeat,
       secondsPerBar: secondsPerBeat * safeBeatsPerBar,
       segmentCount: segments.length,
+      maxSegments: safeMaxSegments,
+      trimmedSegmentCount,
     };
   }
 
@@ -169,6 +209,7 @@ export function createBarQuantizer({
     getNextBeatTime,
     setBpm,
     getBarIndex,
+    reset,
     getState,
   };
 }

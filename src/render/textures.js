@@ -149,11 +149,13 @@ export function drawGlow(ctx, kind, x, y, radius, alpha = 1) {
  * Tile the 256×256 cold-press watercolor paper grain softly across the screen.
  */
 export function drawPaperOverlay(ctx, x, y, w, h, alpha = 0.045) {
+  // PERF-T02: Avoid full-screen 'soft-light' blend (triggers Skia readback / CPU fallback).
+  // Use lightweight pre-baked 'source-over' grain at attenuated alpha.
   const pat = getPaperPattern(ctx);
   if (!pat || alpha <= 0) return;
   ctx.save();
-  ctx.globalCompositeOperation = 'soft-light';
-  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = Math.min(0.035, alpha * 0.65);
   ctx.fillStyle = pat;
   ctx.fillRect(x, y, w, h);
   ctx.restore();

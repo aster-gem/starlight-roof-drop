@@ -1,11 +1,12 @@
 /**
- * M31-1B-06: Far-background amber scroll dimmer layer.
+ * M31-1B-06 / R2-BG-07: Far-background amber scroll dimmer layer.
  *
  * Design guarantees:
  *   - Scoped strictly to the far-background amber scroll band.
  *   - NEVER dims foreground sleigh, gift trail, or chimney rims.
  *   - Explicit configuration object (no scattered magic numbers).
  *   - Zero ctx.shadowBlur; strictly wrapped in ctx.save() / ctx.restore().
+ *   - WeakMap-cached linear gradient (zero per-frame gradient allocation).
  */
 
 export const DEFAULT_AMBER_DIMMER_CONFIG = Object.freeze({
@@ -19,11 +20,37 @@ export const DEFAULT_AMBER_DIMMER_CONFIG = Object.freeze({
   edgeFeatherRatio: 0.18,
 });
 
+const MAX_DIMMER_GRAD_CACHE = 16;
+const dimmerGradCaches = new WeakMap();
+
 function clamp(value, min, max) {
   if (!Number.isFinite(value)) return min;
   if (value < min) return min;
   if (value > max) return max;
   return value;
+}
+
+function getCachedDimmerGradient(ctx, topY, bottomY, feather, tintColor) {
+  if (!ctx || typeof ctx.createLinearGradient !== 'function') return null;
+  const key = `${Math.round(topY)}|${Math.round(bottomY)}|${Math.round(feather * 100)}|${tintColor}`;
+  let map = dimmerGradCaches.get(ctx);
+  if (!map) {
+    map = new Map();
+    dimmerGradCaches.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= MAX_DIMMER_GRAD_CACHE) {
+    const oldest = map.keys().next().value;
+    map.delete(oldest);
+  }
+  const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
+  grad.addColorStop(0, 'rgba(14, 27, 51, 0)');
+  grad.addColorStop(feather, tintColor);
+  grad.addColorStop(1 - feather, tintColor);
+  grad.addColorStop(1, 'rgba(14, 27, 51, 0)');
+  map.set(key, grad);
+  return grad;
 }
 
 /**
@@ -70,15 +97,16 @@ export function applyAmberScrollDimmer(ctx, width, height, config = {}) {
 
   ctx.save();
   try {
-    const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
-    const f = metrics.edgeFeatherRatio;
-    grad.addColorStop(0, 'rgba(14, 27, 51, 0)');
-    grad.addColorStop(f, metrics.coolTintColor);
-    grad.addColorStop(1 - f, metrics.coolTintColor);
-    grad.addColorStop(1, 'rgba(14, 27, 51, 0)');
+    const grad = getCachedDimmerGradient(
+      ctx,
+      topY,
+      bottomY,
+      metrics.edgeFeatherRatio,
+      metrics.coolTintColor
+    );
 
     ctx.globalAlpha = Math.max(metrics.coolTintAlpha, metrics.overlayDarkenAlpha * 0.65);
-    ctx.fillStyle = grad;
+    ctx.fillStyle = grad || metrics.coolTintColor;
     ctx.fillRect(0, topY, width, bandHeight);
   } finally {
     ctx.restore();
