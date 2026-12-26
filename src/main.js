@@ -652,7 +652,7 @@ let railMoveX = 0;
 function computeViewport() {
   const cssW = Math.max(320, window.innerWidth || 1280);
   const cssH = Math.max(320, window.innerHeight || 720);
-  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   const aspect = cssW / cssH;
   const isPortrait = aspect < 1.15;
 
@@ -799,9 +799,12 @@ function startRun() {
 function togglePause() {
   if (state.mode === 'PLAYING') {
     transitionMode(state, 'PAUSED');
+    audio.setPaused(true);
     syncOverlays();
   } else if (state.mode === 'PAUSED') {
     transitionMode(state, 'PLAYING');
+    audio.setPaused(false);
+    audio.resumeFromBackground();
     syncOverlays();
   }
 }
@@ -1307,6 +1310,9 @@ const loop = createLoop({
       state.inputState.forgeWarn = Boolean(ratchetStep.forgeWarn);
       state.inputState.ratchetTick = Boolean(ratchetStep.ratchetTick);
       state.inputState.tuckPulse = ratchetStep.tuckPulse;
+      if (state.inputState.ratchetTick && state.mode === 'PLAYING') {
+        audio.handleEvents([{ type: 'RATCHET_TICK', progress: ratchetStep.chargeProgress || ratchetStep.progress || 0 }], state);
+      }
     }
     const bufferedEdge = stepInputBuffer(
       inputBuffer,
@@ -1393,6 +1399,7 @@ const loop = createLoop({
           });
         }
         if (ev.type === 'GAME_OVER' || ev.type === 'DAWN_COMPLETE') {
+          audio.handleEvents([{ type: 'SETTLEMENT' }], state);
           if (activeDailyErrand) {
             dailyErrandRemark = consumeDailyErrandRemark(activeDailyErrand, {
               bankShots: state.stats?.bankShots || 0,
@@ -2134,4 +2141,30 @@ if (typeof window !== 'undefined') {
       else if (typeof updatePostcardPreview === 'function') updatePostcardPreview();
     },
   };
+}
+
+// Wave 3 (R2-BGM-06): AudioContext background/focus/pagehide lifecycle wiring
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      audio.suspendForBackground();
+    } else if (state.mode !== 'PAUSED') {
+      audio.resumeFromBackground();
+    }
+  });
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('blur', () => {
+    audio.suspendForBackground();
+  });
+  window.addEventListener('focus', () => {
+    if (state.mode !== 'PAUSED' && (typeof document === 'undefined' || !document.hidden)) {
+      audio.resumeFromBackground();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    audio.suspendForBackground();
+    audio.dispose();
+  });
 }
