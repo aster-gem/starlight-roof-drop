@@ -999,19 +999,24 @@
       let isFetching = false;
       let lastBoardData = null;
       let activeFilter = 'all';
-      let hasCollapsePref = false;
-      const collapsedSections = new Set();
+      const collapsePrefs = new Map();
       const expandedCards = new Set();
 
       function loadCollapsedSections() {
         try {
           const raw = window.sessionStorage && window.sessionStorage.getItem(COLLAPSE_STORAGE_KEY);
           if (raw == null) return;
-          hasCollapsePref = true;
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr)) {
-            arr.forEach((id) => {
-              if (typeof id === 'string' && id) collapsedSections.add(id);
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            Object.keys(parsed).forEach(function (k) {
+              if (k && typeof parsed[k] === 'boolean') {
+                collapsePrefs.set(k, parsed[k]);
+              }
+            });
+          } else if (Array.isArray(parsed)) {
+            // Smooth migration from legacy array format: only migrate explicitly collapsed keys
+            parsed.forEach(function (id) {
+              if (typeof id === 'string' && id) collapsePrefs.set(id, true);
             });
           }
         } catch (_err) {
@@ -1020,14 +1025,22 @@
       }
 
       function saveCollapsedSections() {
-        hasCollapsePref = true;
         try {
           if (window.sessionStorage) {
-            window.sessionStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(Array.from(collapsedSections)));
+            const obj = {};
+            collapsePrefs.forEach(function (val, key) {
+              obj[key] = !!val;
+            });
+            window.sessionStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(obj));
           }
         } catch (_err) {
           // ignore storage errors in restricted environments
         }
+      }
+
+      function setCollapsePref(key, isCollapsed) {
+        collapsePrefs.set(key, !!isCollapsed);
+        saveCollapsedSections();
       }
 
       function loadActiveFilter() {
@@ -1154,20 +1167,26 @@
           }
         }
 
-        const ms = Date.parse(str);
-        if (Number.isFinite(ms)) {
-          const d = new Date(ms);
-          const p = getCstParts(d);
-          const nowP = getCstParts(new Date());
-          const base = p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute;
-          return {
-            sortMs: ms,
-            groupKey: p.year + '-' + p.month + '-' + p.day + '-' + p.hour,
-            groupLabel: p.month + '-' + p.day + ' · ' + p.hour + ':00 段',
-            timeText: p.year !== nowP.year ? p.year + '-' + base : base,
-            timeTitle: d.toLocaleString('zh-CN', { timeZone: CST_TIMEZONE, hour12: false }) + '（东八区）',
-            isArchive: false
-          };
+        const isoLike = /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+        if (isoLike.test(str)) {
+          const ms = Date.parse(str);
+          if (Number.isFinite(ms)) {
+            const d = new Date(ms);
+            const p = getCstParts(d);
+            const yrNum = Number(p.year);
+            if (yrNum >= 2000 && yrNum <= 2100) {
+              const nowP = getCstParts(new Date());
+              const base = p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute;
+              return {
+                sortMs: ms,
+                groupKey: p.year + '-' + p.month + '-' + p.day + '-' + p.hour,
+                groupLabel: p.month + '-' + p.day + ' · ' + p.hour + ':00 段',
+                timeText: p.year !== nowP.year ? p.year + '-' + base : base,
+                timeTitle: d.toLocaleString('zh-CN', { timeZone: CST_TIMEZONE, hour12: false }) + '（东八区）',
+                isArchive: false
+              };
+            }
+          }
         }
 
         return {
@@ -1433,7 +1452,7 @@
 
         if (archive.length > 0) {
           const archKey = 'focus-archive';
-          const isCollapsed = hasCollapsePref ? collapsedSections.has(archKey) : true;
+          const isCollapsed = collapsePrefs.has(archKey) ? collapsePrefs.get(archKey) : true;
           const archWrap = document.createElement('div');
           archWrap.className = isCollapsed ? 'focus-archive is-collapsed' : 'focus-archive';
 
@@ -1453,9 +1472,7 @@
 
           archBtn.addEventListener('click', function () {
             const nowCollapsed = archWrap.classList.toggle('is-collapsed');
-            if (nowCollapsed) collapsedSections.add(archKey);
-            else collapsedSections.delete(archKey);
-            saveCollapsedSections();
+            setCollapsePref(archKey, nowCollapsed);
             archBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
             archCaret.textContent = nowCollapsed ? '▸' : '▾';
           });
@@ -1476,7 +1493,7 @@
 
       function createTimelineGroupSection(group, kind, defaultCollapsed, showKindLabel, hintText) {
         const storageKey = 'tl::' + kind + '::' + group.key;
-        const isCollapsed = hasCollapsePref ? collapsedSections.has(storageKey) : defaultCollapsed;
+        const isCollapsed = collapsePrefs.has(storageKey) ? collapsePrefs.get(storageKey) : defaultCollapsed;
 
         const sec = document.createElement('section');
         sec.className = isCollapsed ? 'tl-group is-collapsed' : 'tl-group';
@@ -1517,9 +1534,7 @@
 
         toggleBtn.addEventListener('click', function () {
           const nowCollapsed = sec.classList.toggle('is-collapsed');
-          if (nowCollapsed) collapsedSections.add(storageKey);
-          else collapsedSections.delete(storageKey);
-          saveCollapsedSections();
+          setCollapsePref(storageKey, nowCollapsed);
           toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
           caret.textContent = nowCollapsed ? '▸' : '▾';
           if (!hintText) {

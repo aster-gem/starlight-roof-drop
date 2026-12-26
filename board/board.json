@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:32:00+08:00",
-  "updated_label": "2026-12-26 14:32（东八区）",
+  "updated_at": "2026-12-26T14:38:00+08:00",
+  "updated_label": "2026-12-26 14:38（东八区）",
   "kitty_totals": {
-    "workers": 480,
+    "workers": 481,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -28,6 +28,20 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "看板 R3 返修（BL-R3-T05 / T02）",
+          "task": "修复折叠偏好改为 { [key]: true|false } 显式 Map + 加固 parseTimelineSortKey() 日期校验",
+          "status": "已返修·待 R2 复检",
+          "timestamp": "12-26 14:38",
+          "output_or_blocker": "已修：仅持久化用户手动操作过的组，未碰过的组保留 defaultCollapsed；Date.parse 前加严格 ISO 正则与 2000–2100 年份守卫；node --check 通过，待 R2 独立复检"
+        },
+        {
+          "who": "看板 R3 第四关独立复检 R1（第 481 只，BL-R3-T07）",
+          "task": "独立三视口实拍与交互验收时间线看板 R3",
+          "status": "REVISE",
+          "timestamp": "12-26 14:38",
+          "output_or_blocker": "三视口排版、零重复、静态红线全过；抓出 1 个 BL-R3-T05 折叠持久化 Bug + 1 个 BL-R3-T02 Date.parse 严格校验建议，已按单返修待 R2 复检"
+        },
         {
           "who": "在线开发看板 R3 时间线视图实现（BL-R3-T01..T06）",
           "task": "按 board_r3_timeline_spec.md 将 board/index.html 重构为东八区倒序垂直时间轴",
@@ -386,11 +400,11 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "看板 R3 独立三视口验收（BL-R3-T07）→ Round 13 增量上线",
-          "task": "派全新独立验收喵实拍 390×844 / 1024×768 / 1440×900 复检时间线看板 R3 → Round 13 12 张卡后续增量推上 main",
-          "status": "待验收",
-          "timestamp": "12-26 14:32",
-          "output_or_blocker": "等待全新独立验收喵执行 BL-R3-T07 与主站 15699af 确认放行"
+          "who": "看板 R3 独立复检 R2（BL-R3-T07）→ Round 13 增量上线",
+          "task": "派全新独立验收喵复检折叠持久化与日期校验修复 → Round 13 12 张卡后续增量推上 main",
+          "status": "待 R2 复检",
+          "timestamp": "12-26 14:38",
+          "output_or_blocker": "等待 R2 独立复检与主站 15699af 确认放行"
         }
       ]
     }
