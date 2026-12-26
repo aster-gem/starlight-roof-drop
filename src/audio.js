@@ -511,6 +511,11 @@ export function createAudioSynth() {
             noiseBurst(0.22, 4200, 1.8, 0.07, 0.08);
             break;
 
+          case 'REMATCH_TICK':
+            // Gentle bell countdown pulse (3 · 2 · 1)
+            tone(ev.count === 1 ? 1046.50 : 783.99, 0.24, 'sine', 0.14);
+            break;
+
           case 'AURORA_NOVA':
             // Lush octave bell-chorus chord
             tone(523.25, 0.65, 'triangle', 0.20);
