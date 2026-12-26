@@ -1,0 +1,88 @@
+/*
+ * M31-1B-04: Incremental HUD visual-noise pruning stylesheet.
+ *
+ * Rules:
+ *   - Additive layer only; does NOT rewrite base style.css.
+ *   - Preserves all core gameplay info (score, combo, cooldown recovery, pause/restart).
+ *   - Avoids cheap glassmorphism blur pills or harsh solid-black bars.
+ *   - Keeps mobile 390x844 font legibility and touch targets intact.
+ */
+
+:root {
+  --hud-brass-edge: rgba(212, 175, 102, 0.55);
+  --hud-paper-ink: #f6eedc;
+  --hud-muted-ink: rgba(246, 238, 220, 0.72);
+  --hud-warm-panel: rgba(26, 33, 52, 0.72);
+  --hud-noise-border: rgba(212, 175, 102, 0.24);
+}
+
+/* Soften secondary decorative borders & micro-badges without hiding core state */
+.hud-micro-badge,
+.hud-secondary-tag,
+.hud-sub-chip {
+  border-color: var(--hud-noise-border);
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.78;
+}
+
+.hud-micro-divider,
+.hud-ornament-dot {
+  opacity: 0.42;
+}
+
+/* Keep core gameplay HUD crisp with subtle brass & warm paper hierarchy */
+.hud-score,
+.hud-combo,
+.hud-cooldown,
+[data-hud-core="true"] {
+  color: var(--hud-paper-ink);
+  border-color: var(--hud-brass-edge);
+  background: var(--hud-warm-panel);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.hud-action-btn,
+.hud-pause-btn,
+.hud-restart-btn {
+  border-color: var(--hud-brass-edge);
+  color: var(--hud-paper-ink);
+  background: var(--hud-warm-panel);
+  box-shadow: none;
+}
+
+/* Compact secondary telemetry labels to reduce visual chatter */
+.hud-secondary-label,
+.hud-hint-minor {
+  color: var(--hud-muted-ink);
+  letter-spacing: 0.02em;
+}
+
+/* Avoid overflowing or shrinking touch targets on mobile portrait 390x844 */
+@media (max-width: 480px) {
+  .hud-score,
+  .hud-combo,
+  .hud-cooldown,
+  [data-hud-core="true"] {
+    font-size: max(13px, 0.875rem);
+    line-height: 1.25;
+  }
+
+  .hud-action-btn,
+  .hud-pause-btn,
+  .hud-restart-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .hud-micro-badge,
+  .hud-secondary-tag,
+  .hud-sub-chip {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
