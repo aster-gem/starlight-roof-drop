@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:11:00+08:00",
-  "updated_label": "2026-12-26 14:11（东八区）",
+  "updated_at": "2026-12-26T14:12:00+08:00",
+  "updated_label": "2026-12-26 14:12（东八区）",
   "kitty_totals": {
-    "workers": 466,
+    "workers": 467,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -15,11 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Round 13 第一关 · 2 号冷血否决官审 1A（第 466 只）",
-          "task": "一对一串行反驳 4 条 1A 提案",
+          "who": "Round 13 第一关 · 1B 表现力点子官（第 467 只）",
+          "task": "只提表现力/视听提案（严禁越界）",
           "status": "进行中",
-          "timestamp": "12-26 14:11",
-          "output_or_blocker": "审查 /tmp/starlight_m2/tickets/round_13_gate1_1a_feel.md"
+          "timestamp": "12-26 14:12",
+          "output_or_blocker": "Round 13 第一关 1B，准备交 2 号冷血否决官一对一串行反驳"
         }
       ]
     },
@@ -28,6 +28,13 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "Round 13 第一关 · 2 号冷血否决官审 1A（第 466 只）",
+          "task": "一对一串行反驳 4 条 1A 纯手感提案",
+          "status": "已完工",
+          "timestamp": "12-26 14:12",
+          "output_or_blocker": "原样保留 0 / 修改后保留 3 / 否决砍掉 1（砍掉踩拍初速外挂、伪预测假旗、守方震屏干扰），落盘 /tmp/starlight_m2/tickets/round_13_gate1_1a_veto.md"
+        },
         {
           "who": "Round 13 第一关 · 1A 手感点子官（第 465 只）",
           "task": "输出 4 条多人联机 v2 纯手感提案",
@@ -288,11 +295,11 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "Round 13（多人联机 v2）四道闸门全流程 → 主仓总审推送 main",
-          "task": "第一关串行推进（1B→2号 → 1C→2号 → 1D→2号）→ 第二关双人原子拆单 → 第三关并行实现 → 第四关独立验收 → 主仓总审推送 main",
+          "who": "Round 13（多人联机 v2）四道闸门全流程 → 游戏主仓总审推送 main",
+          "task": "第一关串行推进（1B→2号 → 1C→2号 → 1D→2号）→ 第二关双人原子拆单 → 第三关并行实现 → 第四关独立验收 → 游戏主仓总审推送 main",
           "status": "待推进",
-          "timestamp": "12-26 14:11",
-          "output_or_blocker": "当前 2 号冷血否决官（第 466 只）正在审 1A"
+          "timestamp": "12-26 14:12",
+          "output_or_blocker": "当前 1B 表现力点子官（第 467 只）进行中"
         }
       ]
     }
