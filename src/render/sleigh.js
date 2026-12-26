@@ -92,6 +92,34 @@ export function getScarfFrostSparkle(waveCycle = 0, timeSec = 0, reduced = false
   };
 }
 
+const _scarfGradCache = new WeakMap();
+
+function getUnitScarfGradient(ctx, feverActive, scarfStart, scarfMid, scarfEnd) {
+  if (typeof ctx.createLinearGradient !== 'function') {
+    return feverActive ? '#FFE066' : scarfStart;
+  }
+  let byKey = _scarfGradCache.get(ctx);
+  if (!byKey) {
+    byKey = new Map();
+    _scarfGradCache.set(ctx, byKey);
+  }
+  const normalKey = `${scarfStart}|${scarfMid}|${scarfEnd}`;
+  if (!byKey.has('FEVER')) {
+    const fg = ctx.createLinearGradient(0, 0, 1, 0);
+    fg.addColorStop(0, '#FFE066');
+    fg.addColorStop(1, '#5CE6C0');
+    byKey.set('FEVER', fg);
+  }
+  if (!byKey.has(normalKey)) {
+    const ng = ctx.createLinearGradient(0, 0, 1, 0);
+    ng.addColorStop(0, scarfStart);
+    ng.addColorStop(0.7, scarfMid);
+    ng.addColorStop(1, scarfEnd);
+    byKey.set(normalKey, ng);
+  }
+  return byKey.get(feverActive ? 'FEVER' : normalKey);
+}
+
 function drawTaperedScarf(ctx, scarf, feverActive, livery = null, frost = null) {
   const nodes = scarf.nodes;
   if (!nodes || nodes.length < 2) return;
@@ -121,17 +149,6 @@ function drawTaperedScarf(ctx, scarf, feverActive, livery = null, frost = null) 
   const scarfEnd = livery ? livery.scarfEnd : '#FFE066';
   
   /* gouache: replaced shadowBlur with soft glow sprite */
-  const g = ctx.createLinearGradient(nodes[0].x, nodes[0].y, nodes[nodes.length - 1].x, nodes[nodes.length - 1].y);
-  if (feverActive) {
-    g.addColorStop(0, '#FFE066');
-    g.addColorStop(1, '#5CE6C0');
-  } else {
-    g.addColorStop(0, scarfStart);
-    g.addColorStop(0.7, scarfMid);
-    g.addColorStop(1, scarfEnd);
-  }
-  ctx.fillStyle = g;
-
   ctx.beginPath();
   ctx.moveTo(upper[0].x, upper[0].y);
   for (let i = 1; i < upper.length; i++) ctx.lineTo(upper[i].x, upper[i].y);
@@ -144,7 +161,17 @@ function drawTaperedScarf(ctx, scarf, feverActive, livery = null, frost = null) 
   ctx.lineTo(tail.x + tailDirX * 6, tail.y + tailDirY * 6 + 3);
   for (let i = lower.length - 1; i >= 0; i--) ctx.lineTo(lower[i].x, lower[i].y);
   ctx.closePath();
+
+  const sdx = tail.x - nodes[0].x;
+  const sdy = tail.y - nodes[0].y;
+  const sLen = Math.hypot(sdx, sdy) || 1;
+  ctx.save();
+  ctx.translate(nodes[0].x, nodes[0].y);
+  ctx.rotate(Math.atan2(sdy, sdx));
+  ctx.scale(sLen, 1);
+  ctx.fillStyle = getUnitScarfGradient(ctx, feverActive, scarfStart, scarfMid, scarfEnd);
   ctx.fill();
+  ctx.restore();
 
   // M20: Faint icy #DCE8FF frost-sparkle off the scarf tail tip in odd wave cycles
   if (frost && frost.active && frost.alpha > 0) {
@@ -901,7 +928,7 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     ctx.beginPath();
     ctx.moveTo(1.5, -15.5);
     ctx.quadraticCurveTo(5.8, -25.5, 2.8, -26.5);
-    ctx.quadraticCurveTo(-0.5, -22.5, -1.5, -18.5);
+    ctx.quadraticCurveTo(-0.5, -23.5, -1.5, -18.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
