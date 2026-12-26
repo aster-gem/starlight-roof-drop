@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T18:59:47+08:00",
-  "updated_label": "2026-12-26 18:59（东八区）",
+  "updated_at": "2026-12-26T19:15:00+08:00",
+  "updated_label": "2026-12-26 19:15（东八区）",
   "kitty_totals": {
-    "workers": 533,
-    "workers_note": "由看板管理员喵统一维护（#533 r3-4 独立总验收 PASS，r3-5 全部 28 文件已推送上线）",
+    "workers": 544,
+    "workers_note": "由看板管理员喵统一维护（#543 r4-4 首轮 REVISE，#544 r4-4 R2 独立复检进行中）",
     "images": 1
   },
   "sections": [
@@ -13,13 +13,42 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": []
+      "items": [
+        {
+          "who": "r4-4 R2 独立复检喵（第 544 只）",
+          "task": "针对 R4-QA-01 / R4-QA-02 最小修复开展 R2 独立复检",
+          "status": "复检中",
+          "timestamp": "12-26 19:15",
+          "output_or_blocker": "接续 #543 r4-4 首轮 REVISE 报告，核验探针导入路径与幽灵雪橇视口实拍"
+        }
+      ]
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r4-4 独立总验收喵（第 543 只）",
+          "task": "执行 r4 全量单测/契约门禁与 7 张全场景无头探针真截图审查",
+          "status": "REVISE（2 阻塞）",
+          "timestamp": "12-26 19:11",
+          "output_or_blocker": "276/276 全绿、CI PASSED、红线文件零改动、雪橇老猫已修复为 L0（dom_img_reuse，fallbackRate=0）；2 项阻塞待复测：R4-QA-01 探针 selenium.chrome 导入路径、R4-QA-02 幽灵雪橇未拍入视口（报告 /tmp/starlight_m2/qa/r4_4_independent_qa.md）"
+        },
+        {
+          "who": "r4-2 冷血否决官 + 原子拆单官（第 538 只）",
+          "task": "裁决 11 条提案 + 5 项硬 VETO 红线并拆出 R4-T01..T08",
+          "status": "PASS（已定稿）",
+          "timestamp": "12-26 19:03",
+          "output_or_blocker": "KEEP 6 / REVISE 5 / VETO 5，产出 /tmp/starlight_m2/tickets/r4_2_veto_and_split.md"
+        },
+        {
+          "who": "r4-1 四柱提案喵（1a–1d）",
+          "task": "输出 r4 手感、表现力、内容、稳健性四份提案",
+          "status": "PASS（已归档）",
+          "timestamp": "12-26 19:02",
+          "output_or_blocker": "产出 r4_1a_feel_proposal.md / r4_1b_expressiveness_proposal.md / r4_1c_content_proposal.md / r4_1d_robustness_proposal.md"
+        },
         {
           "who": "r3-5 发布上线喵（复用 #502）",
           "task": "分批推送 r3 全部已验收改动（28 个文件）至 main 并同步看板",
