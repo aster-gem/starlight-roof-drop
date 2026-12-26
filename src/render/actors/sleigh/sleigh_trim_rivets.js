@@ -58,6 +58,59 @@ export const SLEIGH_RIVET_POINTS = Object.freeze([
   Object.freeze({ x: 32.8, y: -15.2, r: 1.5, part: 'front_guard' }),
 ]);
 
+const _trimGradCache = new WeakMap();
+
+function getTrimGradients(ctx, pal) {
+  if (typeof ctx.createLinearGradient !== 'function' || typeof ctx.createRadialGradient !== 'function') {
+    return null;
+  }
+  let byPal = _trimGradCache.get(ctx);
+  if (!byPal) {
+    byPal = new Map();
+    _trimGradCache.set(ctx, byPal);
+  }
+  const key = `${pal.metalHighlight}|${pal.metalLight}|${pal.metalMid}|${pal.metalDark}|${pal.brassSpec}|${pal.brassBright}|${pal.brassMid}|${pal.brassDeep}`;
+  let entry = byPal.get(key);
+  if (entry) return entry;
+
+  const upper = ctx.createLinearGradient(0, -18.5, 0, -8.5);
+  upper.addColorStop(0, pal.metalHighlight);
+  upper.addColorStop(0.45, pal.metalLight);
+  upper.addColorStop(1, pal.metalDark);
+
+  const gunwaleRim = ctx.createLinearGradient(-34.2, -18.0, 34.4, -18.2);
+  gunwaleRim.addColorStop(0, '#B9C8F5');
+  gunwaleRim.addColorStop(0.55, pal.metalHighlight);
+  gunwaleRim.addColorStop(1, '#F7E1A8');
+
+  const lower = ctx.createLinearGradient(0, -3.6, 0, 0);
+  lower.addColorStop(0, pal.metalLight);
+  lower.addColorStop(0.5, pal.metalMid);
+  lower.addColorStop(1, pal.metalDark);
+
+  const rearPlate = ctx.createLinearGradient(-35.5, -18.5, -24.5, -1.0);
+  rearPlate.addColorStop(0, pal.metalHighlight);
+  rearPlate.addColorStop(0.28, pal.metalLight);
+  rearPlate.addColorStop(0.72, pal.metalMid);
+  rearPlate.addColorStop(1, pal.metalDark);
+
+  const frontPlate = ctx.createLinearGradient(35.8, -19.0, 24.5, -0.8);
+  frontPlate.addColorStop(0, pal.metalHighlight);
+  frontPlate.addColorStop(0.3, pal.metalLight);
+  frontPlate.addColorStop(0.75, pal.metalMid);
+  frontPlate.addColorStop(1, pal.metalDark);
+
+  const rivetDome = ctx.createRadialGradient(-0.3, -0.32, 0.08, 0.1, 0.12, 1.05);
+  rivetDome.addColorStop(0, pal.brassSpec);
+  rivetDome.addColorStop(0.28, pal.brassBright);
+  rivetDome.addColorStop(0.68, pal.brassMid);
+  rivetDome.addColorStop(1, pal.brassDeep);
+
+  entry = { upper, gunwaleRim, lower, rearPlate, frontPlate, rivetDome };
+  byPal.set(key, entry);
+  return entry;
+}
+
 function resolvePalette(opts) {
   const livery = opts && opts.livery && typeof opts.livery === 'object' ? opts.livery : null;
   const custom = opts && opts.palette && typeof opts.palette === 'object' ? opts.palette : null;
@@ -105,17 +158,12 @@ function traceLowerKeelTrim(ctx) {
 /**
  * Draw continuous metal trim bands along the upper gunwale and lower keel rail.
  */
-function drawMetalTrimBands(ctx, pal) {
+function drawMetalTrimBands(ctx, pal, grads) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
   // --- Upper gunwale metal band ---
-  const upperGrad = ctx.createLinearGradient(0, -18.5, 0, -8.5);
-  upperGrad.addColorStop(0, pal.metalHighlight);
-  upperGrad.addColorStop(0.45, pal.metalLight);
-  upperGrad.addColorStop(1, pal.metalDark);
-
   // Dark outer backing / bevel border
   traceUpperGunwale(ctx);
   ctx.strokeStyle = pal.outlineDark;
@@ -124,7 +172,7 @@ function drawMetalTrimBands(ctx, pal) {
 
   // Primary metallic brass band
   traceUpperGunwale(ctx);
-  ctx.strokeStyle = upperGrad;
+  ctx.strokeStyle = grads ? grads.upper : pal.metalLight;
   ctx.lineWidth = 2.8;
   ctx.stroke();
 
@@ -141,28 +189,19 @@ function drawMetalTrimBands(ctx, pal) {
   ctx.save();
   ctx.translate(0, -0.75);
   traceUpperGunwale(ctx);
-  const gunwaleRimGrad = ctx.createLinearGradient(-34.2, -18.0, 34.4, -18.2);
-  gunwaleRimGrad.addColorStop(0, '#B9C8F5');
-  gunwaleRimGrad.addColorStop(0.55, pal.metalHighlight);
-  gunwaleRimGrad.addColorStop(1, '#F7E1A8');
-  ctx.strokeStyle = gunwaleRimGrad;
+  ctx.strokeStyle = grads ? grads.gunwaleRim : pal.metalHighlight;
   ctx.lineWidth = 0.95;
   ctx.stroke();
   ctx.restore();
 
   // --- Lower keel / rub-rail metal band ---
-  const lowerGrad = ctx.createLinearGradient(0, -3.6, 0, 0);
-  lowerGrad.addColorStop(0, pal.metalLight);
-  lowerGrad.addColorStop(0.5, pal.metalMid);
-  lowerGrad.addColorStop(1, pal.metalDark);
-
   traceLowerKeelTrim(ctx);
   ctx.strokeStyle = pal.outlineDark;
   ctx.lineWidth = 3.6;
   ctx.stroke();
 
   traceLowerKeelTrim(ctx);
-  ctx.strokeStyle = lowerGrad;
+  ctx.strokeStyle = grads ? grads.lower : pal.metalMid;
   ctx.lineWidth = 2.7;
   ctx.stroke();
 
@@ -181,16 +220,10 @@ function drawMetalTrimBands(ctx, pal) {
 /**
  * Draw sculpted rear stern metal corner guard wrapping x in [-35.5, -24.5], y in [-18.8, -0.8].
  */
-function drawRearCornerGuard(ctx, pal) {
+function drawRearCornerGuard(ctx, pal, grads) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  const plateGrad = ctx.createLinearGradient(-35.5, -18.5, -24.5, -1.0);
-  plateGrad.addColorStop(0, pal.metalHighlight);
-  plateGrad.addColorStop(0.28, pal.metalLight);
-  plateGrad.addColorStop(0.72, pal.metalMid);
-  plateGrad.addColorStop(1, pal.metalDark);
 
   // Outer forged plate silhouette
   ctx.beginPath();
@@ -203,7 +236,7 @@ function drawRearCornerGuard(ctx, pal) {
   ctx.lineTo(-34.6, -18.6);
   ctx.closePath();
 
-  ctx.fillStyle = plateGrad;
+  ctx.fillStyle = grads ? grads.rearPlate : pal.metalMid;
   ctx.fill();
   ctx.strokeStyle = pal.outlineDark;
   ctx.lineWidth = 1.1;
@@ -233,16 +266,10 @@ function drawRearCornerGuard(ctx, pal) {
 /**
  * Draw sculpted front prow metal corner guard wrapping x in [24.2, 35.8], y in [-19.2, -0.6].
  */
-function drawFrontCornerGuard(ctx, pal) {
+function drawFrontCornerGuard(ctx, pal, grads) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  const plateGrad = ctx.createLinearGradient(35.8, -19.0, 24.5, -0.8);
-  plateGrad.addColorStop(0, pal.metalHighlight);
-  plateGrad.addColorStop(0.3, pal.metalLight);
-  plateGrad.addColorStop(0.75, pal.metalMid);
-  plateGrad.addColorStop(1, pal.metalDark);
 
   // Outer forged prow cap silhouette with graceful upturned nose
   ctx.beginPath();
@@ -255,7 +282,7 @@ function drawFrontCornerGuard(ctx, pal) {
   ctx.lineTo(34.9, -19.0);
   ctx.closePath();
 
-  ctx.fillStyle = plateGrad;
+  ctx.fillStyle = grads ? grads.frontPlate : pal.metalMid;
   ctx.fill();
   ctx.strokeStyle = pal.outlineDark;
   ctx.lineWidth = 1.1;
@@ -268,6 +295,14 @@ function drawFrontCornerGuard(ctx, pal) {
   ctx.bezierCurveTo(32.2, -4.4, 29.2, -1.9, 25.1, -1.6);
   ctx.strokeStyle = pal.rimGlint;
   ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  // R8-W2-02 (1B-3): Warm amber rim reflection along upper outer prow arc (zero new gradients, zero shadowBlur)
+  ctx.beginPath();
+  ctx.moveTo(34.7, -18.7);
+  ctx.quadraticCurveTo(35.8, -14.2, 34.5, -9.2);
+  ctx.strokeStyle = 'rgba(255, 218, 138, 0.52)';
+  ctx.lineWidth = 0.85;
   ctx.stroke();
 
   // Recessed stepped flange seam
@@ -304,7 +339,7 @@ function drawFrontCornerGuard(ctx, pal) {
  *   4. Explicit lower-right dark crescent shadow (暗月牙)
  *   5. Crisp upper-left specular highlight dot (高光点)
  */
-function drawBrassDomeRivet(ctx, x, y, r, pal) {
+function drawBrassDomeRivet(ctx, x, y, r, pal, grads) {
   ctx.save();
 
   // 1. Contact shadow beneath lower-right edge of the dome
@@ -319,25 +354,16 @@ function drawBrassDomeRivet(ctx, x, y, r, pal) {
   ctx.fillStyle = pal.brassShadow;
   ctx.fill();
 
-  // 3. Convex radial-gradient brass dome
+  // 3. Convex radial-gradient brass dome (shared unit gradient scaled to r)
   const domeR = r * 0.84;
-  const grad = ctx.createRadialGradient(
-    x - r * 0.3,
-    y - r * 0.32,
-    r * 0.08,
-    x + r * 0.1,
-    y + r * 0.12,
-    r * 1.05
-  );
-  grad.addColorStop(0, pal.brassSpec);
-  grad.addColorStop(0.28, pal.brassBright);
-  grad.addColorStop(0.68, pal.brassMid);
-  grad.addColorStop(1, pal.brassDeep);
-
   ctx.beginPath();
   ctx.arc(x, y, domeR, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(r || 1, r || 1);
+  ctx.fillStyle = grads ? grads.rivetDome : pal.brassMid;
   ctx.fill();
+  ctx.restore();
 
   // 4. Lower-right dark crescent shadow (暗月牙) for crisp spherical volume
   ctx.beginPath();
@@ -384,6 +410,7 @@ export function drawSleighTrimRivets(ctx, opts = {}) {
   if (!ctx) return;
 
   const pal = resolvePalette(opts);
+  const grads = getTrimGradients(ctx, pal);
   const ox = Number.isFinite(opts.x) ? opts.x : 0;
   const oy = Number.isFinite(opts.y) ? opts.y : 0;
   const scale = Number.isFinite(opts.scale) ? opts.scale : 1;
@@ -400,16 +427,16 @@ export function drawSleighTrimRivets(ctx, opts = {}) {
   if (alpha !== 1) ctx.globalAlpha *= alpha;
 
   if (showTrim) {
-    drawMetalTrimBands(ctx, pal);
+    drawMetalTrimBands(ctx, pal, grads);
   }
   if (showCornerGuards) {
-    drawRearCornerGuard(ctx, pal);
-    drawFrontCornerGuard(ctx, pal);
+    drawRearCornerGuard(ctx, pal, grads);
+    drawFrontCornerGuard(ctx, pal, grads);
   }
   if (showRivets) {
     for (let i = 0; i < SLEIGH_RIVET_POINTS.length; i++) {
       const pt = SLEIGH_RIVET_POINTS[i];
-      drawBrassDomeRivet(ctx, pt.x, pt.y, pt.r, pal);
+      drawBrassDomeRivet(ctx, pt.x, pt.y, pt.r, pal, grads);
     }
   }
 

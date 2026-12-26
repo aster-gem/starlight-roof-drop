@@ -111,10 +111,16 @@ export function getCachedSkyBackdrop(viewport, skyTemp, flags, createCanvasFn = 
 
   if (!skyCacheCanvas) skyCacheCanvas = createCanvasFn(w, h);
   if (!skyCacheCanvas) return null;
-  skyCacheCanvas.width = w;
-  skyCacheCanvas.height = h;
+  const sizeChanged = skyCacheCanvas.width !== w || skyCacheCanvas.height !== h;
+  if (sizeChanged) {
+    skyCacheCanvas.width = w;
+    skyCacheCanvas.height = h;
+  }
   const sctx = skyCacheCanvas.getContext('2d');
   if (!sctx) return null;
+  if (!sizeChanged && typeof sctx.clearRect === 'function') {
+    sctx.clearRect(0, 0, w, h);
+  }
 
   const grad = sctx.createLinearGradient(0, 20, 0, CONSTANTS.SNOWBANK_Y - (viewport.worldTopY ?? 0) + 20);
   const stops = resolveSkyStopColors(skyTemp.dawnP, f);

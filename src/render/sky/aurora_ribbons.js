@@ -113,7 +113,7 @@ export function getAuroraSliceTemplates(createCanvasFn = defaultCreateCanvas) {
 
 function drawDrapedCurtain(ctx, template, viewW, baseY, maxH, amp, freq, speed, t, alpha) {
   if (!template) return;
-  const colW = 36;
+  const colW = Math.max(36, Math.ceil(viewW / 20));
   const count = Math.min(MAX_RIBBON_COLS, Math.ceil((viewW + colW * 2) / colW));
   const drawStartX = -colW;
 

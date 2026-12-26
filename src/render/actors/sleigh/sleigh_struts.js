@@ -123,15 +123,36 @@ function normalizeAnchor(raw, index) {
   };
 }
 
-function makeBrassGradient(ctx, x0, x1, palette) {
-  const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+const _strutsGradCache = new WeakMap();
+
+function getUnitBrassGradient(ctx, palette) {
+  if (typeof ctx.createLinearGradient !== 'function') return palette.brassMid;
+  let byPal = _strutsGradCache.get(ctx);
+  if (!byPal) {
+    byPal = new Map();
+    _strutsGradCache.set(ctx, byPal);
+  }
+  const key = `${palette.brassDark}|${palette.brassMid}|${palette.brassSpec}|${palette.brassBright}`;
+  let grad = byPal.get(key);
+  if (grad) return grad;
+  grad = ctx.createLinearGradient(-1, 0, 1, 0);
   grad.addColorStop(0.0, palette.brassDark);
   grad.addColorStop(0.24, palette.brassMid);
   grad.addColorStop(0.45, palette.brassSpec);
   grad.addColorStop(0.66, palette.brassBright);
   grad.addColorStop(0.86, palette.brassMid);
   grad.addColorStop(1.0, palette.brassDark);
+  byPal.set(key, grad);
   return grad;
+}
+
+function fillBrassScaled(ctx, halfSpan, palette) {
+  const grad = getUnitBrassGradient(ctx, palette);
+  ctx.save();
+  ctx.scale(halfSpan || 1, 1);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawRivet(ctx, cx, cy, r, palette) {
@@ -230,16 +251,14 @@ function drawBrassCollar(ctx, cx, cy, width, height, angle, isTop, palette, isFa
   const flangeH = isFar ? 0.95 : 1.1;
   const flangeY = isTop ? 0 : -flangeH;
   buildRoundedRectPath(ctx, -flangeW / 2, flangeY, flangeW, flangeH, 0.45);
-  ctx.fillStyle = makeBrassGradient(ctx, -flangeW / 2, flangeW / 2, palette);
-  ctx.fill();
+  fillBrassScaled(ctx, flangeW / 2, palette);
   ctx.strokeStyle = palette.brassEdge;
   ctx.lineWidth = isFar ? 0.42 : 0.55;
   ctx.stroke();
 
   // Cylindrical sleeve collar body
   buildRoundedRectPath(ctx, -halfW, bandY, width, height, 0.65);
-  ctx.fillStyle = makeBrassGradient(ctx, -halfW, halfW, palette);
-  ctx.fill();
+  fillBrassScaled(ctx, halfW, palette);
   ctx.strokeStyle = palette.brassEdge;
   ctx.lineWidth = isFar ? 0.45 : 0.6;
   ctx.stroke();

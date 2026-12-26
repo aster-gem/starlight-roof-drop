@@ -68,6 +68,46 @@ const LIVERY_PRESETS = {
 };
 
 const DEFAULT_LIVERY = LIVERY_PRESETS.classic;
+const _planksGradCache = new WeakMap();
+
+function getPlankGradients(ctx, resolved, pal) {
+  let byLivery = _planksGradCache.get(ctx);
+  if (!byLivery) {
+    byLivery = new Map();
+    _planksGradCache.set(ctx, byLivery);
+  }
+  const key = `${resolved.sleighBody}|${resolved.sleighBodyLight}|${resolved.sleighBodyDark}|${resolved.grainColor}|${resolved.bevelLight}|${resolved.plankGap}`;
+  let entry = byLivery.get(key);
+  if (entry) return entry;
+
+  const vertical = [];
+  for (let p = 0; p < 4; p++) {
+    const midTop = seamY(0, p);
+    const midBot = seamY(0, p + 1);
+    const grad = ctx.createLinearGradient(0, midTop - 2.2, 0, midBot + 0.6);
+    grad.addColorStop(0, toRgba(pal.top[p], 1));
+    grad.addColorStop(0.24, toRgba(pal.base[p], 1));
+    grad.addColorStop(0.82, toRgba(pal.base[p], 1));
+    grad.addColorStop(1, toRgba(pal.bottom[p], 1));
+    vertical.push(grad);
+  }
+
+  const horizontal = ctx.createLinearGradient(-36, 0, 36, 0);
+  horizontal.addColorStop(0, toRgba(pal.dark, 0.24));
+  horizontal.addColorStop(0.45, toRgba(pal.light, 0.06));
+  horizontal.addColorStop(0.86, toRgba(pal.bevelLight, 0.073));
+  horizontal.addColorStop(1, toRgba(pal.dark, 0.18));
+
+  const ao = ctx.createLinearGradient(0, -20, 0, 0);
+  ao.addColorStop(0, toRgba(pal.bevelLight, 0.10));
+  ao.addColorStop(0.28, toRgba(pal.light, 0));
+  ao.addColorStop(0.76, toRgba(pal.dark, 0.08));
+  ao.addColorStop(1, 'rgba(42, 26, 48, 0.34)');
+
+  entry = { vertical, horizontal, ao };
+  byLivery.set(key, entry);
+  return entry;
+}
 
 function parseHex(color) {
   if (typeof color !== 'string') return null;
@@ -301,6 +341,9 @@ export function drawSleighPlanks(ctx, opts = {}) {
 
   const resolved = resolveLivery(livery);
   const pal = buildPlankPalette(resolved);
+  const grads = typeof ctx.createLinearGradient === 'function'
+    ? getPlankGradients(ctx, resolved, pal)
+    : null;
 
   ctx.save();
   if (alpha !== 1) ctx.globalAlpha *= alpha;
@@ -322,15 +365,8 @@ export function drawSleighPlanks(ctx, opts = {}) {
     tracePlankBand(ctx, p);
     ctx.clip();
 
-    // Vertical wood-tone gradient per plank
-    const midTop = seamY(0, p);
-    const midBot = seamY(0, p + 1);
-    const grad = ctx.createLinearGradient(0, midTop - 2.2, 0, midBot + 0.6);
-    grad.addColorStop(0, toRgba(pal.top[p], 1));
-    grad.addColorStop(0.24, toRgba(pal.base[p], 1));
-    grad.addColorStop(0.82, toRgba(pal.base[p], 1));
-    grad.addColorStop(1, toRgba(pal.bottom[p], 1));
-    ctx.fillStyle = grad;
+    // Vertical wood-tone gradient per plank (cached per ctx & livery)
+    ctx.fillStyle = grads ? grads.vertical[p] : toRgba(pal.base[p], 1);
     ctx.fillRect(-38, -22, 76, 24);
 
     // Subtle alternating board-section tonal shifts separated by butt joints
@@ -346,14 +382,11 @@ export function drawSleighPlanks(ctx, opts = {}) {
       }
     }
 
-    // Horizontal bow-to-stern starlight sheen wash (prow catches slightly more light)
-    const hGrad = ctx.createLinearGradient(-36, 0, 36, 0);
-    hGrad.addColorStop(0, toRgba(pal.dark, 0.24));
-    hGrad.addColorStop(0.45, toRgba(pal.light, 0.06));
-    hGrad.addColorStop(0.86, toRgba(pal.bevelLight, 0.10 - p * 0.018));
-    hGrad.addColorStop(1, toRgba(pal.dark, 0.18));
-    ctx.fillStyle = hGrad;
-    ctx.fillRect(-38, -22, 76, 24);
+    // Horizontal bow-to-stern starlight sheen wash (cached per ctx & livery)
+    if (grads) {
+      ctx.fillStyle = grads.horizontal;
+      ctx.fillRect(-38, -22, 76, 24);
+    }
 
     // Slightly arched wood grain fibers inside this plank
     const grainLines = [0.18, 0.34, 0.52, 0.69, 0.85];
@@ -461,14 +494,11 @@ export function drawSleighPlanks(ctx, opts = {}) {
   ctx.stroke();
   ctx.restore();
 
-  // Inner ambient occlusion vignette around hull perimeter (no shadowBlur)
-  const aoGrad = ctx.createLinearGradient(0, -20, 0, 0);
-  aoGrad.addColorStop(0, toRgba(pal.bevelLight, 0.10));
-  aoGrad.addColorStop(0.28, toRgba(pal.light, 0));
-  aoGrad.addColorStop(0.76, toRgba(pal.dark, 0.08));
-  aoGrad.addColorStop(1, 'rgba(42, 26, 48, 0.34)');
-  ctx.fillStyle = aoGrad;
-  ctx.fillRect(-38, -22, 76, 24);
+  // Inner ambient occlusion vignette around hull perimeter (no shadowBlur, cached)
+  if (grads) {
+    ctx.fillStyle = grads.ao;
+    ctx.fillRect(-38, -22, 76, 24);
+  }
 
   ctx.restore(); // end hull clip
 

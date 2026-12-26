@@ -31,6 +31,44 @@ const STEEL_PALETTE = {
   iceGlowZero: 'rgba(165, 212, 248, 0.0)',
 };
 
+const _runnersGradCache = new WeakMap();
+
+function getRunnerGradients(ctx) {
+  let entry = _runnersGradCache.get(ctx);
+  if (entry) return entry;
+
+  const farSteel = ctx.createLinearGradient(0, -7, 0, 10);
+  farSteel.addColorStop(0.0, STEEL_PALETTE.farBodyHigh);
+  farSteel.addColorStop(0.45, STEEL_PALETTE.farBodyMid);
+  farSteel.addColorStop(1.0, STEEL_PALETTE.farBodyLow);
+
+  const nearSteel = ctx.createLinearGradient(0, -7, 0, 10);
+  nearSteel.addColorStop(0.0, STEEL_PALETTE.nearBodyHigh);
+  nearSteel.addColorStop(0.42, STEEL_PALETTE.nearBodyMid);
+  nearSteel.addColorStop(1.0, STEEL_PALETTE.nearBodyLow);
+
+  const spec = ctx.createLinearGradient(-31.2, 7.1, 33.1, -5.5);
+  spec.addColorStop(0, '#B9C8F5');
+  spec.addColorStop(0.55, STEEL_PALETTE.nearSpecular);
+  spec.addColorStop(1, '#F7E1A8');
+
+  const bounce = ctx.createLinearGradient(-28, 10, 32, 10);
+  bounce.addColorStop(0.0, STEEL_PALETTE.iceGlowZero);
+  bounce.addColorStop(0.18, STEEL_PALETTE.iceGlowSoft);
+  bounce.addColorStop(0.72, STEEL_PALETTE.iceGlowSoft);
+  bounce.addColorStop(1.0, STEEL_PALETTE.iceGlowZero);
+
+  const arc = ctx.createLinearGradient(-24, 9.8, 31.4, 5.4);
+  arc.addColorStop(0.0, 'rgba(218, 240, 255, 0.0)');
+  arc.addColorStop(0.2, 'rgba(232, 246, 255, 0.8)');
+  arc.addColorStop(0.75, 'rgba(245, 251, 255, 0.95)');
+  arc.addColorStop(1.0, 'rgba(200, 232, 255, 0.0)');
+
+  entry = { farSteel, nearSteel, spec, bounce, arc };
+  _runnersGradCache.set(ctx, entry);
+  return entry;
+}
+
 const FAR_OFFSET = { x: -3.2, y: -1.5 };
 const NEAR_OFFSET = { x: 0, y: 0 };
 
@@ -166,19 +204,15 @@ function drawSingleRunner(ctx, offsetX, offsetY, isFar, t) {
   ctx.lineWidth = isFar ? 0.95 : 1.15;
   ctx.stroke();
 
-  // 3) Forged cold-steel core with vertical cool-metal gradient
-  const steelGrad = ctx.createLinearGradient(0, -7, 0, 10);
-  if (isFar) {
-    steelGrad.addColorStop(0.0, STEEL_PALETTE.farBodyHigh);
-    steelGrad.addColorStop(0.45, STEEL_PALETTE.farBodyMid);
-    steelGrad.addColorStop(1.0, STEEL_PALETTE.farBodyLow);
-  } else {
-    steelGrad.addColorStop(0.0, STEEL_PALETTE.nearBodyHigh);
-    steelGrad.addColorStop(0.42, STEEL_PALETTE.nearBodyMid);
-    steelGrad.addColorStop(1.0, STEEL_PALETTE.nearBodyLow);
-  }
+  const runnerGrads = typeof ctx.createLinearGradient === 'function'
+    ? getRunnerGradients(ctx)
+    : null;
+
+  // 3) Forged cold-steel core with cached vertical cool-metal gradient
   traceRunnerSpine(ctx);
-  ctx.strokeStyle = steelGrad;
+  ctx.strokeStyle = runnerGrads
+    ? (isFar ? runnerGrads.farSteel : runnerGrads.nearSteel)
+    : (isFar ? STEEL_PALETTE.farBodyMid : STEEL_PALETTE.nearBodyMid);
   ctx.lineWidth = isFar ? 1.55 : 2.1;
   ctx.stroke();
 
@@ -188,28 +222,28 @@ function drawSingleRunner(ctx, offsetX, offsetY, isFar, t) {
     ctx.strokeStyle = STEEL_PALETTE.farSpecular;
     ctx.lineWidth = 0.6;
   } else {
-    const specGrad = ctx.createLinearGradient(-31.2, 7.1, 33.1, -5.5);
-    specGrad.addColorStop(0, '#B9C8F5');
-    specGrad.addColorStop(0.55, STEEL_PALETTE.nearSpecular);
-    specGrad.addColorStop(1, '#F7E1A8');
-    ctx.strokeStyle = specGrad;
+    ctx.strokeStyle = runnerGrads ? runnerGrads.spec : STEEL_PALETTE.nearSpecular;
     ctx.lineWidth = 0.9;
   }
   ctx.stroke();
 
-  // 5) Subtle animated cold-steel glint pulse traveling along near runner curl
-  if (!isFar) {
+  // 5) Subtle animated cold-steel glint pulse traveling along near runner curl (zero per-frame gradient)
+  if (!isFar && typeof ctx.setLineDash === 'function') {
     const phase = ((Number.isFinite(t) ? t : 0) * 0.55) % 1;
     const normPhase = phase < 0 ? phase + 1 : phase;
-    const glintX = -22 + normPhase * 52;
-    const glintGrad = ctx.createLinearGradient(glintX - 9, 0, glintX + 9, 0);
-    glintGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
-    glintGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.82)');
-    glintGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    const dashOffset = -(normPhase * 92 - 14);
     ctx.save();
+    ctx.lineDashOffset = dashOffset;
+    ctx.setLineDash([14, 140]);
     traceSpecularArc(ctx);
-    ctx.strokeStyle = glintGrad;
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+    ctx.setLineDash([7, 147]);
+    ctx.lineDashOffset = dashOffset - 3.5;
+    traceSpecularArc(ctx);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 0.95;
     ctx.stroke();
     ctx.restore();
   }
@@ -239,31 +273,34 @@ function drawIceReflection(ctx, t) {
   ctx.save();
   ctx.lineCap = 'round';
 
-  // Soft wide cool bounce strip on ice directly under the near runner bed
-  const bounceGrad = ctx.createLinearGradient(-28, 10, 32, 10);
-  bounceGrad.addColorStop(0.0, STEEL_PALETTE.iceGlowZero);
-  bounceGrad.addColorStop(0.18, STEEL_PALETTE.iceGlowSoft);
-  bounceGrad.addColorStop(0.72, STEEL_PALETTE.iceGlowSoft);
-  bounceGrad.addColorStop(1.0, STEEL_PALETTE.iceGlowZero);
+  const runnerGrads = typeof ctx.createLinearGradient === 'function'
+    ? getRunnerGradients(ctx)
+    : null;
 
+  // Soft wide cool bounce strip on ice directly under the near runner bed
   ctx.beginPath();
   ctx.moveTo(-27.5, 10.25);
   ctx.lineTo(20.5, 10.25);
-  ctx.strokeStyle = bounceGrad;
+  ctx.strokeStyle = runnerGrads ? runnerGrads.bounce : STEEL_PALETTE.iceGlowSoft;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
   // Sharp ice-surface cool-white specular arc climbing slightly up the front bevel
   const shimmer = 0.72 + 0.18 * Math.sin((Number.isFinite(t) ? t : 0) * 2.4);
-  const arcGrad = ctx.createLinearGradient(-24, 9.8, 31.4, 5.4);
-  arcGrad.addColorStop(0.0, 'rgba(218, 240, 255, 0.0)');
-  arcGrad.addColorStop(0.2, `rgba(232, 246, 255, ${(0.8 * shimmer).toFixed(3)})`);
-  arcGrad.addColorStop(0.75, `rgba(245, 251, 255, ${(0.95 * shimmer).toFixed(3)})`);
-  arcGrad.addColorStop(1.0, 'rgba(200, 232, 255, 0.0)');
-
+  ctx.save();
+  ctx.globalAlpha *= shimmer;
   traceIceReflectionArc(ctx);
-  ctx.strokeStyle = arcGrad;
+  ctx.strokeStyle = runnerGrads ? runnerGrads.arc : 'rgba(238, 248, 255, 0.85)';
   ctx.lineWidth = 0.78;
+  ctx.stroke();
+  ctx.restore();
+
+  // R8-W2-02 (1B-3): Short warm-gold afterglow stroke at upturned front scroll tip (zero new gradients, zero shadowBlur)
+  ctx.beginPath();
+  ctx.moveTo(29.8, 6.7);
+  ctx.quadraticCurveTo(33.4, 3.6, 34.2, -1.6);
+  ctx.strokeStyle = 'rgba(255, 212, 132, 0.28)';
+  ctx.lineWidth = 0.95;
   ctx.stroke();
 
   ctx.restore();
