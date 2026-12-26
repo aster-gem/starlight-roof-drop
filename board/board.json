@@ -1,8 +1,8 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T13:49:00+08:00",
-  "updated_label": "2026-12-26 13:49（东八区）",
+  "updated_at": "2026-12-26T13:50:00+08:00",
+  "updated_label": "2026-12-26 13:50（东八区）",
   "kitty_totals": {
     "workers": 462,
     "workers_note": "由看板管理员喵统一维护",
@@ -13,15 +13,7 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "在线开发看板 R2 修复独立复检官（第 462 只）",
-          "task": "复检 85f9565 的 1024×768 断点 P1 与 3 处 P2 修复",
-          "status": "复检中",
-          "timestamp": "12-26 13:49",
-          "output_or_blocker": "全新独立复检官核验 board/index.html 修复版（不自写自验）"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
@@ -29,9 +21,16 @@
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
         {
+          "who": "在线开发看板 R2 修复版独立复检（第 462 只）",
+          "task": "复检 85f9565 的 1024×768 断点 P1 与 3 处 P2 修复",
+          "status": "全部 PASS",
+          "timestamp": "12-26 13:50",
+          "output_or_blocker": "1024×768 已切换「2 列 + 卡住满宽」，东八区时间、sessionStorage 折叠持久化、手机 .kitty-pill 去孤点全通过，三视口 SEVERE=0（qa/board_r2_fix_independent_qa.md）；两笔独立验收账全部清零！"
+        },
+        {
           "who": "看板 R2 独立复核（第 461 只）及按单修复",
-          "task": "抓出 1 处 1024px 断点 P1 与 3 处 P2 + 已按单精准修复待复检",
-          "status": "待复检",
+          "task": "抓出 1 处 1024px 断点 P1 与 3 处 P2 + 已按单精准修复",
+          "status": "已闭环",
           "timestamp": "12-26 13:47",
           "output_or_blocker": "修复 @media max-width:1099px、强制 Asia/Shanghai 时区、sessionStorage 折叠持久化、手机 .kitty-pill 去孤立分隔点（qa/board_r2_independent_qa.md，提交 85f9565）"
         },
@@ -253,7 +252,7 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "归档清理 parts/ 旧版 9 个 SVG",
+          "who": "清理归档 parts/ 旧版 9 个 512×512 SVG",
           "task": "清理 parts/ 下留存的 9 个早期 512×512 旧文件",
           "status": "待清理",
           "timestamp": "12-26 13:39",
@@ -270,8 +269,8 @@
           "who": "多人联机 v2 与游戏主仓总审推送",
           "task": "推进多人联机 v2 原型审验并准备游戏主仓总审推送",
           "status": "待审验",
-          "timestamp": "12-26 13:43",
-          "output_or_blocker": "待前置独立复检收尾后推进"
+          "timestamp": "12-26 13:50",
+          "output_or_blocker": "两笔独立验收账已全部清零，可按序推进"
         }
       ]
     }
