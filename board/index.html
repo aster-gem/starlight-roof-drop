@@ -96,9 +96,10 @@
 
     .kitty-pill {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 5px;
-      padding: 2px 9px;
+      gap: 2px 6px;
+      padding: 3px 10px;
       border-radius: 999px;
       background: var(--todo-soft);
       border: 1px solid rgba(245, 206, 116, 0.30);
@@ -106,6 +107,10 @@
       font-size: 0.78rem;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+    }
+
+    .kitty-sep {
+      opacity: 0.7;
     }
 
     .freshness-tag {
@@ -629,8 +634,8 @@
       text-decoration: underline;
     }
 
-    /* Narrow Desktop / Tablet (768px - 1023px) */
-    @media (min-width: 768px) and (max-width: 1023px) {
+    /* Narrow Desktop / Tablet (768px - 1099px) */
+    @media (min-width: 768px) and (max-width: 1099px) {
       .kanban-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -654,6 +659,18 @@
     @media (max-width: 767px) {
       .container {
         padding: 14px 12px 36px;
+      }
+
+      .kitty-pill {
+        border-radius: 10px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 5px 10px;
+      }
+
+      .kitty-sep {
+        display: none;
       }
 
       .controls {
@@ -777,15 +794,76 @@
 
       let hasRenderedData = false;
       let isFetching = false;
+      const COLLAPSE_STORAGE_KEY = 'starlight_board_collapsed_v1';
       const collapsedSections = new Set();
       const expandedCards = new Set();
+
+      function loadCollapsedSections() {
+        try {
+          const raw = window.sessionStorage && window.sessionStorage.getItem(COLLAPSE_STORAGE_KEY);
+          if (!raw) return;
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            arr.forEach((id) => {
+              if (typeof id === 'string' && id) collapsedSections.add(id);
+            });
+          }
+        } catch (_err) {
+          // ignore storage errors in restricted environments
+        }
+      }
+
+      function saveCollapsedSections() {
+        try {
+          if (window.sessionStorage) {
+            window.sessionStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(Array.from(collapsedSections)));
+          }
+        } catch (_err) {
+          // ignore storage errors in restricted environments
+        }
+      }
+
+      loadCollapsedSections();
 
       function pad2(n) {
         return String(n).padStart(2, '0');
       }
 
+      const CST_TIMEZONE = 'Asia/Shanghai';
+
+      function getCstParts(date) {
+        try {
+          const fmt = new Intl.DateTimeFormat('en-CA', {
+            timeZone: CST_TIMEZONE,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+          });
+          const out = {};
+          fmt.formatToParts(date).forEach((p) => {
+            if (p.type !== 'literal') out[p.type] = p.value;
+          });
+          if (out.hour === '24') out.hour = '00';
+          return out;
+        } catch (_err) {
+          return {
+            year: String(date.getFullYear()),
+            month: pad2(date.getMonth() + 1),
+            day: pad2(date.getDate()),
+            hour: pad2(date.getHours()),
+            minute: pad2(date.getMinutes()),
+            second: pad2(date.getSeconds())
+          };
+        }
+      }
+
       function formatClock(date) {
-        return pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
+        const p = getCstParts(date);
+        return p.hour + ':' + p.minute + ':' + p.second;
       }
 
       function escapeText(value) {
@@ -809,11 +887,12 @@
         const ms = Date.parse(str);
         if (Number.isFinite(ms)) {
           const d = new Date(ms);
-          const nowYear = new Date().getFullYear();
-          const base = pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+          const p = getCstParts(d);
+          const nowP = getCstParts(new Date());
+          const base = p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute;
           return {
-            text: d.getFullYear() !== nowYear ? d.getFullYear() + '-' + base : base,
-            title: d.toLocaleString('zh-CN', { hour12: false }) + ' (' + str + ')'
+            text: p.year !== nowP.year ? p.year + '-' + base : base,
+            title: d.toLocaleString('zh-CN', { timeZone: CST_TIMEZONE, hour12: false }) + '（东八区）'
           };
         }
         if (str.length <= 16) return { text: str, title: str };
@@ -854,6 +933,7 @@
         if (!el) return;
         if (collapsedSections.has(secId)) {
           collapsedSections.delete(secId);
+          saveCollapsedSections();
           el.classList.remove('is-collapsed');
           const btn = el.querySelector('.section-toggle');
           if (btn) {
@@ -1013,7 +1093,15 @@
         const workers = kt.workers != null ? kt.workers : '-';
         const note = kt.workers_note ? '（' + kt.workers_note + '）' : '';
         const images = kt.images != null ? kt.images : '-';
-        elKitty.textContent = '小猫咪累计：干活分身 ' + workers + ' 只' + note + ' · 猫猫图 ' + images + ' 张';
+        const spWorkers = document.createElement('span');
+        spWorkers.textContent = '小猫咪累计：干活分身 ' + workers + ' 只' + note;
+        const spSep = document.createElement('span');
+        spSep.className = 'kitty-sep';
+        spSep.setAttribute('aria-hidden', 'true');
+        spSep.textContent = '·';
+        const spImages = document.createElement('span');
+        spImages.textContent = '猫猫图 ' + images + ' 张';
+        elKitty.replaceChildren(spWorkers, spSep, spImages);
 
         const fresh = formatFreshness(data.updated_at);
         elFreshness.textContent = fresh.text;
@@ -1065,6 +1153,7 @@
             const nowCollapsed = lane.classList.toggle('is-collapsed');
             if (nowCollapsed) collapsedSections.add(secId);
             else collapsedSections.delete(secId);
+            saveCollapsedSections();
             toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
             caret.textContent = nowCollapsed ? '▸' : '▾';
           });
@@ -1113,6 +1202,7 @@
             const nowCollapsed = doneSec.classList.toggle('is-collapsed');
             if (nowCollapsed) collapsedSections.add(secId);
             else collapsedSections.delete(secId);
+            saveCollapsedSections();
             toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
             caret.textContent = nowCollapsed ? '▸' : '▾';
           });

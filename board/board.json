@@ -1,8 +1,8 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T13:43:00+08:00",
-  "updated_label": "2026-12-26 13:43（东八区）",
+  "updated_at": "2026-12-26T13:47:00+08:00",
+  "updated_label": "2026-12-26 13:47（东八区）",
   "kitty_totals": {
     "workers": 461,
     "workers_note": "由看板管理员喵统一维护",
@@ -13,21 +13,20 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "在线开发看板 R2 独立复核官（第 461 只）",
-          "task": "补还最后一笔自写自验账：独立实拍三视口核验现代卡片看板",
-          "status": "复核中",
-          "timestamp": "12-26 13:43",
-          "output_or_blocker": "全新独立复核官核验 Board Loop R2（不自写自验）"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "看板 R2 独立复核（第 461 只）及按单修复",
+          "task": "抓出 1 处 1024px 断点 P1 与 3 处 P2 + 已按单精准修复待复检",
+          "status": "待复检",
+          "timestamp": "12-26 13:47",
+          "output_or_blocker": "修复 @media max-width:1099px、强制 Asia/Shanghai 时区、sessionStorage 折叠持久化、手机 .kitty-pill 去孤立分隔点（qa/board_r2_independent_qa.md）"
+        },
         {
           "who": "MH-01..MH-06 手机游戏 HUD 重构独立复核（第 460 只）",
           "task": "重跑单测/契约门禁并独立实拍三张图核验手机 HUD 重构",
@@ -246,6 +245,13 @@
       "description": "接下来要接力的事项",
       "items": [
         {
+          "who": "派全新独立验收官复检 board/index.html P1 断点修复",
+          "task": "独立验收 1024×768 窄桌面双列+卡住满宽断点及 3 处 P2 修复",
+          "status": "待复检",
+          "timestamp": "12-26 13:47",
+          "output_or_blocker": "严禁自写自验，等待全新独立验收官复检"
+        },
+        {
           "who": "归档清理 parts/ 旧版 9 个 SVG",
           "task": "清理 parts/ 下留存的 9 个早期 512×512 旧文件",
           "status": "待清理",
@@ -264,7 +270,7 @@
           "task": "推进多人联机 v2 原型审验并准备游戏主仓总审推送",
           "status": "待审验",
           "timestamp": "12-26 13:43",
-          "output_or_blocker": "等第 461 只看板 R2 独立复核收尾后推进"
+          "output_or_blocker": "待前置独立复检收尾后推进"
         }
       ]
     }
