@@ -185,11 +185,20 @@ export function createAudioSynth() {
     }
   }
 
+  let activeVoices = 0;
+  const MAX_ACTIVE_VOICES = 18;
+
   function toneAt(freq, startTime, duration, type = 'sine', gainPeak = 0.22, endFreq = null) {
     if (muted || !ctx || !compressor || ctx.state !== 'running') return;
+    if (activeVoices >= MAX_ACTIVE_VOICES) return;
     try {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
+      activeVoices += 1;
+      osc.onended = () => {
+        activeVoices = Math.max(0, activeVoices - 1);
+        try { osc.disconnect(); g.disconnect(); } catch {}
+      };
       osc.type = type;
       osc.frequency.setValueAtTime(freq, startTime);
       if (endFreq !== null) {
@@ -203,7 +212,7 @@ export function createAudioSynth() {
       osc.start(startTime);
       osc.stop(startTime + duration + 0.03);
     } catch {
-      // Ignore audio scheduling errors in headless mode
+      activeVoices = Math.max(0, activeVoices - 1);
     }
   }
 
@@ -214,6 +223,7 @@ export function createAudioSynth() {
 
   function noiseBurstAt(startTime, duration, freq, Q, gainPeak) {
     if (muted || !ctx || !compressor || !noiseBuffer || ctx.state !== 'running') return;
+    if (activeVoices >= MAX_ACTIVE_VOICES) return;
     try {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
@@ -224,6 +234,11 @@ export function createAudioSynth() {
       filter.Q.value = Q;
 
       const g = ctx.createGain();
+      activeVoices += 1;
+      src.onended = () => {
+        activeVoices = Math.max(0, activeVoices - 1);
+        try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
+      };
       g.gain.setValueAtTime(0.0001, startTime);
       g.gain.linearRampToValueAtTime(gainPeak, startTime + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
@@ -234,7 +249,7 @@ export function createAudioSynth() {
       src.start(startTime);
       src.stop(startTime + duration + 0.03);
     } catch {
-      // Ignore
+      activeVoices = Math.max(0, activeVoices - 1);
     }
   }
 

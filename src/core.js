@@ -813,12 +813,22 @@ export function createLoop({ step, render, fixedDt = CONSTANTS.FIXED_DT, maxFram
     accumulator = Math.min(accumulator + frameDt, fixedDt * CONSTANTS.MAX_BACKLOG_STEPS);
 
     while (accumulator >= fixedDt) {
-      step(fixedDt);
+      try {
+        step(fixedDt);
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) console.error('Loop step error:', err);
+        accumulator = 0;
+        break;
+      }
       accumulator -= fixedDt;
     }
 
     const alpha = clamp(accumulator / fixedDt, 0, 1);
-    render(alpha);
+    try {
+      render(alpha);
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.error) console.error('Loop render error:', err);
+    }
     rafId = requestAnimationFrame(tick);
   }
 

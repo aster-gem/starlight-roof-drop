@@ -178,6 +178,7 @@ export function spawnGift(state, giftType) {
     alive: true,
     bounced: false,
   };
+  if (state.gifts.length >= 36) state.gifts.shift();
   state.gifts.push(gift);
   state.dropCount += 1;
   state.sleigh.recoilPulse = 1.0;
@@ -365,6 +366,7 @@ export function updateGiftsAndCollisions(state, dt) {
               if (state.score > state.bestScore) state.bestScore = state.score;
               state.hitstopTimer = CONSTANTS.HITSTOP_SHATTER;
 
+              if (state.debris.length >= 32) state.debris.shift();
               state.debris.push({
                 id: getNextId(state),
                 kind: 'LID',

@@ -435,8 +435,8 @@ export function createFxController(seed = 9001) {
               const wx = state.camX + ex;
               rings.push({ x: ex, y: ey, r: 10, maxR: 92, life: 0.56, maxLife: 0.56, color: PALETTE.starGold });
               rings.push({ x: ex, y: ey, r: 6, maxR: 68, life: 0.48, maxLife: 0.48, color: PALETTE.auroraCyan });
-              burst(wx, ey, 14, PALETTE.starGold, 190, 65, 3.8, 0.58);
-              burst(wx, ey, 10, PALETTE.auroraCyan, 165, 50, 3.4, 0.54);
+              spawnBurst(wx, ey, 14, PALETTE.starGold, 65, 190, 2.2, 3.8, 0.32, 0.58);
+              spawnBurst(wx, ey, 10, PALETTE.auroraCyan, 50, 165, 2.0, 3.4, 0.30, 0.54);
               addFloater(wx, ey - 18, `✦ +${ev.points || 150}`, PALETTE.auroraMint, 1.18);
               shakeAmp = Math.max(shakeAmp, 3.8);
               shakeTime = Math.max(shakeTime, 0.14);
@@ -448,8 +448,8 @@ export function createFxController(seed = 9001) {
               const sx = ev.screenX ?? state.sleigh.screenX;
               rings.push({ x: sx, y: wy, r: 8, maxR: 112, life: 0.68, maxLife: 0.68, color: PALETTE.starGold });
               rings.push({ x: sx, y: wy, r: 5, maxR: 78, life: 0.56, maxLife: 0.56, color: '#FFF6D6' });
-              burst(wx, wy, 20, PALETTE.starGold, 220, 75, 4.2, 0.72);
-              burst(wx, wy, 12, PALETTE.auroraCyan, 175, 55, 3.6, 0.62);
+              spawnBurst(wx, wy, 20, PALETTE.starGold, 75, 220, 2.4, 4.2, 0.38, 0.72);
+              spawnBurst(wx, wy, 12, PALETTE.auroraCyan, 55, 175, 2.2, 3.6, 0.34, 0.62);
               addFloater(wx, wy - 20, ev.lifeGranted ? '★ +LIFE' : `★ +${ev.bonusPoints || 250}`, PALETTE.starGold, 1.24);
               auroraFlash = Math.max(auroraFlash, 0.45);
               shakeAmp = Math.max(shakeAmp, 4.2);
@@ -461,6 +461,19 @@ export function createFxController(seed = 9001) {
           }
         }
       }
+
+      // P0 Hard caps: prevent unbounded FX array growth under rapid gift spam
+      if (particles.length > 320) particles.splice(0, particles.length - 320);
+      if (trail.length > 80) trail.splice(0, trail.length - 80);
+      if (floaters.length > 24) floaters.splice(0, floaters.length - 24);
+      if (confetti.length > 120) confetti.splice(0, confetti.length - 120);
+      if (smoke.length > 64) smoke.splice(0, smoke.length - 64);
+      if (embers.length > 80) embers.splice(0, embers.length - 80);
+      if (rings.length > 28) rings.splice(0, rings.length - 28);
+      if (shootingStars.length > 18) shootingStars.splice(0, shootingStars.length - 18);
+      if (starBridges.length > 8) starBridges.splice(0, starBridges.length - 8);
+      if (ghostGifts.length > 20) ghostGifts.splice(0, ghostGifts.length - 20);
+      if (emotes.length > 16) emotes.splice(0, emotes.length - 16);
 
       shakeTime = Math.max(0, shakeTime - safeDt);
       if (shakeTime <= 0) shakeAmp = 0;
