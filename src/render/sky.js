@@ -137,6 +137,7 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   }
 
   // 2a. Cached sunrise bloom (<= 512×512 sprite, 1 drawImage)
+  const auroraStopped = skyTemp.isDawnFinish;
   if (dawnP > 0.01) {
     const bloom = getSunriseBloomCanvas();
     if (bloom && typeof ctx.drawImage === 'function') {
@@ -148,10 +149,21 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
       ctx.drawImage(bloom, sunX - r, sunY - r, r * 2, r * 2);
       ctx.restore();
     }
+  } else if (isRush && !auroraStopped) {
+    // R7-W1-07: subtle warm horizon bloom during CHIMNEY_RUSH (stopped at DAWN_FINISH)
+    const bloom = getSunriseBloomCanvas();
+    if (bloom && typeof ctx.drawImage === 'function') {
+      const sunX = viewW * 0.54;
+      const sunY = CONSTANTS.SNOWBANK_Y + 36;
+      const r = viewW * 0.48;
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      ctx.drawImage(bloom, sunX - r, sunY - r, r * 2, r * 2);
+      ctx.restore();
+    }
   }
 
   // 2b. Cached Fever radial sky glow (cleanly stopped at DAWN_FINISH)
-  const auroraStopped = skyTemp.isDawnFinish;
   const auroraBoost = auroraStopped ? 0 : (fx && typeof fx.getAuroraFlash === 'function' ? fx.getAuroraFlash() : 0);
   if (!auroraStopped && (fever || auroraBoost > 0.05)) {
     const fGlow = getFeverGlowCanvas();
@@ -199,9 +211,11 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
 
   // 6. Subtle cool-night far-background amber scroll dimmer (keeps foreground sleigh & chimneys crisp)
   const warmth = computeDawnWarmth(state);
-  if (warmth > 0.08 || dawnP > 0.05) {
+  const starfallCoolFloor = isStarfall && !auroraStopped;
+  if (warmth > 0.08 || dawnP > 0.05 || starfallCoolFloor) {
+    const coolMin = starfallCoolFloor ? 0.12 : 0.08;
     applyAmberScrollDimmer(ctx, viewW, CONSTANTS.GROUND_Y, {
-      coolTintAlpha: clamp(0.08 + Math.max(warmth, dawnP) * 0.16, 0.08, 0.24),
+      coolTintAlpha: clamp(0.08 + Math.max(warmth, dawnP) * 0.16, coolMin, 0.24),
     });
   }
 

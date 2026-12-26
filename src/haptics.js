@@ -11,6 +11,7 @@ export const HAPTIC_PATTERNS = {
   CELEBRATE: [24, 30, 36, 30, 44],
   ECHO_CATCH: [16, 20, 26],
   PERFECT_DROP: 14,
+  WIND_SHIFT: 8,
 };
 
 export function createHaptics({ isMuted = () => false, getNavigator = () => (typeof navigator !== 'undefined' ? navigator : null) } = {}) {
@@ -52,6 +53,9 @@ export function createHaptics({ isMuted = () => false, getNavigator = () => (typ
           break;
         case 'ECHO_CATCH':
           vibrate(HAPTIC_PATTERNS.ECHO_CATCH);
+          break;
+        case 'WIND_TELEGRAPH':
+          vibrate(HAPTIC_PATTERNS.WIND_SHIFT);
           break;
         default:
           break;
