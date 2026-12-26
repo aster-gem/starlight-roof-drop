@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T13:50:00+08:00",
-  "updated_label": "2026-12-26 13:50（东八区）",
+  "updated_at": "2026-12-26T14:07:00+08:00",
+  "updated_label": "2026-12-26 14:07（东八区）",
   "kitty_totals": {
-    "workers": 462,
+    "workers": 463,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -13,7 +13,15 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": []
+      "items": [
+        {
+          "who": "Chibi 圣诞老猫旧版 9 个 512×512 SVG 归档清理（第 463 只）",
+          "task": "移至 legacy_512/ 并复核 parts/ 只剩 19 个新部件",
+          "status": "进行中",
+          "timestamp": "12-26 14:07",
+          "output_or_blocker": "清理 parts/ 遗留的 9 个旧版 512×512 SVG，移至 legacy_512/ 并确认 parts/ 仅剩 19 个新部件"
+        }
+      ]
     },
     {
       "id": "done",
@@ -252,24 +260,17 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "清理归档 parts/ 旧版 9 个 512×512 SVG",
-          "task": "清理 parts/ 下留存的 9 个早期 512×512 旧文件",
-          "status": "待清理",
-          "timestamp": "12-26 13:39",
-          "output_or_blocker": "非阻塞收尾项（第四关 R2 复检提示）"
-        },
-        {
           "who": "MH 2 个 P2 微瑕顺手打磨",
-          "task": "顶栏分数偏右 +23.5px 居中调整、暂停键 30×30px 扩大热区至 >=40px",
+          "task": "顶栏分数居中、暂停键扩大热区至 >=40px",
           "status": "待打磨",
           "timestamp": "12-26 13:43",
           "output_or_blocker": "源自 qa/mh_independent_qa.md（P2 微瑕，不阻塞）"
         },
         {
-          "who": "多人联机 v2 与游戏主仓总审推送",
-          "task": "推进多人联机 v2 原型审验并准备游戏主仓总审推送",
+          "who": "多人联机 v2 与本地 162/162 游戏代码总审推送",
+          "task": "推进多人联机 v2 与本地 162/162 游戏代码总审推送 main",
           "status": "待审验",
-          "timestamp": "12-26 13:50",
+          "timestamp": "12-26 14:07",
           "output_or_blocker": "两笔独立验收账已全部清零，可按序推进"
         }
       ]
