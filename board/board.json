@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T18:10:00+08:00",
-  "updated_label": "2026-12-26 18:10（东八区）",
+  "updated_at": "2026-12-26T18:20:00+08:00",
+  "updated_label": "2026-12-26 18:20（东八区）",
   "kitty_totals": {
     "workers": 523,
-    "workers_note": "由看板管理员喵统一维护（#523 r2-4 独立总验收 PASS，r2-5 推送中）",
+    "workers_note": "由看板管理员喵统一维护（#523 r2-4 独立总验收 PASS，r2-5 已上线 b5d3340e）",
     "images": 1
   },
   "sections": [
@@ -13,21 +13,20 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "r2-5 合并推送喵（复用 #502 发布喵）",
-          "task": "合并推送已通过独立验收的 r1 + r2 至 main",
-          "status": "推送中",
-          "timestamp": "12-26 18:10",
-          "output_or_blocker": "复用确认有 GitHub MCP 权限的 #502 发布喵推进上线"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r2-5 合并推送喵（复用 #502 发布喵）",
+          "task": "合并推送已通过独立验收的 r1 + r2 至 main",
+          "status": "已上线（HTTP 200）",
+          "timestamp": "12-26 18:20",
+          "output_or_blocker": "28 个文件（6 个安全批次，cca34b8b..b5d3340e），最新 commit SHA b5d3340e32c39f17ec9c4192d6c60a8cde9ad491；线上 https://aster-gem.github.io/starlight-roof-drop/ 核验 HTTP 200"
+        },
         {
           "who": "r2-4 独立总验收喵（第 523 只）",
           "task": "对 r2 全部改动执行独立总验收与全仓回归",
