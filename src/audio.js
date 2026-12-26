@@ -472,6 +472,14 @@ export function createAudioSynth() {
             tone(1318.51, 0.36, 'sine', 0.12, null, 0.07);
             break;
 
+          case 'ECHO_CATCH':
+            // Joyous cyan-gold harmonic rebound chime duet
+            tone(587.33, 0.26, 'triangle', 0.20);
+            tone(880.00, 0.30, 'sine', 0.18, null, 0.035);
+            tone(1174.66, 0.36, 'sine', 0.16, null, 0.075);
+            tone(1479.98, 0.44, 'triangle', 0.14, null, 0.12);
+            break;
+
           case 'AURORA_NOVA':
             // Lush octave bell-chorus chord
             tone(523.25, 0.65, 'triangle', 0.20);
