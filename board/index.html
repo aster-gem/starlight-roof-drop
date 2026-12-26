@@ -8,25 +8,29 @@
   <style>
     :root {
       --bg: #0D182E;
-      --surface: #13223F;
-      --surface-hover: #192C52;
-      --surface-soft: #101D36;
-      --border: rgba(168, 200, 255, 0.16);
+      --lane: #101D36;
+      --card: #152544;
+      --card-hover: #1A2E54;
+      --done-card: #11203B;
+      --done-card-hover: #16294A;
+      --border: rgba(168, 200, 255, 0.14);
+      --border-card: rgba(168, 200, 255, 0.16);
       --border-strong: rgba(168, 200, 255, 0.30);
       --text: #EEF4FF;
-      --text-muted: #9DB2D6;
+      --text-body: #D6E4FF;
+      --text-muted: #8EA6CC;
       --text-dim: #7E94BC;
-      --accent: #7CC4FF;
-      --accent-soft: rgba(124, 196, 255, 0.14);
-      --gold: #F5CE74;
-      --done: #5CE0B0;
-      --done-soft: rgba(92, 224, 176, 0.14);
+      --running: #7CC4FF;
+      --running-soft: rgba(124, 196, 255, 0.13);
+      --todo: #F5CE74;
+      --todo-soft: rgba(245, 206, 116, 0.13);
       --blocked: #FF947A;
       --blocked-soft: rgba(255, 148, 122, 0.14);
-      --todo: #B9A7FF;
-      --todo-soft: rgba(185, 167, 255, 0.14);
-      --shadow: 0 10px 26px rgba(4, 9, 22, 0.34);
+      --done: #5CE0B0;
+      --done-soft: rgba(92, 224, 176, 0.13);
+      --shadow: 0 8px 22px rgba(4, 9, 22, 0.28);
       --radius: 14px;
+      --radius-card: 12px;
     }
 
     * {
@@ -43,30 +47,30 @@
       min-height: 100%;
       overflow-x: hidden;
       background:
-        radial-gradient(900px 420px at 14% -8%, rgba(84, 138, 240, 0.20), transparent 62%),
-        radial-gradient(760px 380px at 88% -6%, rgba(245, 206, 116, 0.10), transparent 58%),
+        radial-gradient(900px 380px at 12% -10%, rgba(84, 138, 240, 0.16), transparent 60%),
+        radial-gradient(700px 340px at 90% -8%, rgba(245, 206, 116, 0.09), transparent 58%),
         var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      line-height: 1.55;
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
 
     .container {
-      max-width: 1180px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 24px 16px 48px;
+      padding: 20px 18px 44px;
       min-width: 0;
     }
 
-    /* Header */
+    /* Compact Header */
     .topbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 20px;
+      gap: 12px 16px;
+      margin-bottom: 14px;
     }
 
     .title-group {
@@ -75,65 +79,63 @@
 
     .title-group h1 {
       margin: 0;
-      font-size: clamp(1.35rem, 2.6vw, 1.85rem);
+      font-size: clamp(1.25rem, 2.2vw, 1.6rem);
       font-weight: 700;
       letter-spacing: 0.01em;
     }
 
     .subtitle {
-      margin: 6px 0 0;
-      font-size: 0.92rem;
+      margin: 4px 0 0;
+      font-size: 0.84rem;
       color: var(--text-muted);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: 6px 10px;
     }
 
     .kitty-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
+      gap: 5px;
+      padding: 2px 9px;
       border-radius: 999px;
-      background: rgba(245, 206, 116, 0.14);
-      border: 1px solid rgba(245, 206, 116, 0.34);
+      background: var(--todo-soft);
+      border: 1px solid rgba(245, 206, 116, 0.30);
       color: #FBE3A1;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
     .freshness-tag {
-      display: inline-block;
       font-size: 0.78rem;
-      color: var(--text-muted);
+      color: var(--text-dim);
       font-variant-numeric: tabular-nums;
     }
 
     .freshness-tag.fresh-stale {
-      color: var(--gold);
+      color: var(--todo);
       font-weight: 600;
     }
 
-    /* Controls (Top Right) */
+    /* Sync Controls */
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      background: var(--surface);
+      background: var(--lane);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 12px;
-      box-shadow: var(--shadow);
+      border-radius: 10px;
+      padding: 6px 10px;
     }
 
     .sync-meta {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      font-size: 0.78rem;
+      gap: 1px;
+      font-size: 0.75rem;
       color: var(--text-muted);
       padding-right: 4px;
       font-variant-numeric: tabular-nums;
@@ -148,29 +150,24 @@
     }
 
     .dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--done);
       flex-shrink: 0;
     }
 
-    .dot.loading {
-      background: var(--accent);
-    }
-
-    .dot.error {
-      background: var(--blocked);
-    }
+    .dot.loading { background: var(--running); }
+    .dot.error { background: var(--blocked); }
 
     .btn {
       appearance: none;
       border: 1px solid var(--border-strong);
-      background: rgba(124, 196, 255, 0.14);
+      background: var(--running-soft);
       color: var(--text);
-      font-size: 0.84rem;
+      font-size: 0.80rem;
       font-weight: 600;
-      padding: 7px 13px;
+      padding: 6px 11px;
       border-radius: 8px;
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease;
@@ -178,8 +175,8 @@
     }
 
     .btn:hover:not(:disabled) {
-      background: rgba(124, 196, 255, 0.24);
-      border-color: var(--accent);
+      background: rgba(124, 196, 255, 0.22);
+      border-color: var(--running);
     }
 
     .btn:disabled {
@@ -190,13 +187,13 @@
     /* Alert Banner */
     .banner {
       display: none;
-      margin-bottom: 16px;
-      padding: 11px 14px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
       border-radius: 10px;
       background: rgba(255, 148, 122, 0.12);
       border: 1px solid rgba(255, 148, 122, 0.35);
       color: #FFD1C6;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       overflow-wrap: anywhere;
     }
 
@@ -204,89 +201,107 @@
       display: block;
     }
 
-    /* Summary Cards */
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 22px;
-    }
-
-    .stat-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      box-shadow: var(--shadow);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      text-decoration: none;
-      color: inherit;
-      transition: border-color 0.15s ease, background 0.15s ease;
-      min-width: 0;
-    }
-
-    .stat-card:hover {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-    }
-
-    .stat-label {
-      font-size: 0.86rem;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    .stat-value {
-      font-size: 1.55rem;
-      font-weight: 700;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .stat-running .stat-value { color: var(--accent); }
-    .stat-done .stat-value { color: var(--done); }
-    .stat-blocked .stat-value { color: var(--blocked); }
-    .stat-todo .stat-value { color: var(--todo); }
-
-    /* Sections */
-    .section {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-      min-width: 0;
-      scroll-margin-top: 16px;
-    }
-
-    @keyframes section-highlight {
-      0% { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124, 196, 255, 0.45), var(--shadow); }
-      100% { border-color: var(--border); box-shadow: var(--shadow); }
-    }
-
-    .section.highlight {
-      animation: section-highlight 0.9s ease-out;
-    }
-
-    .section-header {
+    /* Slim Stat Strip (BL-R2-T01) */
+    .stat-strip {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
-      padding: 6px 14px;
-      min-height: 48px;
-      background: var(--surface-soft);
-      border-bottom: 1px solid var(--border);
-      border-radius: var(--radius) var(--radius) 0 0;
+      margin-bottom: 16px;
     }
 
-    .section.is-collapsed .section-header {
-      border-bottom: none;
+    .stat-pill {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      min-height: 36px;
+      border-radius: 999px;
+      background: var(--lane);
+      border: 1px solid var(--border);
+      color: var(--text-body);
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .stat-pill:hover {
+      background: var(--card);
+      border-color: var(--border-strong);
+    }
+
+    .stat-pill .sem-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .stat-pill .stat-num {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.88rem;
+    }
+
+    .stat-pill[data-target="running"] .sem-dot { background: var(--running); }
+    .stat-pill[data-target="running"] .stat-num { color: var(--running); }
+    .stat-pill[data-target="todo"] .sem-dot { background: var(--todo); }
+    .stat-pill[data-target="todo"] .stat-num { color: var(--todo); }
+    .stat-pill[data-target="blocked"] .sem-dot { background: var(--blocked); }
+    .stat-pill[data-target="blocked"] .stat-num { color: var(--blocked); }
+    .stat-pill[data-target="done"] .sem-dot { background: var(--done); }
+    .stat-pill[data-target="done"] .stat-num { color: var(--done); }
+
+    /* Highlight animation for anchor jump */
+    @keyframes lane-highlight {
+      0% { border-color: var(--running); box-shadow: 0 0 0 2px rgba(124, 196, 255, 0.36); }
+      100% { border-color: var(--border); box-shadow: none; }
+    }
+
+    .is-highlight {
+      animation: lane-highlight 0.9s ease-out;
+    }
+
+    /* 3-Column Active Kanban Grid (BL-R2-T02) */
+    .kanban-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+
+    .lane {
+      background: var(--lane);
+      border: 1px solid var(--border);
+      border-top-width: 3px;
       border-radius: var(--radius);
+      padding: 12px 14px 14px;
+      min-width: 0;
+      scroll-margin-top: 14px;
+    }
+
+    .lane[data-id="running"] { border-top-color: var(--running); }
+    .lane[data-id="todo"] { border-top-color: var(--todo); }
+    .lane[data-id="blocked"] { border-top-color: var(--blocked); }
+
+    .lane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .lane.is-collapsed .lane-header {
+      margin-bottom: 0;
+    }
+
+    .lane.is-collapsed .lane-cards {
+      display: none;
     }
 
     .section-toggle {
@@ -294,212 +309,300 @@
       border: none;
       background: transparent;
       color: inherit;
-      padding: 6px 4px;
-      min-height: 40px;
+      padding: 2px 0;
+      min-height: 36px;
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       cursor: pointer;
-      text-align: left;
       font: inherit;
+      text-align: left;
+      min-width: 0;
     }
 
     .section-toggle:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--running);
       outline-offset: 2px;
       border-radius: 6px;
     }
 
-    .caret {
-      display: inline-block;
-      width: 14px;
-      text-align: center;
-      font-size: 0.85rem;
-      color: var(--text-muted);
+    .sem-dot-lg {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .section-title {
+    .lane[data-id="running"] .sem-dot-lg { background: var(--running); }
+    .lane[data-id="todo"] .sem-dot-lg { background: var(--todo); }
+    .lane[data-id="blocked"] .sem-dot-lg { background: var(--blocked); }
+    .done-section .sem-dot-lg { background: var(--done); }
+
+    .lane-title {
       margin: 0;
-      font-size: 1.04rem;
+      font-size: 0.96rem;
       font-weight: 700;
+      color: var(--text);
     }
 
     .count-badge {
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      padding: 2px 8px;
+      padding: 1px 8px;
       border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
       font-variant-numeric: tabular-nums;
+      background: var(--running-soft);
+      color: var(--running);
     }
 
-    .section[data-id="done"] .count-badge { background: var(--done-soft); color: var(--done); }
-    .section[data-id="blocked"] .count-badge { background: var(--blocked-soft); color: var(--blocked); }
-    .section[data-id="todo"] .count-badge { background: var(--todo-soft); color: var(--todo); }
+    .lane[data-id="todo"] .count-badge { background: var(--todo-soft); color: var(--todo); }
+    .lane[data-id="blocked"] .count-badge { background: var(--blocked-soft); color: var(--blocked); }
+    .done-section .count-badge { background: var(--done-soft); color: var(--done); }
 
-    .section-desc {
+    .caret {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-left: 2px;
+    }
+
+    .lane-desc {
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lane-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    /* Task Card (BL-R2-T03) */
+    .task-card {
+      background: var(--card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-card);
+      padding: 13px 15px;
+      min-width: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .task-card:hover {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .lane[data-id="running"] .status-dot { background: var(--running); }
+    .lane[data-id="todo"] .status-dot { background: var(--todo); }
+    .lane[data-id="blocked"] .status-dot { background: var(--blocked); }
+    .done-section .status-dot { background: var(--done); }
+
+    .card-status-tag {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--running-soft);
+      color: #B6E1FF;
+    }
+
+    .lane[data-id="todo"] .card-status-tag { background: var(--todo-soft); color: #FBE3A1; }
+    .lane[data-id="blocked"] .card-status-tag { background: var(--blocked-soft); color: #FFC6B8; }
+    .done-section .card-status-tag { background: var(--done-soft); color: #A6F2D4; }
+
+    .card-who {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0 0 4px;
+      overflow-wrap: anywhere;
+    }
+
+    .card-task {
+      font-size: 0.85rem;
+      color: var(--text-body);
+      margin: 0 0 8px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .card-note-wrap {
+      margin-bottom: 8px;
+      min-width: 0;
+    }
+
+    .card-note {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.48;
+      overflow-wrap: anywhere;
+    }
+
+    .card-note.is-clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-expand-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--running);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 0 0;
+      cursor: pointer;
+    }
+
+    .card-expand-btn:hover {
+      text-decoration: underline;
+    }
+
+    .card-foot {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .card-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .empty-state {
       font-size: 0.82rem;
       color: var(--text-dim);
-      padding-right: 4px;
+      text-align: center;
+      padding: 20px 10px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-card);
     }
 
-    /* Table & Overflow Protection (BL-R1-T01 + BL-R1-T03) */
-    .table-wrap {
-      width: 100%;
+    /* Done Compact Achievement Grid (BL-R2-T04) */
+    .done-section {
+      background: var(--lane);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--done);
+      border-radius: var(--radius);
+      padding: 12px 14px 16px;
+      margin-bottom: 18px;
+      scroll-margin-top: 14px;
       min-width: 0;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      border-radius: 0 0 var(--radius) var(--radius);
     }
 
-    .section.is-collapsed .table-wrap {
+    .done-section.is-collapsed .done-grid {
       display: none;
     }
 
-    table {
-      width: 100%;
-      min-width: 820px;
-      border-collapse: collapse;
-      font-size: 0.89rem;
-      table-layout: fixed;
+    .done-section.is-collapsed .lane-header {
+      margin-bottom: 0;
     }
 
-    thead th {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      text-align: left;
-      padding: 10px 14px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-dim);
-      letter-spacing: 0.03em;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface-soft);
-      white-space: nowrap;
+    .done-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      min-width: 0;
     }
 
-    tbody tr {
-      border-bottom: 1px solid rgba(168, 200, 255, 0.09);
-      transition: background 0.12s ease;
+    .done-card {
+      background: var(--done-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
     }
 
-    tbody tr:last-child {
-      border-bottom: none;
+    .done-card:hover {
+      background: var(--done-card-hover);
+      border-color: var(--border-strong);
     }
 
-    tbody tr:hover {
-      background: rgba(124, 196, 255, 0.05);
+    .done-card .card-head {
+      margin-bottom: 2px;
     }
 
-    td {
-      padding: 12px 14px;
-      vertical-align: top;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+    .done-card .card-who {
+      font-size: 0.86rem;
+      margin-bottom: 1px;
     }
 
-    th.col-who, td.col-who { width: 20%; }
-    th.col-task, td.col-task { width: 26%; }
-    th.col-status, td.col-status { width: 11%; }
-    th.col-time, td.col-time { width: 12%; }
-    th.col-output, td.col-output { width: 31%; }
-
-    td.col-who {
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    td.col-task {
-      color: #DCE8FF;
-    }
-
-    td.col-status {
-      white-space: nowrap;
-    }
-
-    td.col-time {
-      white-space: nowrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      font-variant-numeric: tabular-nums;
+    .done-card .card-task {
       font-size: 0.79rem;
       color: var(--text-muted);
-    }
-
-    td.col-output {
-      color: var(--text-muted);
-    }
-
-    .status-pill {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 600;
-      border: 1px solid transparent;
-      max-width: 100%;
+      margin-bottom: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
-      vertical-align: middle;
     }
 
-    .section[data-id="running"] .status-pill {
-      background: var(--accent-soft);
-      border-color: rgba(124, 196, 255, 0.35);
-      color: #B4E0FF;
+    .done-card .card-note-wrap {
+      margin-bottom: 2px;
     }
 
-    .section[data-id="done"] .status-pill {
-      background: var(--done-soft);
-      border-color: rgba(92, 224, 176, 0.35);
-      color: #A8F5D7;
+    .done-card .card-note {
+      font-size: 0.76rem;
     }
 
-    .section[data-id="blocked"] .status-pill {
-      background: var(--blocked-soft);
-      border-color: rgba(255, 148, 122, 0.35);
-      color: #FFC6B8;
+    .done-card .card-foot {
+      margin-top: auto;
+      padding-top: 2px;
     }
 
-    .section[data-id="todo"] .status-pill {
-      background: var(--todo-soft);
-      border-color: rgba(185, 167, 255, 0.35);
-      color: #DBD1FF;
-    }
-
-    .empty-row td {
-      color: var(--text-dim);
-      font-style: italic;
-      text-align: center;
-      padding: 18px;
-    }
-
-    /* Maintenance */
+    /* Maintenance & Footer */
     .maintenance {
-      background: var(--surface-soft);
+      background: rgba(16, 29, 54, 0.72);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 20px;
-      margin-top: 22px;
+      padding: 12px 16px;
+      margin-top: 16px;
     }
 
     .maintenance h2 {
-      margin: 0 0 10px;
-      font-size: 0.96rem;
-      color: var(--text);
+      margin: 0 0 6px;
+      font-size: 0.86rem;
+      color: var(--text-body);
     }
 
     .maintenance ul {
       margin: 0;
       padding-left: 18px;
-      color: var(--text-muted);
-      font-size: 0.86rem;
+      color: var(--text-dim);
+      font-size: 0.79rem;
     }
 
     .maintenance li {
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       overflow-wrap: anywhere;
     }
 
@@ -508,17 +611,17 @@
     }
 
     .footer {
-      margin-top: 18px;
+      margin-top: 14px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 8px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-dim);
     }
 
     .footer a {
-      color: var(--accent);
+      color: var(--running);
       text-decoration: none;
     }
 
@@ -526,10 +629,31 @@
       text-decoration: underline;
     }
 
-    /* Mobile Responsive (390×844 safe, zero horizontal overflow) */
-    @media (max-width: 720px) {
+    /* Narrow Desktop / Tablet (768px - 1023px) */
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .kanban-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .lane[data-id="blocked"] {
+        grid-column: 1 / -1;
+      }
+
+      .lane[data-id="blocked"] .lane-cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .done-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Mobile Portrait (<= 767px, 390×844 safe) */
+    @media (max-width: 767px) {
       .container {
-        padding: 16px 12px 36px;
+        padding: 14px 12px 36px;
       }
 
       .controls {
@@ -537,71 +661,27 @@
         justify-content: space-between;
       }
 
-      .summary-grid {
+      .stat-strip {
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
+        gap: 8px;
       }
 
-      .stat-card {
-        padding: 12px 13px;
+      .stat-pill {
+        justify-content: space-between;
+        padding: 7px 12px;
       }
 
-      .table-wrap {
-        overflow-x: visible;
+      .kanban-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
       }
 
-      table {
-        min-width: 0;
-        table-layout: auto;
+      .done-grid {
+        grid-template-columns: minmax(0, 1fr);
       }
 
-      thead {
-        display: none;
-      }
-
-      table, tbody, tr, td {
-        display: block;
-        width: 100%;
-      }
-
-      tbody tr {
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--border);
-      }
-
-      td {
-        padding: 3px 0;
-        width: auto !important;
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-
-      td::before {
-        content: attr(data-label);
-        display: inline-block;
-        min-width: 68px;
-        font-size: 0.76rem;
-        color: var(--text-dim);
-        margin-right: 6px;
-        font-weight: 500;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      }
-
-      td.col-who {
-        font-size: 0.95rem;
-        margin-bottom: 3px;
-      }
-
-      td.col-who::before {
-        display: none;
-      }
-
-      td.col-time {
-        white-space: normal;
-        font-size: 0.78rem;
-      }
-
-      .empty-row td::before {
+      .lane-desc {
         display: none;
       }
     }
@@ -633,31 +713,27 @@
 
     <div id="error-banner" class="banner" role="alert"></div>
 
-    <section class="summary-grid" aria-label="四栏统计">
-      <a class="stat-card stat-running" href="#section-running" data-target="running">
-        <span class="stat-label">正在跑</span>
-        <span class="stat-value" id="count-running">-</span>
-      </a>
-      <a class="stat-card stat-done" href="#section-done" data-target="done">
-        <span class="stat-label">刚完工</span>
-        <span class="stat-value" id="count-done">-</span>
-      </a>
-      <a class="stat-card stat-blocked" href="#section-blocked" data-target="blocked">
-        <span class="stat-label">卡住</span>
-        <span class="stat-value" id="count-blocked">-</span>
-      </a>
-      <a class="stat-card stat-todo" href="#section-todo" data-target="todo">
-        <span class="stat-label">待办</span>
-        <span class="stat-value" id="count-todo">-</span>
-      </a>
-    </section>
+    <nav class="stat-strip" aria-label="四栏快速定位">
+      <button class="stat-pill" type="button" data-target="running">
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>正在跑</span>
+        <span class="stat-num" id="count-running">-</span>
+      </button>
+      <button class="stat-pill" type="button" data-target="todo">
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>待办</span>
+        <span class="stat-num" id="count-todo">-</span>
+      </button>
+      <button class="stat-pill" type="button" data-target="blocked">
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>卡住</span>
+        <span class="stat-num" id="count-blocked">-</span>
+      </button>
+      <button class="stat-pill" type="button" data-target="done">
+        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>刚完工</span>
+        <span class="stat-num" id="count-done">-</span>
+      </button>
+    </nav>
 
-    <div id="sections-root">
-      <section class="section">
-        <div class="section-header">
-          <span class="section-title">正在读取 board.json...</span>
-        </div>
-      </section>
+    <div id="board-root">
+      <div class="empty-state">正在读取 board.json...</div>
     </div>
 
     <section class="maintenance" id="maintenance-box" style="display: none;">
@@ -676,11 +752,13 @@
       const REFRESH_INTERVAL_MS = 15000;
       const FETCH_TIMEOUT_MS = 8000;
       const STALE_THRESHOLD_MIN = 60;
+      const EXPAND_THRESHOLD = 52;
+      const ACTIVE_ORDER = ['running', 'todo', 'blocked'];
       const COUNT_IDS = {
         running: 'count-running',
-        done: 'count-done',
+        todo: 'count-todo',
         blocked: 'count-blocked',
-        todo: 'count-todo'
+        done: 'count-done'
       };
 
       const elTitle = document.getElementById('board-title');
@@ -692,7 +770,7 @@
       const elLastSync = document.getElementById('last-sync');
       const elRefreshBtn = document.getElementById('refresh-btn');
       const elErrorBanner = document.getElementById('error-banner');
-      const elSectionsRoot = document.getElementById('sections-root');
+      const elBoardRoot = document.getElementById('board-root');
       const elMaintenanceBox = document.getElementById('maintenance-box');
       const elMaintenanceList = document.getElementById('maintenance-list');
       const elDataUpdated = document.getElementById('data-updated-at');
@@ -700,6 +778,7 @@
       let hasRenderedData = false;
       let isFetching = false;
       const collapsedSections = new Set();
+      const expandedCards = new Set();
 
       function pad2(n) {
         return String(n).padStart(2, '0');
@@ -713,16 +792,17 @@
         return value == null ? '' : String(value);
       }
 
-      // BL-R1-T02: Safe compatible item timestamp formatter
+      function makeCardKey(secId, item, idx) {
+        const who = escapeText(item && item.who);
+        const task = escapeText(item && item.task).slice(0, 24);
+        return secId + '::' + (who || 'anon') + '::' + (task || String(idx));
+      }
+
       function formatItemTime(item) {
         const raw = item && (item.updated_at || item.timestamp || item.time || '');
-        if (!raw) {
-          return { text: '--', title: '未提供时间戳' };
-        }
+        if (!raw) return { text: '--', title: '未提供时间戳' };
         const str = String(raw).trim();
-        if (!str) {
-          return { text: '--', title: '未提供时间戳' };
-        }
+        if (!str) return { text: '--', title: '未提供时间戳' };
         if (/^\d{2}-\d{2}\s+\d{2}:\d{2}$/.test(str)) {
           return { text: str, title: str + '（东八区）' };
         }
@@ -731,28 +811,22 @@
           const d = new Date(ms);
           const nowYear = new Date().getFullYear();
           const base = pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-          const shortText = d.getFullYear() !== nowYear ? d.getFullYear() + '-' + base : base;
-          const fullTitle = d.toLocaleString('zh-CN', { hour12: false }) + ' (' + str + ')';
-          return { text: shortText, title: fullTitle };
+          return {
+            text: d.getFullYear() !== nowYear ? d.getFullYear() + '-' + base : base,
+            title: d.toLocaleString('zh-CN', { hour12: false }) + ' (' + str + ')'
+          };
         }
-        if (str.length <= 16) {
-          return { text: str, title: str };
-        }
+        if (str.length <= 16) return { text: str, title: str };
         return { text: '--', title: str };
       }
 
-      // BL-R1-T02: Data source freshness indicator with NaN guard
       function formatFreshness(raw) {
         if (!raw) return { text: '', stale: false };
         const ms = Date.parse(String(raw));
         if (!Number.isFinite(ms)) return { text: '', stale: false };
         const diffMin = Math.floor((Date.now() - ms) / 60000);
-        if (diffMin < 1) {
-          return { text: '刚刚更新', stale: false };
-        }
-        if (diffMin < 60) {
-          return { text: diffMin + ' 分钟前更新', stale: false };
-        }
+        if (diffMin < 1) return { text: '刚刚更新', stale: false };
+        if (diffMin < 60) return { text: diffMin + ' 分钟前更新', stale: false };
         const hours = Math.floor(diffMin / 60);
         return {
           text: hours + ' 小时前更新 · 数据可能滞后',
@@ -776,33 +850,151 @@
       }
 
       function focusSection(secId) {
-        const sectionEl = document.getElementById('section-' + secId);
-        if (!sectionEl) return;
+        const el = document.getElementById('section-' + secId);
+        if (!el) return;
         if (collapsedSections.has(secId)) {
           collapsedSections.delete(secId);
-          sectionEl.classList.remove('is-collapsed');
-          const toggleBtn = sectionEl.querySelector('.section-toggle');
-          if (toggleBtn) {
-            toggleBtn.setAttribute('aria-expanded', 'true');
-            const caret = toggleBtn.querySelector('.caret');
+          el.classList.remove('is-collapsed');
+          const btn = el.querySelector('.section-toggle');
+          if (btn) {
+            btn.setAttribute('aria-expanded', 'true');
+            const caret = btn.querySelector('.caret');
             if (caret) caret.textContent = '▾';
           }
         }
-        sectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        sectionEl.classList.remove('highlight');
-        void sectionEl.offsetWidth;
-        sectionEl.classList.add('highlight');
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.classList.remove('is-highlight');
+        void el.offsetWidth;
+        el.classList.add('is-highlight');
       }
 
-      document.querySelectorAll('.stat-card[data-target]').forEach((card) => {
-        card.addEventListener('click', function (ev) {
-          const targetId = card.getAttribute('data-target');
-          if (targetId && document.getElementById('section-' + targetId)) {
-            ev.preventDefault();
-            focusSection(targetId);
-          }
+      document.querySelectorAll('.stat-pill[data-target]').forEach((btn) => {
+        btn.addEventListener('click', function () {
+          focusSection(btn.getAttribute('data-target'));
         });
       });
+
+      function createCardElement(item, secId, idx, isDone) {
+        const card = document.createElement('article');
+        card.className = isDone ? 'done-card' : 'task-card';
+
+        const head = document.createElement('div');
+        head.className = 'card-head';
+        const dot = document.createElement('span');
+        dot.className = 'status-dot';
+        const tag = document.createElement('span');
+        tag.className = 'card-status-tag';
+        tag.textContent = escapeText(item.status || (isDone ? '已完工' : '进行中'));
+        head.appendChild(dot);
+        head.appendChild(tag);
+        card.appendChild(head);
+
+        const who = document.createElement('h3');
+        who.className = 'card-who';
+        who.textContent = escapeText(item.who || '未命名任务');
+        card.appendChild(who);
+
+        if (item.task) {
+          const task = document.createElement('p');
+          task.className = 'card-task';
+          task.textContent = escapeText(item.task);
+          card.appendChild(task);
+        }
+
+        const noteText = escapeText(item.output_or_blocker).trim();
+        if (noteText) {
+          const noteWrap = document.createElement('div');
+          noteWrap.className = 'card-note-wrap';
+
+          const key = makeCardKey(secId, item, idx);
+          const isLong = noteText.length > EXPAND_THRESHOLD || noteText.indexOf('\n') !== -1;
+          const isExpanded = expandedCards.has(key);
+
+          const note = document.createElement('p');
+          note.className = isLong && !isExpanded ? 'card-note is-clamped' : 'card-note';
+          note.textContent = noteText;
+          noteWrap.appendChild(note);
+
+          if (isLong) {
+            const expBtn = document.createElement('button');
+            expBtn.type = 'button';
+            expBtn.className = 'card-expand-btn';
+            expBtn.textContent = isExpanded ? '收起' : '展开详情';
+            expBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+            expBtn.addEventListener('click', function () {
+              const nowExpanded = !expandedCards.has(key);
+              if (nowExpanded) {
+                expandedCards.add(key);
+                note.classList.remove('is-clamped');
+                expBtn.textContent = '收起';
+                expBtn.setAttribute('aria-expanded', 'true');
+              } else {
+                expandedCards.delete(key);
+                note.classList.add('is-clamped');
+                expBtn.textContent = '展开详情';
+                expBtn.setAttribute('aria-expanded', 'false');
+              }
+            });
+            noteWrap.appendChild(expBtn);
+          }
+
+          card.appendChild(noteWrap);
+        }
+
+        const foot = document.createElement('div');
+        foot.className = 'card-foot';
+        const formatted = formatItemTime(item);
+        const timeEl = document.createElement('time');
+        timeEl.className = 'card-time';
+        timeEl.textContent = formatted.text;
+        timeEl.title = formatted.title;
+        foot.appendChild(timeEl);
+        card.appendChild(foot);
+
+        return card;
+      }
+
+      function createSectionHeader(sec, secId, count) {
+        const isCollapsed = collapsedSections.has(secId);
+        const header = document.createElement('div');
+        header.className = 'lane-header';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'section-toggle';
+        toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+
+        const dot = document.createElement('span');
+        dot.className = 'sem-dot-lg';
+
+        const h2 = document.createElement('h2');
+        h2.className = 'lane-title';
+        h2.textContent = escapeText(sec.name || secId);
+
+        const badge = document.createElement('span');
+        badge.className = 'count-badge';
+        badge.textContent = String(count);
+
+        const caret = document.createElement('span');
+        caret.className = 'caret';
+        caret.textContent = isCollapsed ? '▸' : '▾';
+
+        toggleBtn.appendChild(dot);
+        toggleBtn.appendChild(h2);
+        toggleBtn.appendChild(badge);
+        toggleBtn.appendChild(caret);
+
+        header.appendChild(toggleBtn);
+
+        if (sec.description) {
+          const desc = document.createElement('span');
+          desc.className = 'lane-desc';
+          desc.textContent = escapeText(sec.description);
+          header.appendChild(desc);
+        }
+
+        return { header, toggleBtn, caret };
+      }
 
       function renderBoard(data) {
         if (!data || typeof data !== 'object' || !Array.isArray(data.sections)) {
@@ -824,14 +1016,8 @@
         elKitty.textContent = '小猫咪累计：干活分身 ' + workers + ' 只' + note + ' · 猫猫图 ' + images + ' 张';
 
         const fresh = formatFreshness(data.updated_at);
-        if (fresh.text) {
-          elFreshness.textContent = fresh.text;
-          elFreshness.className = fresh.stale ? 'freshness-tag fresh-stale' : 'freshness-tag';
-        } else {
-          elFreshness.textContent = '';
-          elFreshness.className = 'freshness-tag';
-        }
-
+        elFreshness.textContent = fresh.text;
+        elFreshness.className = fresh.stale ? 'freshness-tag fresh-stale' : 'freshness-tag';
         elDataUpdated.textContent = '数据源更新时间：' + (data.updated_label || data.updated_at || '--') + (fresh.text ? '（' + fresh.text + '）' : '');
 
         Object.values(COUNT_IDS).forEach((id) => {
@@ -839,10 +1025,74 @@
           if (el) el.textContent = '0';
         });
 
-        const fragment = document.createDocumentFragment();
-
+        const byId = new Map();
+        const extras = [];
         data.sections.forEach((sec) => {
           if (!sec || typeof sec !== 'object') return;
+          const sid = escapeText(sec.id || 'other');
+          if (ACTIVE_ORDER.indexOf(sid) !== -1 || sid === 'done') {
+            byId.set(sid, sec);
+          } else {
+            extras.push(sec);
+          }
+        });
+
+        const fragment = document.createDocumentFragment();
+
+        // Upper 3-column active board: running -> todo -> blocked
+        const kanbanGrid = document.createElement('section');
+        kanbanGrid.className = 'kanban-grid';
+        kanbanGrid.setAttribute('aria-label', '活跃任务看板');
+
+        ACTIVE_ORDER.forEach((secId) => {
+          const sec = byId.get(secId) || { id: secId, name: secId, items: [] };
+          const rawItems = Array.isArray(sec.items) ? sec.items : [];
+          const items = rawItems.filter((it) => it && typeof it === 'object');
+
+          if (COUNT_IDS[secId]) {
+            const countEl = document.getElementById(COUNT_IDS[secId]);
+            if (countEl) countEl.textContent = String(items.length);
+          }
+
+          const isCollapsed = collapsedSections.has(secId);
+          const lane = document.createElement('section');
+          lane.className = isCollapsed ? 'lane is-collapsed' : 'lane';
+          lane.id = 'section-' + secId;
+          lane.setAttribute('data-id', secId);
+
+          const { header, toggleBtn, caret } = createSectionHeader(sec, secId, items.length);
+          toggleBtn.addEventListener('click', function () {
+            const nowCollapsed = lane.classList.toggle('is-collapsed');
+            if (nowCollapsed) collapsedSections.add(secId);
+            else collapsedSections.delete(secId);
+            toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+            caret.textContent = nowCollapsed ? '▸' : '▾';
+          });
+          lane.appendChild(header);
+
+          const cardsWrap = document.createElement('div');
+          cardsWrap.className = 'lane-cards';
+          if (items.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.textContent = '目前没有' + escapeText(sec.name || secId) + '事项';
+            cardsWrap.appendChild(empty);
+          } else {
+            items.forEach((item, idx) => {
+              cardsWrap.appendChild(createCardElement(item, secId, idx, false));
+            });
+          }
+          lane.appendChild(cardsWrap);
+          kanbanGrid.appendChild(lane);
+        });
+        fragment.appendChild(kanbanGrid);
+
+        // Lower compact Done achievement grid + any future extra sections
+        const lowerList = [];
+        if (byId.has('done')) lowerList.push(byId.get('done'));
+        extras.forEach((s) => lowerList.push(s));
+
+        lowerList.forEach((sec) => {
           const secId = escapeText(sec.id || 'other');
           const rawItems = Array.isArray(sec.items) ? sec.items : [];
           const items = rawItems.filter((it) => it && typeof it === 'object');
@@ -853,135 +1103,38 @@
           }
 
           const isCollapsed = collapsedSections.has(secId);
-          const sectionEl = document.createElement('section');
-          sectionEl.className = isCollapsed ? 'section is-collapsed' : 'section';
-          sectionEl.id = 'section-' + secId;
-          sectionEl.setAttribute('data-id', secId);
+          const doneSec = document.createElement('section');
+          doneSec.className = isCollapsed ? 'done-section is-collapsed' : 'done-section';
+          doneSec.id = 'section-' + secId;
+          doneSec.setAttribute('data-id', secId);
 
-          const headerEl = document.createElement('div');
-          headerEl.className = 'section-header';
-
-          const toggleBtn = document.createElement('button');
-          toggleBtn.type = 'button';
-          toggleBtn.className = 'section-toggle';
-          toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-
-          const caret = document.createElement('span');
-          caret.className = 'caret';
-          caret.textContent = isCollapsed ? '▸' : '▾';
-
-          const h2 = document.createElement('h2');
-          h2.className = 'section-title';
-          h2.textContent = escapeText(sec.name);
-
-          const badge = document.createElement('span');
-          badge.className = 'count-badge';
-          badge.textContent = items.length + ' 项';
-
-          toggleBtn.appendChild(caret);
-          toggleBtn.appendChild(h2);
-          toggleBtn.appendChild(badge);
+          const { header, toggleBtn, caret } = createSectionHeader(sec, secId, items.length);
           toggleBtn.addEventListener('click', function () {
-            const nowCollapsed = sectionEl.classList.toggle('is-collapsed');
-            if (nowCollapsed) {
-              collapsedSections.add(secId);
-            } else {
-              collapsedSections.delete(secId);
-            }
+            const nowCollapsed = doneSec.classList.toggle('is-collapsed');
+            if (nowCollapsed) collapsedSections.add(secId);
+            else collapsedSections.delete(secId);
             toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
             caret.textContent = nowCollapsed ? '▸' : '▾';
           });
-          headerEl.appendChild(toggleBtn);
+          doneSec.appendChild(header);
 
-          if (sec.description) {
-            const desc = document.createElement('span');
-            desc.className = 'section-desc';
-            desc.textContent = escapeText(sec.description);
-            headerEl.appendChild(desc);
-          }
-
-          sectionEl.appendChild(headerEl);
-
-          const wrap = document.createElement('div');
-          wrap.className = 'table-wrap';
-
-          const table = document.createElement('table');
-          const thead = document.createElement('thead');
-          const hRow = document.createElement('tr');
-          [
-            { label: '谁', cls: 'col-who' },
-            { label: '正在干嘛', cls: 'col-task' },
-            { label: '状态', cls: 'col-status' },
-            { label: '时间戳', cls: 'col-time' },
-            { label: '产出或卡点', cls: 'col-output' }
-          ].forEach((col) => {
-            const th = document.createElement('th');
-            th.className = col.cls;
-            th.textContent = col.label;
-            hRow.appendChild(th);
-          });
-          thead.appendChild(hRow);
-          table.appendChild(thead);
-
-          const tbody = document.createElement('tbody');
+          const grid = document.createElement('div');
+          grid.className = 'done-grid';
           if (items.length === 0) {
-            const tr = document.createElement('tr');
-            tr.className = 'empty-row';
-            const td = document.createElement('td');
-            td.colSpan = 5;
-            td.textContent = '目前这一栏没有事项';
-            tr.appendChild(td);
-            tbody.appendChild(tr);
+            const empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.textContent = '目前这一栏没有事项';
+            grid.appendChild(empty);
           } else {
-            items.forEach((item) => {
-              const tr = document.createElement('tr');
-
-              const tdWho = document.createElement('td');
-              tdWho.className = 'col-who';
-              tdWho.setAttribute('data-label', '谁');
-              tdWho.textContent = escapeText(item.who);
-
-              const tdTask = document.createElement('td');
-              tdTask.className = 'col-task';
-              tdTask.setAttribute('data-label', '正在干嘛');
-              tdTask.textContent = escapeText(item.task);
-
-              const tdStatus = document.createElement('td');
-              tdStatus.className = 'col-status';
-              tdStatus.setAttribute('data-label', '状态');
-              const pill = document.createElement('span');
-              pill.className = 'status-pill';
-              pill.textContent = escapeText(item.status);
-              tdStatus.appendChild(pill);
-
-              const formatted = formatItemTime(item);
-              const tdTime = document.createElement('td');
-              tdTime.className = 'col-time';
-              tdTime.setAttribute('data-label', '时间戳');
-              tdTime.textContent = formatted.text;
-              tdTime.title = formatted.title;
-
-              const tdOutput = document.createElement('td');
-              tdOutput.className = 'col-output';
-              tdOutput.setAttribute('data-label', '产出或卡点');
-              tdOutput.textContent = escapeText(item.output_or_blocker);
-
-              tr.appendChild(tdWho);
-              tr.appendChild(tdTask);
-              tr.appendChild(tdStatus);
-              tr.appendChild(tdTime);
-              tr.appendChild(tdOutput);
-              tbody.appendChild(tr);
+            items.forEach((item, idx) => {
+              grid.appendChild(createCardElement(item, secId, idx, true));
             });
           }
-
-          table.appendChild(tbody);
-          wrap.appendChild(table);
-          sectionEl.appendChild(wrap);
-          fragment.appendChild(sectionEl);
+          doneSec.appendChild(grid);
+          fragment.appendChild(doneSec);
         });
 
-        elSectionsRoot.replaceChildren(fragment);
+        elBoardRoot.replaceChildren(fragment);
 
         if (Array.isArray(data.maintenance) && data.maintenance.length > 0) {
           elMaintenanceList.replaceChildren();
@@ -1016,9 +1169,7 @@
           const fetchOpts = { cache: 'no-store' };
           if (controller) fetchOpts.signal = controller.signal;
           const res = await fetch('./board.json?t=' + Date.now(), fetchOpts);
-          if (!res.ok) {
-            throw new Error('HTTP ' + res.status);
-          }
+          if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           renderBoard(data);
           clearError();
@@ -1029,20 +1180,13 @@
           const reason = isTimeout ? '请求超时（>8s）' : (err && err.message ? err.message : '网络异常');
           setSyncStatus('error', '同步失败 · 15s 后重试');
           if (hasRenderedData) {
-            showError('拉取最新 board.json 失败（' + reason + '），已为你保留上一份已加载数据，15 秒后会自动重试。');
+            showError('拉取最新 board.json 失败（' + reason + '），已为你保留上一份已加载卡片，15 秒后会自动重试。');
           } else {
             showError('暂时无法读取 ./board.json（' + reason + '）。页面不会白屏，你可以点右上角「手动刷新」或等待 15 秒后自动重试。');
-            elSectionsRoot.replaceChildren();
-            const fallbackSec = document.createElement('section');
-            fallbackSec.className = 'section';
-            const fbHeader = document.createElement('div');
-            fbHeader.className = 'section-header';
-            const fbTitle = document.createElement('span');
-            fbTitle.className = 'section-title';
-            fbTitle.textContent = '看板数据暂时不可用，请稍后重试。';
-            fbHeader.appendChild(fbTitle);
-            fallbackSec.appendChild(fbHeader);
-            elSectionsRoot.appendChild(fallbackSec);
+            const fallback = document.createElement('div');
+            fallback.className = 'empty-state';
+            fallback.textContent = '看板数据暂时不可用，请稍后重试。';
+            elBoardRoot.replaceChildren(fallback);
           }
         } finally {
           if (timerId != null) clearTimeout(timerId);

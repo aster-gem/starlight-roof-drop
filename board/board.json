@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T12:51:00+08:00",
-  "updated_label": "2026-12-26 12:51（东八区）",
+  "updated_at": "2026-12-26T13:01:00+08:00",
+  "updated_label": "2026-12-26 13:01（东八区）",
   "kitty_totals": {
-    "workers": 451,
+    "workers": 454,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -12,81 +12,116 @@
     {
       "id": "running",
       "name": "正在跑",
-      "description": "当前正在执行中的并行任务",
+      "description": "当前并行推进中",
       "items": [
         {
-          "who": "平顶屋灰块与伞比例修复喵（第 449 只）",
-          "task": "修平顶屋墙面底板、降落伞与雪橇挂件比例、桌面右下角尖角及雪地层次",
+          "who": "Chibi 圣诞老猫 SVG 分部件（第 453 只）",
+          "task": "制作 Chibi 圣诞老猫 SVG 分部件资产",
           "status": "进行中",
-          "timestamp": "12-26 12:47",
-          "output_or_blocker": "针对 m31_visual_smoke_qa.md 抓出的视觉问题修复中"
+          "timestamp": "12-26 12:58",
+          "output_or_blocker": "分部件绘制与校验中"
         },
         {
-          "who": "屋顶与烟囱画风统一喵（第 450 只）",
-          "task": "统一屋顶/烟囱与 HB-17 厚涂深描边画风，解决尖顶斜边切烟囱腰部",
+          "who": "看板 Loop 第 2 轮卡片重做（第 454 只）",
+          "task": "将传统 5 列大表格重做为 3 列现代卡片看板 + 刚完工成就网格",
           "status": "进行中",
-          "timestamp": "12-26 12:47",
-          "output_or_blocker": "针对 m31_visual_smoke_qa.md 抓出的画风断层与切腰问题修复中"
+          "timestamp": "12-26 13:01",
+          "output_or_blocker": "BL-R2-T01..T06 三视口无头实拍与干净推送中"
         }
       ]
     },
     {
       "id": "done",
       "name": "刚完工",
-      "description": "本波里程碑与近期已收工事项",
+      "description": "近期收工成就（点击标题可折叠）",
       "items": [
         {
+          "who": "双端实机截图复拍第 3 轮",
+          "task": "复拍 1280×720 与 390×844 Chromium 实机截图验收",
+          "status": "4/4 全部 PASS",
+          "timestamp": "12-26 12:58",
+          "output_or_blocker": "4/4 全部 PASS，SEVERE=0，桌面与手机视觉问题清零"
+        },
+        {
+          "who": "平顶屋灰块/降落伞/尖角修复（第 449 只）",
+          "task": "修平顶屋墙面底板、降落伞与雪橇挂件比例及桌面右下角尖角",
+          "status": "已完工",
+          "timestamp": "12-26 12:55",
+          "output_or_blocker": "平顶屋暖灰底板、降落伞过宽、右下角尖角及雪地层次全部修复"
+        },
+        {
+          "who": "屋顶与烟囱画风统一（第 450 只）",
+          "task": "统一屋顶/烟囱与 HB-17 厚涂深描边画风并修尖顶切腰",
+          "status": "已完工",
+          "timestamp": "12-26 12:56",
+          "output_or_blocker": "画风断层与切腰已修，全量单测升至 162/162 全绿"
+        },
+        {
+          "who": "手机游戏 HUD 重构 MH-01..MH-06",
+          "task": "重构手机端 HUD 布局并清理毛玻璃性能开销",
+          "status": "已完工",
+          "timestamp": "12-26 12:57",
+          "output_or_blocker": "视野 62.1% → 78.1%，清零 16 处毛玻璃"
+        },
+        {
+          "who": "看板 Loop 第 2 轮设计（第 452 只）",
+          "task": "输出 3 列现代卡片看板重做设计稿与 6 张原子工单",
+          "status": "已完工",
+          "timestamp": "12-26 12:58",
+          "output_or_blocker": "已落盘 /tmp/starlight_m2/tickets/board_loop_r2.md"
+        },
+        {
           "who": "看板 loop 第 1 轮拆单与执行（第 451 只）",
-          "task": "完成 board_loop_r1.md 全部 6 张工单（T01..T05 实现 + T06 三视口实拍验收）",
+          "task": "完成 board_loop_r1.md 全部 6 张工单与三视口实拍",
           "status": "已完工",
           "timestamp": "12-26 12:51",
-          "output_or_blocker": "窄桌面防裁切、时间戳兼容与新鲜度、微吸附表头、统计卡高亮与折叠、8s 超时熔断与后台停刷全部落地并完成三视口实拍验收"
+          "output_or_blocker": "窄桌面防裁切、时间戳兼容与新鲜度、8s 超时熔断与后台停刷全部落地"
         },
         {
           "who": "桌面 + 手机双端实机截图验收喵（第 447 只）",
-          "task": "跑 1280×720 与 390×844 Chromium 实拍验收新接线的 35 块屋身细节、降落伞比例和烟囱口可见率",
+          "task": "首轮 1280×720 与 390×844 Chromium 实拍验收",
           "status": "已完工",
           "timestamp": "12-26 12:47",
-          "output_or_blocker": "报告已写入 qa/m31_visual_smoke_qa.md，双端 SEVERE=0、手机零重叠、烟囱口 100% 可见；抓出 4 个真视觉问题（屋顶/烟囱画风断层与斜边切腰、平顶屋暖灰底板、降落伞过宽、桌面右下角尖角）"
+          "output_or_blocker": "SEVERE=0、烟囱口 100% 可见，抓出 4 个真视觉问题并已全部闭环"
         },
         {
           "who": "多人联机 v2 最小原型喵（第 448 只）",
-          "task": "按 multiplayer_direction.md 在独立新目录搭建无后端双标签页原型与单测",
+          "task": "搭建无后端双标签页原型与单测",
           "status": "已完工",
           "timestamp": "12-26 12:44",
-          "output_or_blocker": "已交付 src/multiplayer/roof_flag_room.js、src/multiplayer/broadcast_transport.js 与 tests/m31_multiplayer_v2_proto.test.mjs（7/7 通过），全量单测升至 160/160 全绿"
+          "output_or_blocker": "已交付 roof_flag_room.js、broadcast_transport.js 与 7/7 单测"
         },
         {
           "who": "全量单测与 CI 契约门禁",
-          "task": "运行全量单元测试与 ci_contract_gate.mjs 契约门禁",
+          "task": "运行全量单元测试与 ci_contract_gate.mjs",
           "status": "全绿通过",
           "timestamp": "12-26 12:44",
-          "output_or_blocker": "153/153 → 160/160 全绿，ci_contract_gate.mjs PASSED"
+          "output_or_blocker": "153/153 → 160/160 → 162/162 全绿，CI PASSED"
         },
         {
           "who": "HB-17 屋身总装接线",
-          "task": "src/render/village.js 安全接入 drawHouseBody",
+          "task": "village.js 安全接入 drawHouseBody",
           "status": "已完工",
           "timestamp": "12-26 12:42",
           "output_or_blocker": "零 shadowBlur、零 NaN/Infinity、save/restore 配平"
         },
         {
           "who": "屋身 35 块叶子零件（35/35）",
-          "task": "完成 35/35 逐件串行验收与 11 件返修复检",
+          "task": "35/35 逐件串行验收与 11 件返修复检",
           "status": "全部 PASS",
           "timestamp": "12-26 12:42",
-          "output_or_blocker": "35/35 逐件串行验收 + 返修复检全部 PASS"
+          "output_or_blocker": "35/35 全部 PASS"
         },
         {
           "who": "26 张 Round 12 原子工单",
-          "task": "完成 Round 12 全部 26 张原子工单落盘与通过",
+          "task": "1A/1B/1C/1D 全部 26 张原子工单落盘通过",
           "status": "全部通过",
           "timestamp": "12-26 12:42",
-          "output_or_blocker": "1A 手感 6/6、1B 表现力 7/7、1C 内容丰富度 5/5、1D 稳健性 8/8"
+          "output_or_blocker": "1A 6/6、1B 7/7、1C 5/5、1D 8/8"
         },
         {
           "who": "M30-T01..T04 原子玩具接线",
-          "task": "将四个原子玩具模块接入 index.js、fx.js、sleigh.js",
+          "task": "接入 index.js、fx.js、sleigh.js",
           "status": "已完工",
           "timestamp": "12-26 12:42",
           "output_or_blocker": "全部四个模块已接入主渲染链路"
@@ -96,35 +131,35 @@
           "task": "团队自主定夺多人联机方向与核心玩法",
           "status": "已定稿",
           "timestamp": "12-26 12:42",
-          "output_or_blocker": "「屋顶插旗抢首投」＋「同步节拍狂欢夜（极光爆发窗 + 联名合照纪念明信片）」"
+          "output_or_blocker": "「屋顶插旗抢首投」＋「同步节拍狂欢夜」"
         },
         {
           "who": "看板管理员喵（上线与定时同步）",
-          "task": "上线 /board/ 自动刷新看板并配置每小时定时同步",
+          "task": "上线 /board/ 自动刷新看板并配置定时同步",
           "status": "已完工",
           "timestamp": "12-26 12:38",
-          "output_or_blocker": "已上线 https://aster-gem.github.io/starlight-roof-drop/board/"
+          "output_or_blocker": "https://aster-gem.github.io/starlight-roof-drop/board/"
         },
         {
           "who": "12 条提案原子拆单（第二关）",
           "task": "输出 round_12_atomic_tickets.md",
           "status": "已完工",
           "timestamp": "12-26 12:35",
-          "output_or_blocker": "26 张互不冲突原子工单（21 实现 + 5 单测），否定官 B 拦截并修复 10 处隐患"
+          "output_or_blocker": "26 张互不冲突原子工单，否定官 B 拦截并修复 10 处隐患"
         },
         {
-          "who": "人口登记喵（435）/ 静态看板喵（436）/ 总账本喵（434）",
-          "task": "完成小猫咪登记簿、静态看板与干活总账本",
+          "who": "人口登记喵（435）/ 静态看板（436）/ 总账本（434）",
+          "task": "完成登记簿、静态看板与干活总账本",
           "status": "已完工",
           "timestamp": "12-26 12:30",
           "output_or_blocker": "已归档"
         },
         {
           "who": "2 号冷血否决官初审 × BAL-01..06",
-          "task": "16 条提案一对一串行初审与 RULES.md 四道闸门升级",
+          "task": "16 条提案串行初审与四道闸门升级",
           "status": "已完工",
           "timestamp": "12-26 12:22",
-          "output_or_blocker": "1 保留 / 11 修改后保留 / 4 否决；四道闸门已生效"
+          "output_or_blocker": "1 保留 / 11 修改后保留 / 4 否决"
         }
       ]
     },
@@ -152,29 +187,29 @@
     {
       "id": "todo",
       "name": "待办",
-      "description": "等待视觉修复收口后复拍验收",
+      "description": "接下来要接力的事项",
       "items": [
-        {
-          "who": "双端视觉复拍验收",
-          "task": "第 449/450 只收工后复拍 1280×720 与 390×844 截图，确认 4 个真视觉问题归零",
-          "status": "待开始",
-          "timestamp": "12-26 12:47",
-          "output_or_blocker": "依赖平顶屋灰块/伞比例与屋顶/烟囱画风统一修复完成"
-        },
         {
           "who": "多人联机 v2 原型审验",
           "task": "审验已交付的 roof_flag_room.js 与 broadcast_transport.js 双标签页原型",
           "status": "待审验",
           "timestamp": "12-26 12:44",
           "output_or_blocker": "第 448 只已交付且 7/7 单测全绿，等待主线审验"
+        },
+        {
+          "who": "Chibi 圣诞老猫接线与复拍",
+          "task": "等第 453 只完成 SVG 分部件后接入并做视觉验收",
+          "status": "待接力",
+          "timestamp": "12-26 12:58",
+          "output_or_blocker": "依赖第 453 只分部件资产完成"
         }
       ]
     }
   ],
   "maintenance": [
     "由看板管理员喵统一单写更新，干活小猫不碰 board/。",
-    "固定五列：所有分区统一使用「谁 / 正在干嘛 / 状态 / 时间戳 / 产出或卡点」五列，时间戳统一用东八区紧凑格式（MM-DD HH:mm）。",
-    "固定四区：按「正在跑 / 刚完工 / 卡住 / 待办」四个分区归档条目；状态变了直接把整行移到对应分区。",
+    "固定五字段：每条记录含「谁 / 正在干嘛 / 状态 / 时间戳 / 产出或卡点」，以现代 3 列卡片看板 + 下方刚完工网格呈现。",
+    "固定四区：按「正在跑 / 待办 / 卡住 / 刚完工」四个分区归档条目；状态变了直接把整卡移到对应分区。",
     "单源同步：每次派活、收工、返修或卡住时，同步更新 /tmp/starlight_m2/BOARD.md 与 board/board.json，确保两处一致。",
     "安全发布：只推送干净的 board/ 目录至 main 分支，绝不顺带推未验收的游戏代码。"
   ]
