@@ -895,24 +895,42 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
     ctx.save();
     ctx.translate(lx, topY + 12);
     ctx.rotate(beamSweep);
-    const beamAlpha = reduced ? 0.11 : 0.19;
-    const bg = ctx.createLinearGradient(0, 0, 210, 0);
-    bg.addColorStop(0, `rgba(255, 232, 148, ${beamAlpha})`);
-    bg.addColorStop(1, 'rgba(255, 224, 102, 0)');
-    ctx.fillStyle = bg;
+    const beamPeak = reduced ? 0.14 : 0.24;
+    // Right mist beam (warm golden core fading seamlessly to 0)
+    const bgR = ctx.createLinearGradient(0, 0, 240, 0);
+    bgR.addColorStop(0, `rgba(255, 232, 148, ${beamPeak})`);
+    bgR.addColorStop(0.42, `rgba(255, 232, 148, ${(beamPeak * 0.42).toFixed(3)})`);
+    bgR.addColorStop(1, 'rgba(255, 232, 148, 0)');
+    ctx.fillStyle = bgR;
     ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(210, -44);
-    ctx.lineTo(210, 44);
-    ctx.lineTo(0, 6);
+    ctx.moveTo(0, -4);
+    ctx.lineTo(240, -52);
+    ctx.lineTo(240, 52);
+    ctx.lineTo(0, 4);
     ctx.closePath();
     ctx.fill();
+
+    // Left mist counter-beam
+    const bgL = ctx.createLinearGradient(0, 0, -210, 0);
+    bgL.addColorStop(0, `rgba(255, 232, 148, ${beamPeak})`);
+    bgL.addColorStop(0.42, `rgba(255, 232, 148, ${(beamPeak * 0.42).toFixed(3)})`);
+    bgL.addColorStop(1, 'rgba(255, 232, 148, 0)');
+    ctx.fillStyle = bgL;
     ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(-175, -36);
-    ctx.lineTo(-175, 36);
-    ctx.lineTo(0, 6);
+    ctx.moveTo(0, -4);
+    ctx.lineTo(-210, -44);
+    bgL && ctx.lineTo(-210, 44);
+    ctx.lineTo(0, 4);
     ctx.closePath();
+    ctx.fill();
+
+    // Soft diffused lantern halo feathering beam origin into winter mist
+    const mistHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, 64);
+    mistHalo.addColorStop(0, `rgba(255, 240, 180, ${(beamPeak * 0.95).toFixed(3)})`);
+    mistHalo.addColorStop(1, 'rgba(255, 232, 148, 0)');
+    ctx.fillStyle = mistHalo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 64, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 

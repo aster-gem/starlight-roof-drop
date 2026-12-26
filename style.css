@@ -978,3 +978,14 @@ body.portrait .emote-bar {
     padding: 4px 7px;
   }
 }
+
+/* M17: Co-op Rematch Pulse */
+@keyframes rematchPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(92, 230, 192, 0.45); transform: scale(1); }
+  50% { box-shadow: 0 0 18px 4px rgba(255, 224, 102, 0.65); transform: scale(1.04); }
+}
+#btn-restart.rematch-pulse {
+  animation: rematchPulse 1.15s ease-in-out infinite;
+  background: linear-gradient(90deg, #5CE6C0, #FFE066);
+  color: #0B1026;
+}
