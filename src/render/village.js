@@ -921,9 +921,47 @@ function drawBellhouseSteeple(ctx, h, camX, fever) {
   ctx.restore();
 }
 
-function drawSingleHouse(ctx, h, camX, state, fx = null) {
+export function resolveRoofStarFinial(h, prevHadFinial = false) {
+  if (!h || prevHadFinial) return { draw: false, size: 0 };
+  if (h.style === 'bellhouse') return { draw: false, size: 0 };
+  const seedBase = (h.id !== undefined && h.id !== null && h.id !== '')
+    ? h.id
+    : Math.round(h.x || 0);
+  let hash = hashFacadeSeed(seedBase) | 0;
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  hash = (hash ^ (hash >>> 16)) >>> 0;
+  // Markov-adjusted threshold (~0.48 -> ~32.4% steady-state non-consecutive density)
+  if ((hash % 100) >= 48) return { draw: false, size: 0 };
+  const size = Number((4.5 + (((hash >>> 4) % 11) * 0.1)).toFixed(1));
+  return { draw: true, size };
+}
+
+function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0) {
+  const tipY = peakY - size - 3.5;
+  const waist = size * 0.24;
+  ctx.fillStyle = PALETTE.starGold;
+  ctx.beginPath();
+  ctx.moveTo(peakX - 0.7, peakY - 1);
+  ctx.lineTo(peakX + 0.7, peakY - 1);
+  ctx.lineTo(peakX + 0.7, tipY + size * 0.55);
+  ctx.lineTo(peakX - 0.7, tipY + size * 0.55);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(peakX, tipY - size);
+  ctx.quadraticCurveTo(peakX + waist, tipY - waist, peakX + size, tipY);
+  ctx.quadraticCurveTo(peakX + waist, tipY + waist, peakX, tipY + size);
+  ctx.quadraticCurveTo(peakX - waist, tipY + waist, peakX - size, tipY);
+  ctx.quadraticCurveTo(peakX - waist, tipY - waist, peakX, tipY - size);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) {
   const hx = h.x - camX;
-  if (hx + h.w < -100 || hx > state.viewW + 100) return;
+  if (hx + h.w < -100 || hx > state.viewW + 100) return resolveRoofStarFinial(h, prevHadFinial).draw;
 
   ctx.save();
   const tones = ['#232C44', '#2A344D', '#21293E'];
@@ -1130,6 +1168,12 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
     ctx.fill();
   }
 
+  // R4-T04: Sparse non-consecutive brass concave 4-point star finial on pitched ridges (skips bellhouse)
+  const finial = resolveRoofStarFinial(h, prevHadFinial);
+  if (finial.draw) {
+    drawRoofStarFinial(ctx, peakX, h.peakY, finial.size);
+  }
+
   // Style-specific roof & attic silhouettes
   if (h.style === 'chalet') {
     // Alpine dark timber A-frame cross collar beam
@@ -1266,6 +1310,11 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
       ctx.beginPath();
       ctx.arc(bx, by, 2.3, 0, Math.PI * 2);
       ctx.fill();
+      // R4-T04: r=1.0px warm-white highlight core
+      ctx.fillStyle = '#FFF7DC';
+      ctx.beginPath();
+      ctx.arc(bx - 0.35, by - 0.35, 1.0, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1286,6 +1335,7 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
     drawLanternPost(ctx, px, h.baseY, side, fever);
   }
   ctx.restore();
+  return finial.draw;
 }
 
 export function drawVillage(ctx, state, camX, prediction, fx = null) {
@@ -1301,8 +1351,9 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
     }
   }
   // 1. Cozy Nordic houses (HB-17 walls + gouache shingled roofs)
+  let prevHadFinial = false;
   for (let i = 0; i < state.houses.length; i++) {
-    drawSingleHouse(ctx, state.houses[i], camX, state, fx);
+    prevHadFinial = drawSingleHouse(ctx, state.houses[i], camX, state, fx, prevHadFinial);
   }
 
   // 2. Gouache brick-course chimneys seated cleanly ON the roof slope with flashing collar & snow saddle
