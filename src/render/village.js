@@ -8,6 +8,7 @@
 import { CONSTANTS, PALETTE, CHIMNEY_SPECS, clamp } from '../core.js';
 import { drawHouseBody } from './buildings/house_body_assembly.js';
 import { drawGouacheRoof, drawGouacheChimney, findSupportingHouse } from './buildings/roof_chimney_painter.js';
+import { drawGlowSprite } from './textures/glow_atlas.js';
 
 // ---------------------------------------------------------------------------
 // PERF-T01: Offscreen Canvas LRU caches (DPR capped <= 1.5, Node-safe fallback)
@@ -165,10 +166,42 @@ const chimneyCache = createOffscreenLruCache({
   onEvict: releaseOffscreenSurface,
 });
 
+let cachedSnowbankGrads = null;
+let cachedSnowbankGradKey = '';
+
+function getSnowbankGradients(ctx, viewW, worldBottomY) {
+  const bandH = Math.max(80, worldBottomY - CONSTANTS.GROUND_Y + 40);
+  const gY = CONSTANTS.GROUND_Y;
+  const sY = CONSTANTS.SNOWBANK_Y;
+  const key = `${Math.round(viewW)}x${Math.round(worldBottomY)}`;
+  if (cachedSnowbankGrads && cachedSnowbankGradKey === key && cachedSnowbankGrads.ctx === ctx) {
+    return cachedSnowbankGrads;
+  }
+  const sg = ctx.createLinearGradient(0, gY, 0, sY + 40);
+  sg.addColorStop(0, PALETTE.snow);
+  sg.addColorStop(0.58, '#E4ECF6');
+  sg.addColorStop(1, '#CFDDEC');
+
+  const driftGradA = ctx.createLinearGradient(0, gY + 4, 0, sY + 12);
+  driftGradA.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
+  driftGradA.addColorStop(1, 'rgba(182, 202, 224, 0.24)');
+
+  const driftGradB = ctx.createLinearGradient(0, gY + 18, 0, gY + bandH);
+  driftGradB.addColorStop(0, 'rgba(186, 205, 226, 0.22)');
+  driftGradB.addColorStop(0.45, 'rgba(166, 189, 214, 0.14)');
+  driftGradB.addColorStop(1, 'rgba(148, 174, 204, 0.28)');
+
+  cachedSnowbankGrads = { ctx, sg, driftGradA, driftGradB };
+  cachedSnowbankGradKey = key;
+  return cachedSnowbankGrads;
+}
+
 export function clearVillageCaches() {
   houseBodyCache.clear();
   roofCache.clear();
   chimneyCache.clear();
+  cachedSnowbankGrads = null;
+  cachedSnowbankGradKey = '';
 }
 
 export function getVillageCacheStats() {
@@ -573,17 +606,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     const tBeat = (state.elapsedSec || 0) + (state.titleTime || 0) + c.cx * 0.002;
     const hPulse = computeHearthBeatPulse(tBeat, true, reduced);
     if (hPulse > 0) {
-      ctx.save();
       const hr = c.outerW * (0.72 + hPulse * 0.34);
-      const hg = ctx.createRadialGradient(cx, topY + 2, 2, cx, topY + 2, hr);
-      hg.addColorStop(0, `rgba(255, 214, 122, ${(0.40 * hPulse).toFixed(3)})`);
-      hg.addColorStop(0.55, `rgba(255, 168, 76, ${(0.18 * hPulse).toFixed(3)})`);
-      hg.addColorStop(1, 'rgba(255, 148, 60, 0)');
-      ctx.fillStyle = hg;
-      ctx.beginPath();
-      ctx.arc(cx, topY + 2, hr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawGlowSprite(ctx, 'warm_gold', cx, topY + 2, hr, 0.40 * hPulse, { compositeOperation: 'source-over' });
     }
   }
 
@@ -593,14 +617,7 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     const chNorm = clamp(c.goldenChainTimer / 4.5, 0.25, 1);
     ctx.save();
     const rChain = c.outerW * 0.92 + tPulse * 4;
-    const chGrad = ctx.createRadialGradient(cx, topY + 2, 2, cx, topY + 2, rChain);
-    chGrad.addColorStop(0, `rgba(255, 224, 102, ${(0.52 * chNorm * (0.75 + 0.25 * tPulse)).toFixed(3)})`);
-    chGrad.addColorStop(0.5, `rgba(255, 198, 72, ${(0.24 * chNorm).toFixed(3)})`);
-    chGrad.addColorStop(1, 'rgba(255, 180, 60, 0)');
-    ctx.fillStyle = chGrad;
-    ctx.beginPath();
-    ctx.arc(cx, topY + 2, rChain, 0, Math.PI * 2);
-    ctx.fill();
+    drawGlowSprite(ctx, 'warm_gold', cx, topY + 2, rChain, 0.52 * chNorm * (0.75 + 0.25 * tPulse), { compositeOperation: 'source-over' });
 
     
     /* gouache: replaced shadowBlur with soft glow sprite */
@@ -618,15 +635,7 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.save();
     // Smooth circular radial amber hearth bloom fading cleanly to alpha = 0 at rim
     const rOuter = c.outerW * 0.95;
-    const hearthGrad = ctx.createRadialGradient(cx, topY + 2, 2, cx, topY + 2, rOuter);
-    hearthGrad.addColorStop(0, `rgba(255, 232, 148, ${(gNorm * 0.88).toFixed(3)})`);
-    hearthGrad.addColorStop(0.35, `rgba(255, 174, 78, ${(gNorm * 0.44).toFixed(3)})`);
-    hearthGrad.addColorStop(0.72, `rgba(255, 136, 56, ${(gNorm * 0.14).toFixed(3)})`);
-    hearthGrad.addColorStop(1, 'rgba(255, 130, 48, 0)');
-    ctx.fillStyle = hearthGrad;
-    ctx.beginPath();
-    ctx.arc(cx, topY + 2, rOuter, 0, Math.PI * 2);
-    ctx.fill();
+    drawGlowSprite(ctx, 'amber', cx, topY + 2, rOuter, gNorm * 0.88, { compositeOperation: 'source-over' });
 
     // Warm interior hearth lip inside flue opening
     if (!(c.type === 'CLOSED_LID' && !c.lidBroken)) {
@@ -938,16 +947,21 @@ export function resolveRoofStarFinial(h, prevHadFinial = false) {
 }
 
 function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0) {
-  const tipY = peakY - size - 3.5;
+  const tipY = peakY - size - 9.5;
   const waist = size * 0.24;
+  ctx.save();
   ctx.fillStyle = PALETTE.starGold;
+  ctx.strokeStyle = '#2F3658';
+  ctx.lineWidth = 1.1;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(peakX - 0.7, peakY - 1);
-  ctx.lineTo(peakX + 0.7, peakY - 1);
-  ctx.lineTo(peakX + 0.7, tipY + size * 0.55);
-  ctx.lineTo(peakX - 0.7, tipY + size * 0.55);
+  ctx.moveTo(peakX - 0.9, peakY - 1);
+  ctx.lineTo(peakX + 0.9, peakY - 1);
+  ctx.lineTo(peakX + 0.9, tipY + size * 0.55);
+  ctx.lineTo(peakX - 0.9, tipY + size * 0.55);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
 
   ctx.beginPath();
   ctx.moveTo(peakX, tipY - size);
@@ -957,6 +971,14 @@ function drawRoofStarFinial(ctx, peakX, peakY, size = 5.0) {
   ctx.quadraticCurveTo(peakX - waist, tipY - waist, peakX, tipY - size);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+
+  // R5-T01: Warm cream core highlight (#FFF6D6, distinct from fairy-light #FFF7DC)
+  ctx.fillStyle = '#FFF6D6';
+  ctx.beginPath();
+  ctx.arc(peakX, tipY, 1.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) {
@@ -1174,6 +1196,13 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) 
     drawRoofStarFinial(ctx, peakX, h.peakY, finial.size);
   }
 
+  // M18/M31: Gradual winter depth timing (snow cap drawn inside drawGouacheRoof when active)
+  const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
+  const atticBreathAlpha = (h.atticLit && !reduced)
+    ? (0.07 * (1 + Math.sin(2 * Math.PI * 0.28 * tNow + h.x * 0.017)))
+    : 0;
+
   // Style-specific roof & attic silhouettes
   if (h.style === 'chalet') {
     // Alpine dark timber A-frame cross collar beam
@@ -1188,7 +1217,17 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) 
     ctx.stroke();
 
     // Cozy round frosted attic window centered in steep A-frame
-    drawRoundWindow(ctx, peakX, h.peakY + (h.eaveY - h.peakY) * 0.44, 11, h.atticLit, fever);
+    const ay = h.peakY + (h.eaveY - h.peakY) * 0.44;
+    drawRoundWindow(ctx, peakX, ay, 11, h.atticLit, fever);
+    if (atticBreathAlpha > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = atticBreathAlpha;
+      ctx.fillStyle = '#FFE082';
+      ctx.beginPath();
+      ctx.arc(peakX, ay, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   } else if (h.style === 'dormer') {
     // Crisp protruding dormer box + twin frosted windows + pitched snow rooflet
     const dw = 64;
@@ -1218,17 +1257,37 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) 
     // Twin frosted mullion windows
     drawWindow(ctx, peakX - 22, dy + 8, 17, 16, h.atticLit, fever, false, false);
     drawWindow(ctx, peakX + 5, dy + 8, 17, 16, h.atticLit, fever, false, false);
+    if (atticBreathAlpha > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = atticBreathAlpha;
+      ctx.fillStyle = '#FFE082';
+      ctx.fillRect(peakX - 24, dy + 6, 21, 20);
+      ctx.fillRect(peakX + 3, dy + 6, 21, 20);
+      ctx.restore();
+    }
   } else if (h.style === 'bellhouse') {
     // Keep main gable clean so the tall belfry spire steals the silhouette
-    drawWindow(ctx, peakX - 8, h.peakY + (h.eaveY - h.peakY) * 0.44, 16, 16, h.atticLit, fever, true, false);
+    const ay = h.peakY + (h.eaveY - h.peakY) * 0.44;
+    drawWindow(ctx, peakX - 8, ay, 16, 16, h.atticLit, fever, true, false);
+    if (atticBreathAlpha > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = atticBreathAlpha;
+      ctx.fillStyle = '#FFE082';
+      ctx.fillRect(peakX - 10, ay - 2, 20, 20);
+      ctx.restore();
+    }
   } else {
     // Low cozy cottage gable (tiny attic slit so roof feels low & wide)
-    drawWindow(ctx, peakX - 10, h.peakY + (h.eaveY - h.peakY) * 0.45, 20, 12, h.atticLit, fever, true, false);
+    const ay = h.peakY + (h.eaveY - h.peakY) * 0.45;
+    drawWindow(ctx, peakX - 10, ay, 20, 12, h.atticLit, fever, true, false);
+    if (atticBreathAlpha > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = atticBreathAlpha;
+      ctx.fillStyle = '#FFE082';
+      ctx.fillRect(peakX - 12, ay - 2, 24, 16);
+      ctx.restore();
+    }
   }
-
-  // M18/M31: Gradual winter depth timing (snow cap drawn inside drawGouacheRoof when active)
-  const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
-  const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
   if (!roofPainted) {
     const baseCap = h.style === 'chalet' ? 10 : (h.style === 'cottage' ? 8.5 : 7.5);
     ctx.strokeStyle = PALETTE.snow;
@@ -1310,11 +1369,16 @@ function drawSingleHouse(ctx, h, camX, state, fx = null, prevHadFinial = false) 
       ctx.beginPath();
       ctx.arc(bx, by, 2.3, 0, Math.PI * 2);
       ctx.fill();
-      // R4-T04: r=1.0px warm-white highlight core
+      // R4-T04 / R5-T01: r=1.0px warm-white highlight core with gentle 0.82..1.0 twinkle
+      const coreAlpha = reduced
+        ? 1.0
+        : (0.82 + 0.18 * (0.5 + 0.5 * Math.sin(tNow * 1.45 + i * 1.37 + h.x * 0.03)));
+      ctx.globalAlpha = coreAlpha;
       ctx.fillStyle = '#FFF7DC';
       ctx.beginPath();
       ctx.arc(bx - 0.35, by - 0.35, 1.0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
@@ -1457,17 +1521,11 @@ export function drawSnowbank(ctx, viewport) {
   ctx.fillStyle = '#C9DAEB';
   ctx.fillRect(-40, gY - 6, viewW + 80, 26);
 
-  const sg = ctx.createLinearGradient(0, gY, 0, sY + 40);
-  sg.addColorStop(0, PALETTE.snow);
-  sg.addColorStop(0.58, '#E4ECF6');
-  sg.addColorStop(1, '#CFDDEC');
+  const { sg, driftGradA, driftGradB } = getSnowbankGradients(ctx, viewW, worldBottomY);
   ctx.fillStyle = sg;
   ctx.fillRect(-40, gY, viewW + 80, bandH);
 
   // Soft layered snowdrift swells for subtle foreground relief (zero shadowBlur)
-  const driftGradA = ctx.createLinearGradient(0, gY + 4, 0, sY + 12);
-  driftGradA.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
-  driftGradA.addColorStop(1, 'rgba(182, 202, 224, 0.24)');
   ctx.fillStyle = driftGradA;
   ctx.beginPath();
   ctx.moveTo(-40, sY + 18);
@@ -1480,10 +1538,6 @@ export function drawSnowbank(ctx, viewport) {
   ctx.closePath();
   ctx.fill();
 
-  const driftGradB = ctx.createLinearGradient(0, gY + 18, 0, gY + bandH);
-  driftGradB.addColorStop(0, 'rgba(186, 205, 226, 0.22)');
-  driftGradB.addColorStop(0.45, 'rgba(166, 189, 214, 0.14)');
-  driftGradB.addColorStop(1, 'rgba(148, 174, 204, 0.28)');
   ctx.fillStyle = driftGradB;
   ctx.beginPath();
   ctx.moveTo(-40, gY + bandH);
@@ -1582,16 +1636,9 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
     ctx.stroke();
 
     if (l.type === 'STARLIGHT_LANTERN') {
-      // Soft peach-amber radial halo fading cleanly to 0
+      // Soft peach-amber radial halo via glow_atlas (source-over)
       const hr = (46 + ringBoost * 24) * pulse;
-      const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, hr);
-      halo.addColorStop(0, `rgba(255, 224, 150, ${(0.56 + ringBoost * 0.34).toFixed(3)})`);
-      halo.addColorStop(0.45, `rgba(255, 184, 108, ${(0.22 + ringBoost * 0.18).toFixed(3)})`);
-      halo.addColorStop(1, 'rgba(255, 184, 108, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, hr, 0, Math.PI * 2);
-      ctx.fill();
+      drawGlowSprite(ctx, 'amber', 0, 0, hr, Math.min(1, 0.56 + ringBoost * 0.34), { compositeOperation: 'source-over' });
 
       // Fade slightly if already rung
       ctx.globalAlpha = l.hit ? Math.max(0.35, 0.35 + ringBoost * 0.65) : 1;
@@ -1605,15 +1652,8 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
       ctx.fill();
       ctx.stroke();
 
-      // Inner warm pulsing flame core
-      const fg = ctx.createRadialGradient(0, 1, 1, 0, 1, 11);
-      fg.addColorStop(0, '#FFFFFF');
-      fg.addColorStop(0.55, '#FFF0B8');
-      fg.addColorStop(1, 'rgba(255, 184, 92, 0)');
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.arc(0, 1, 11, 0, Math.PI * 2);
-      ctx.fill();
+      // Inner warm pulsing flame core via glow_atlas (source-over)
+      drawGlowSprite(ctx, 'warm_gold', 0, 1, 11, 0.96, { compositeOperation: 'source-over' });
 
       // Horizontal paper ribs
       ctx.strokeStyle = 'rgba(91, 58, 41, 0.38)';
@@ -1637,16 +1677,9 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
       ctx.lineTo(0, 26);
       ctx.stroke();
     } else {
-      // WISHING_BELL — bright silver-gold halo fading cleanly to 0
+      // WISHING_BELL — bright silver-gold halo via glow_atlas (source-over)
       const hr = (48 + ringBoost * 32) * pulse;
-      const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, hr);
-      halo.addColorStop(0, `rgba(255, 246, 196, ${(0.62 + ringBoost * 0.32).toFixed(3)})`);
-      halo.addColorStop(0.45, `rgba(195, 228, 255, ${(0.20 + ringBoost * 0.16).toFixed(3)})`);
-      halo.addColorStop(1, 'rgba(255, 243, 176, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, hr, 0, Math.PI * 2);
-      ctx.fill();
+      drawGlowSprite(ctx, 'warm_gold', 0, 0, hr, Math.min(1, 0.62 + ringBoost * 0.32), { compositeOperation: 'source-over' });
 
       if (!l.shattered) {
         ctx.globalAlpha = l.hit ? Math.max(0.4, 0.4 + ringBoost * 0.6) : 1;
