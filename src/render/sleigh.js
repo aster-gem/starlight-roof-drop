@@ -6,9 +6,9 @@
  * and translucent mint/cyan partner Ghost Sleigh with breathing aligned edge chevron.
  */
 
-import { CONSTANTS, PALETTE, GIFT_SPECS, clamp, lerp } from '../core.js';
+import { CONSTANTS, PALETTE, GIFT_SPECS, LIVERIES, sanitizeLiveryId, clamp, lerp } from '../core.js';
 
-function drawTaperedScarf(ctx, scarf, feverActive) {
+function drawTaperedScarf(ctx, scarf, feverActive, livery = null) {
   const nodes = scarf.nodes;
   if (!nodes || nodes.length < 2) return;
 
@@ -32,16 +32,19 @@ function drawTaperedScarf(ctx, scarf, feverActive) {
   }
 
   ctx.save();
-  ctx.shadowColor = feverActive ? PALETTE.starGold : PALETTE.scarfCrimson;
-  ctx.shadowBlur = feverActive ? 16 : 9;
+  const scarfStart = livery ? livery.scarfStart : '#E84A5F';
+  const scarfMid = livery ? livery.scarfMid : '#F26B7A';
+  const scarfEnd = livery ? livery.scarfEnd : '#FFE066';
+  ctx.shadowColor = feverActive ? PALETTE.starGold : scarfStart;
+  ctx.shadowBlur = feverActive ? 16 : (livery && livery.prowSparkle ? 14 : 9);
   const g = ctx.createLinearGradient(nodes[0].x, nodes[0].y, nodes[nodes.length - 1].x, nodes[nodes.length - 1].y);
   if (feverActive) {
     g.addColorStop(0, '#FFE066');
     g.addColorStop(1, '#5CE6C0');
   } else {
-    g.addColorStop(0, '#E84A5F');
-    g.addColorStop(0.7, '#F26B7A');
-    g.addColorStop(1, '#FFE066');
+    g.addColorStop(0, scarfStart);
+    g.addColorStop(0.7, scarfMid);
+    g.addColorStop(1, scarfEnd);
   }
   ctx.fillStyle = g;
 
@@ -102,7 +105,7 @@ function drawCrownIcon(ctx, cx, cy, size, color) {
  * Sleek leaping lit-antler reindeer guide gliding ahead of Aster's sleigh during STARLIGHT_FEVER,
  * connected by a delicate golden glowing rein/sparkle ribbon.
  */
-function drawFeverReindeerGuide(ctx, sx, sy, timeSec) {
+function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
   const gallop = timeSec * 6.2;
   const bobY = Math.sin(gallop) * 5.5;
   const tilt = Math.cos(gallop) * 0.12 - 0.06;
@@ -260,13 +263,20 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec) {
   ctx.quadraticCurveTo(25, -21, 30, -25);
   ctx.stroke();
 
-  // Warm fairy-light tips on antlers
-  const tips = [
-    [9, -31, PALETTE.starGold],
-    [15, -33, PALETTE.auroraMint],
-    [22, -26, '#FFF3B0'],
-    [30, -25, PALETTE.starGold],
-  ];
+  // Warm fairy-light tips on antlers (frost-mint keepsake override when equipped)
+  const tips = antlerOrbColor
+    ? [
+        [9, -31, antlerOrbColor],
+        [15, -33, '#C4FFF0'],
+        [22, -26, antlerOrbColor],
+        [30, -25, '#89FFE0'],
+      ]
+    : [
+        [9, -31, PALETTE.starGold],
+        [15, -33, PALETTE.auroraMint],
+        [22, -26, '#FFF3B0'],
+        [30, -25, PALETTE.starGold],
+      ];
   for (let i = 0; i < tips.length; i++) {
     ctx.fillStyle = tips[i][2];
     ctx.beginPath();
@@ -286,7 +296,10 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   if (!ghost || ghost.alpha <= 0.02) return;
   const sx = ghost.screenX;
   const sy = ghost.y;
+  const ghostLiv = LIVERIES[sanitizeLiveryId(ghost.livery)];
   const tint = ghost.color || PALETTE.auroraMint;
+  const scarfTint = (ghostLiv && ghostLiv.id !== 'CLASSIC') ? ghostLiv.scarfStart : tint;
+  const trimTint = (ghostLiv && ghostLiv.id !== 'CLASSIC') ? ghostLiv.trimColor : tint;
   const tilt = clamp((ghost.vx || 0) / 1400, -0.18, 0.18);
   const alpha = clamp(ghost.alpha, 0, 1);
 
@@ -350,7 +363,7 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.globalAlpha = alpha * 0.58;
 
   // Mini fluttering translucent scarf trail
-  drawGhostMiniScarf(ctx, sx, sy, ghost.scarfAngle || 0, timeSec, tint, ghost.fever);
+  drawGhostMiniScarf(ctx, sx, sy, ghost.scarfAngle || 0, timeSec, scarfTint, ghost.fever);
 
   ctx.save();
   ctx.translate(sx, sy);
@@ -372,8 +385,10 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.stroke();
 
   // Translucent sleigh hull
-  ctx.fillStyle = ghost.fever ? 'rgba(255, 224, 102, 0.24)' : 'rgba(92, 230, 192, 0.22)';
-  ctx.strokeStyle = tint;
+  ctx.fillStyle = ghost.fever
+    ? 'rgba(255, 224, 102, 0.24)'
+    : (ghostLiv && ghostLiv.id === 'VELVET_BERRY' ? 'rgba(138, 36, 70, 0.36)' : 'rgba(92, 230, 192, 0.22)');
+  ctx.strokeStyle = trimTint;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(-23, 12);
@@ -427,7 +442,13 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.fill();
   ctx.restore();
 
-  // Compact floating score badge — flip BELOW sleigh when y < 155 to avoid top-center #hud-versus
+  // Suppress redundant floating score pill when near top-center #hud-versus (which already shows both scores)
+  if (sy < 190 && Math.abs(sx - viewW * 0.5) < 140) {
+    ctx.restore();
+    return;
+  }
+
+  // Compact floating score badge — flip BELOW sleigh when y < 155 to avoid top-edge HUD
   const badgeY = sy < 155 ? sy + 34 : sy - 46;
   const scoreText = String(ghost.score ?? 0);
   ctx.font = '800 12px system-ui, -apple-system, sans-serif';
@@ -495,11 +516,12 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   const tuck = state.sleigh.tuckPulse;
   const recoil = state.sleigh.recoilPulse;
 
+  const livery = LIVERIES[sanitizeLiveryId(state.selectedLivery)];
   if (state.feverActive) {
-    drawFeverReindeerGuide(ctx, sx, sy, state.elapsedSec + state.titleTime);
+    drawFeverReindeerGuide(ctx, sx, sy, state.elapsedSec + state.titleTime, livery.antlerOrbs);
   }
 
-  drawTaperedScarf(ctx, state.scarf, state.feverActive);
+  drawTaperedScarf(ctx, state.scarf, state.feverActive, livery);
 
   ctx.save();
   ctx.translate(sx, sy + tuck * 5 - recoil * 4);
@@ -552,7 +574,7 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     ctx.restore();
   }
 
-  ctx.strokeStyle = PALETTE.starGold;
+  ctx.strokeStyle = livery.runnerColor || PALETTE.starGold;
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -568,8 +590,8 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.lineTo(11, 11);
   ctx.stroke();
 
-  ctx.fillStyle = PALETTE.sleighDark;
-  ctx.strokeStyle = state.feverActive ? PALETTE.starGold : '#9DBBE0';
+  ctx.fillStyle = livery.sleighBody || PALETTE.sleighDark;
+  ctx.strokeStyle = state.feverActive ? PALETTE.starGold : (livery.trimColor || '#9DBBE0');
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(-23, 12);
@@ -616,7 +638,7 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.save();
   ctx.translate(28, -4);
   ctx.shadowColor = PALETTE.starGold;
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = livery.prowSparkle ? 24 : 16;
   ctx.fillStyle = PALETTE.starGold;
   ctx.beginPath();
   ctx.moveTo(0, -9);
@@ -626,6 +648,17 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.quadraticCurveTo(-2.1, -2.1, 0, -9);
   ctx.closePath();
   ctx.fill();
+  if (livery.prowSparkle) {
+    const sp = 0.55 + 0.45 * Math.sin((state.elapsedSec + state.titleTime) * 7.2);
+    ctx.strokeStyle = `rgba(255, 250, 210, ${sp.toFixed(3)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-12, -12);
+    ctx.lineTo(12, 12);
+    ctx.moveTo(12, -12);
+    ctx.lineTo(-12, 12);
+    ctx.stroke();
+  }
   ctx.restore();
 
   const heldType = ins.forgeReady ? 'HEAVY_GOLD' : state.nextGiftType;
