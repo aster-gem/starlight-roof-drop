@@ -177,6 +177,30 @@ const dropBtn = document.getElementById('drop-btn');
 const dropRing = document.getElementById('drop-ring');
 let _lastDropRingOffset = '';
 let _lastDropRingStroke = '';
+let _lastHudComboKey = '';
+let _lastHudComboTier = 0;
+let _lastGameOverMode = false;
+// R5-T07: updateHud() dirty-cache keys (0.5% quantized bars, scaleX transform)
+let _lastHudScoreText = '';
+let _lastHudLives = -1;
+let _lastHudSparks = -1;
+let _lastHudMissKey = '';
+let _lastWindArrowKey = '';
+let _lastWindBarsKey = '';
+let _lastFeverBarScale = '';
+let _lastFeverActive = null;
+let _lastVersusVisible = null;
+let _lastVsSelfScore = '';
+let _lastVsPeerScore = '';
+let _lastVsSelfLeads = null;
+let _lastVsPeerLeads = null;
+let _lastBridgeVisible = null;
+let _lastBridgeBarScale = '';
+let _lastDailyPillKey = '';
+let _lastWeatherVisible = null;
+let _lastWeatherId = '';
+let _lastWeatherBarScale = '';
+const _quantizeBarScale = (ratio) => (Math.round(clamp(ratio, 0, 1) * 200) / 200).toFixed(3);
 
 const hudEl = document.getElementById('hud');
 const titleOverlay = document.getElementById('title-overlay');
@@ -740,6 +764,7 @@ function syncOverlays() {
     const showEndless = Boolean(state.endlessMode) && state.mode !== 'TITLE';
     hudDailyPill.classList.toggle('hidden', !showDaily && !showEndless);
     hudDailyPill.classList.toggle('endless', showEndless);
+    _lastDailyPillKey = '';
     if (showEndless) {
       hudDailyPill.textContent = showDaily ? `DAILY ${getTodayUtcKey()} · ∞` : '∞';
     } else if (showDaily) {
@@ -760,7 +785,26 @@ function syncOverlays() {
     goBest.textContent = String(state.bestScore);
     goPerfects.textContent = String(state.perfectCount);
     goLids.textContent = String(state.lidsShattered);
+    if (!_lastGameOverMode) {
+      if (goScore && goScore.classList) {
+        goScore.classList.remove('settle-pop');
+        void goScore.offsetWidth;
+        goScore.classList.add('settle-pop');
+      }
+      if (goBest && goBest.classList) {
+        goBest.classList.remove('settle-pop');
+        if (state.score >= state.bestScore && state.score > 0) {
+          void goBest.offsetWidth;
+          goBest.classList.add('settle-pop');
+        }
+      }
+    }
+    _lastGameOverMode = true;
     updatePostcardPreview();
+  } else if (_lastGameOverMode) {
+    _lastGameOverMode = false;
+    if (goScore && goScore.classList) goScore.classList.remove('settle-pop');
+    if (goBest && goBest.classList) goBest.classList.remove('settle-pop');
   }
 }
 
@@ -821,116 +865,203 @@ function toggleMute() {
 }
 
 function updateHud() {
-  hudScore.textContent = String(state.score);
+  const scoreStr = String(state.score);
+  if (scoreStr !== _lastHudScoreText) {
+    hudScore.textContent = scoreStr;
+    _lastHudScoreText = scoreStr;
+  }
 
   const mult = 1 + Math.min(4, Math.floor(state.combo / 3));
-  if (state.feverActive) {
-    hudCombo.textContent = `✦ ×${(mult * 1.5).toFixed(1)}`;
-    hudCombo.classList.add('fever');
-    hudCombo.classList.remove('hidden');
-  } else if (mult > 1) {
-    hudCombo.textContent = `×${mult}`;
-    hudCombo.classList.remove('fever');
-    hudCombo.classList.remove('hidden');
-  } else {
-    hudCombo.classList.add('hidden');
+  const comboTier = state.feverActive ? (100 + mult) : (mult > 1 ? mult : 0);
+  const comboKey = state.feverActive ? `F:${mult}` : (mult > 1 ? `M:${mult}` : 'H');
+  if (comboKey !== _lastHudComboKey) {
+    const shouldPop = comboTier > _lastHudComboTier && comboTier > 0;
+    if (state.feverActive) {
+      hudCombo.textContent = `✦ ×${(mult * 1.5).toFixed(1)}`;
+      hudCombo.classList.add('fever');
+      hudCombo.classList.remove('hidden');
+    } else if (mult > 1) {
+      hudCombo.textContent = `×${mult}`;
+      hudCombo.classList.remove('fever');
+      hudCombo.classList.remove('hidden');
+    } else {
+      hudCombo.classList.remove('fever', 'combo-pop');
+      hudCombo.classList.add('hidden');
+    }
+    if (shouldPop && hudCombo.classList) {
+      hudCombo.classList.remove('combo-pop');
+      void hudCombo.offsetWidth;
+      hudCombo.classList.add('combo-pop');
+    }
+    _lastHudComboKey = comboKey;
+    _lastHudComboTier = comboTier;
   }
 
-  // Lives (star lanterns)
-  const lifeEls = hudLives.children;
-  for (let i = 0; i < lifeEls.length; i++) {
-    lifeEls[i].classList.toggle('lost', i >= state.lives);
+  // Lives (star lanterns) — dirty cached
+  if (state.lives !== _lastHudLives) {
+    const lifeEls = hudLives.children;
+    for (let i = 0; i < lifeEls.length; i++) {
+      lifeEls[i].classList.toggle('lost', i >= state.lives);
+    }
+    _lastHudLives = state.lives;
   }
 
-  // Spark pips (golden wish progress)
-  const sparkEls = hudSparks.children;
-  for (let i = 0; i < sparkEls.length; i++) {
-    sparkEls[i].classList.toggle('lit', i < state.sparks);
+  // Spark pips (golden wish progress) — dirty cached
+  if (state.sparks !== _lastHudSparks) {
+    const sparkEls = hudSparks.children;
+    for (let i = 0; i < sparkEls.length; i++) {
+      sparkEls[i].classList.toggle('lit', i < state.sparks);
+    }
+    _lastHudSparks = state.sparks;
   }
 
-  // Miss pips (pulsing amber/coral warning at 2/3 misses)
-  const missEls = hudMisses.children;
+  // Miss pips (pulsing amber/coral warning at 2/3 misses) — dirty cached
   const nearMissLimit = state.consecutiveMisses >= 2;
-  for (let i = 0; i < missEls.length; i++) {
-    missEls[i].classList.toggle('warn', i < state.consecutiveMisses);
-    missEls[i].classList.toggle('pulse-warn', nearMissLimit && i < state.consecutiveMisses);
+  const missKey = `${state.consecutiveMisses}:${nearMissLimit ? 1 : 0}`;
+  if (missKey !== _lastHudMissKey) {
+    const missEls = hudMisses.children;
+    for (let i = 0; i < missEls.length; i++) {
+      missEls[i].classList.toggle('warn', i < state.consecutiveMisses);
+      missEls[i].classList.toggle('pulse-warn', nearMissLimit && i < state.consecutiveMisses);
+    }
+    _lastHudMissKey = missKey;
   }
 
-  // Wind arrow & intensity bars
-  const windVal = state.windTelegraphTimer > 0 ? state.windTarget : state.windAccel;
+  // Wind arrow & intensity bars — dirty cached
+  const isWindTelegraph = state.windTelegraphTimer > 0;
+  const windVal = isWindTelegraph ? state.windTarget : state.windAccel;
   const absWind = Math.abs(windVal);
-  if (absWind < 8) {
-    hudWindArrow.style.opacity = '0.35';
-    hudWindArrow.style.transform = 'rotate(0deg)';
-  } else {
-    hudWindArrow.style.opacity = state.windTelegraphTimer > 0 ? '1' : '0.88';
-    hudWindArrow.style.transform = windVal > 0 ? 'rotate(0deg)' : 'rotate(180deg)';
+  const arrowOpacity = absWind < 8 ? '0.35' : (isWindTelegraph ? '1' : '0.88');
+  const arrowTransform = (absWind < 8 || windVal > 0) ? 'rotate(0deg)' : 'rotate(180deg)';
+  const windArrowKey = `${arrowOpacity}:${arrowTransform}`;
+  if (windArrowKey !== _lastWindArrowKey) {
+    hudWindArrow.style.opacity = arrowOpacity;
+    hudWindArrow.style.transform = arrowTransform;
+    _lastWindArrowKey = windArrowKey;
   }
-  const bars = hudWindBars.children;
   const activeBars = absWind < 12 ? 0 : (absWind < 55 ? 1 : (absWind < 105 ? 2 : 3));
-  for (let i = 0; i < bars.length; i++) {
-    bars[i].classList.toggle('on', i < activeBars);
-    bars[i].classList.toggle('telegraph', state.windTelegraphTimer > 0 && i < activeBars);
+  const windBarsKey = `${activeBars}:${isWindTelegraph ? 1 : 0}`;
+  if (windBarsKey !== _lastWindBarsKey) {
+    const bars = hudWindBars.children;
+    for (let i = 0; i < bars.length; i++) {
+      bars[i].classList.toggle('on', i < activeBars);
+      bars[i].classList.toggle('telegraph', isWindTelegraph && i < activeBars);
+    }
+    _lastWindBarsKey = windBarsKey;
   }
 
-  // Fever progress bar
-  const feverPct = state.feverActive
-    ? clamp(state.feverTimer / CONSTANTS.FEVER_DURATION, 0, 1) * 100
-    : clamp(state.feverPips / CONSTANTS.FEVER_PIPS_NEEDED, 0, 1) * 100;
-  hudFeverBar.style.width = `${feverPct}%`;
-  hudFeverBar.classList.toggle('active', state.feverActive);
+  // Fever progress bar — 0.5% quantized scaleX + dirty cached
+  const feverRatio = state.feverActive
+    ? state.feverTimer / CONSTANTS.FEVER_DURATION
+    : state.feverPips / CONSTANTS.FEVER_PIPS_NEEDED;
+  const feverScaleStr = _quantizeBarScale(feverRatio);
+  if (feverScaleStr !== _lastFeverBarScale) {
+    hudFeverBar.classList.add('scale-x');
+    hudFeverBar.style.setProperty('--bar-scale', feverScaleStr);
+    _lastFeverBarScale = feverScaleStr;
+  }
+  const feverActiveFlag = Boolean(state.feverActive);
+  if (feverActiveFlag !== _lastFeverActive) {
+    hudFeverBar.classList.toggle('active', feverActiveFlag);
+    _lastFeverActive = feverActiveFlag;
+  }
 
-  // Compact live versus badge when another player ghost is present
+  // Compact live versus badge when another player ghost is present — dirty cached
   const ghosts = roomClient.getGhosts();
-  if (ghosts.length > 0 && state.mode === 'PLAYING') {
+  const versusVisible = ghosts.length > 0 && state.mode === 'PLAYING';
+  if (versusVisible) {
     let topGhost = ghosts[0];
     for (let i = 1; i < ghosts.length; i++) {
       if (ghosts[i].score > topGhost.score) topGhost = ghosts[i];
     }
     lastPartnerScore = topGhost.score;
-    hudVersus.classList.remove('hidden');
-    vsSelfScore.textContent = String(state.score);
-    vsPeerScore.textContent = String(topGhost.score);
+    if (_lastVersusVisible !== true) {
+      hudVersus.classList.remove('hidden');
+      _lastVersusVisible = true;
+    }
+    if (scoreStr !== _lastVsSelfScore) {
+      vsSelfScore.textContent = scoreStr;
+      _lastVsSelfScore = scoreStr;
+    }
+    const peerScoreStr = String(topGhost.score);
+    if (peerScoreStr !== _lastVsPeerScore) {
+      vsPeerScore.textContent = peerScoreStr;
+      _lastVsPeerScore = peerScoreStr;
+    }
     const selfLeads = state.score > topGhost.score;
     const peerLeads = topGhost.score > state.score;
-    vsSelfCrown.classList.toggle('hidden', !selfLeads);
-    vsPeerCrown.classList.toggle('hidden', !peerLeads);
+    if (selfLeads !== _lastVsSelfLeads) {
+      vsSelfCrown.classList.toggle('hidden', !selfLeads);
+      _lastVsSelfLeads = selfLeads;
+    }
+    if (peerLeads !== _lastVsPeerLeads) {
+      vsPeerCrown.classList.toggle('hidden', !peerLeads);
+      _lastVsPeerLeads = peerLeads;
+    }
     if (bridgeTrack && hudBridgeBar) {
-      bridgeTrack.classList.toggle('hidden', !coopMode);
-      const pct = clamp((state.bridgeCharge || 0) / CONSTANTS.BRIDGE_CHARGE_MAX, 0, 1) * 100;
-      hudBridgeBar.style.width = `${pct}%`;
+      const bridgeVisible = Boolean(coopMode);
+      if (bridgeVisible !== _lastBridgeVisible) {
+        bridgeTrack.classList.toggle('hidden', !bridgeVisible);
+        _lastBridgeVisible = bridgeVisible;
+      }
+      const bridgeScaleStr = _quantizeBarScale((state.bridgeCharge || 0) / CONSTANTS.BRIDGE_CHARGE_MAX);
+      if (bridgeScaleStr !== _lastBridgeBarScale) {
+        hudBridgeBar.classList.add('scale-x');
+        hudBridgeBar.style.setProperty('--bar-scale', bridgeScaleStr);
+        _lastBridgeBarScale = bridgeScaleStr;
+      }
     }
   } else {
-    hudVersus.classList.add('hidden');
-    if (bridgeTrack) bridgeTrack.classList.add('hidden');
+    if (_lastVersusVisible !== false) {
+      hudVersus.classList.add('hidden');
+      _lastVersusVisible = false;
+    }
+    if (bridgeTrack && _lastBridgeVisible !== false) {
+      bridgeTrack.classList.add('hidden');
+      _lastBridgeVisible = false;
+    }
   }
 
-  // M12 Dynamic Micro-Weather badge + Endless ∞ pill
+  // M12 Dynamic Micro-Weather badge + Endless ∞ pill — dirty cached
   if (hudDailyPill && state.mode !== 'TITLE') {
     const showDaily = dailyMode && activeRoomCode === '';
     const showEndless = Boolean(state.endlessMode);
-    hudDailyPill.classList.toggle('hidden', !showDaily && !showEndless);
-    hudDailyPill.classList.toggle('endless', showEndless);
-    if (showEndless) {
-      hudDailyPill.textContent = showDaily ? `DAILY ${getTodayUtcKey()} · ∞` : '∞';
-    } else if (showDaily) {
-      hudDailyPill.textContent = `DAILY ${getTodayUtcKey()}`;
+    const dailyText = showEndless
+      ? (showDaily ? `DAILY ${getTodayUtcKey()} · ∞` : '∞')
+      : (showDaily ? `DAILY ${getTodayUtcKey()}` : '');
+    const dailyKey = `${showDaily ? 1 : 0}:${showEndless ? 1 : 0}:${dailyText}`;
+    if (dailyKey !== _lastDailyPillKey) {
+      hudDailyPill.classList.toggle('hidden', !showDaily && !showEndless);
+      hudDailyPill.classList.toggle('endless', showEndless);
+      if (dailyText) hudDailyPill.textContent = dailyText;
+      _lastDailyPillKey = dailyKey;
     }
   }
   if (hudWeatherBadge) {
     const we = state.weatherEvent;
     const active = Boolean(we && we.timer > 0 && state.mode === 'PLAYING');
-    hudWeatherBadge.classList.toggle('hidden', !active);
+    if (active !== _lastWeatherVisible) {
+      hudWeatherBadge.classList.toggle('hidden', !active);
+      _lastWeatherVisible = active;
+    }
     if (active) {
-      const meta = WEATHER_META[we.id] || WEATHER_META.SILVER_STARFALL;
-      hudWeatherBadge.classList.toggle('starfall', we.id === 'SILVER_STARFALL');
-      hudWeatherBadge.classList.toggle('rush', we.id === 'CHIMNEY_RUSH');
-      hudWeatherBadge.classList.toggle('squall', we.id === 'POLAR_SQUALL');
-      if (hudWeatherIcon) hudWeatherIcon.textContent = meta.icon;
-      if (hudWeatherLabel) hudWeatherLabel.textContent = meta.label;
+      const weId = we.id || 'SILVER_STARFALL';
+      if (weId !== _lastWeatherId) {
+        const meta = WEATHER_META[weId] || WEATHER_META.SILVER_STARFALL;
+        hudWeatherBadge.classList.toggle('starfall', weId === 'SILVER_STARFALL');
+        hudWeatherBadge.classList.toggle('rush', weId === 'CHIMNEY_RUSH');
+        hudWeatherBadge.classList.toggle('squall', weId === 'POLAR_SQUALL');
+        if (hudWeatherIcon) hudWeatherIcon.textContent = meta.icon;
+        if (hudWeatherLabel) hudWeatherLabel.textContent = meta.label;
+        _lastWeatherId = weId;
+      }
       if (hudWeatherBar) {
-        const pct = clamp(we.timer / Math.max(0.01, we.duration), 0, 1) * 100;
-        hudWeatherBar.style.width = `${pct}%`;
+        const weatherScaleStr = _quantizeBarScale(we.timer / Math.max(0.01, we.duration));
+        if (weatherScaleStr !== _lastWeatherBarScale) {
+          hudWeatherBar.classList.add('scale-x');
+          hudWeatherBar.style.setProperty('--bar-scale', weatherScaleStr);
+          _lastWeatherBarScale = weatherScaleStr;
+        }
       }
     }
   }
@@ -954,6 +1085,16 @@ function updateHud() {
     if (strokeColor !== _lastDropRingStroke) {
       dropRing.style.stroke = strokeColor;
       _lastDropRingStroke = strokeColor;
+      if (dropBtn && dropBtn.classList) {
+        dropBtn.classList.remove('ring-ready', 'ring-warn');
+        if (strokeColor === '#FF6B6B') {
+          void dropBtn.offsetWidth;
+          dropBtn.classList.add('ring-warn');
+        } else if (strokeColor === '#FFE066') {
+          void dropBtn.offsetWidth;
+          dropBtn.classList.add('ring-ready');
+        }
+      }
     }
   }
 }
@@ -1328,6 +1469,9 @@ const loop = createLoop({
       state.inputState.tuckPulse = ratchetStep.tuckPulse;
       if (state.inputState.ratchetTick && state.mode === 'PLAYING') {
         audio.handleEvents([{ type: 'RATCHET_TICK', progress: ratchetStep.chargeProgress || ratchetStep.progress || 0 }], state);
+        if (!ratchetState.cooldownBlockedHold) {
+          haptics.vibrate(ratchetStep.overcharged || ratchetStep.forgeWarn ? [8, 18, 8] : 10);
+        }
       }
     }
     const bufferedEdge = stepInputBuffer(
@@ -1934,9 +2078,11 @@ function syncToyDialUI() {
 }
 toyBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
+    const prevIdx = Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0;
     const idx = Number(btn.getAttribute('data-toy') || 0);
     selectToyGift(state, idx);
     syncToyDialUI();
+    if (state.toyWheelIndex !== prevIdx) haptics.vibrate(8);
   });
 });
 window.addEventListener('keydown', (e) => {
@@ -1944,11 +2090,15 @@ window.addEventListener('keydown', (e) => {
   if (state.blessingDraft && state.blessingDraft.active) return; // never conflict with blessing draft!
   if (e.key === 'Shift' || e.key === 'Tab') {
     if (e.key === 'Tab') e.preventDefault();
+    const prevIdx = Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0;
     cycleToyGift(state, 1);
     syncToyDialUI();
+    if (state.toyWheelIndex !== prevIdx) haptics.vibrate(8);
   } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+    const prevIdx = Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0;
     selectToyGift(state, Number(e.key) - 1);
     syncToyDialUI();
+    if (state.toyWheelIndex !== prevIdx) haptics.vibrate(8);
   }
 });
 syncToyDialUI();
