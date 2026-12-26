@@ -11,6 +11,27 @@ import { drawHeavyGoldBox } from './toys/heavy_gold_box.js';
 import { drawCandyCane } from './toys/candy_cane.js';
 import { drawScallopChute } from './toys/scallop_chute.js';
 import { drawCrystalSnowball } from './toys/crystal_snowball.js';
+import { createAntiStrobeGuard } from './fx/anti_strobe_guard.js';
+import { renderBurstFiveLayer, MAX_BURST_LAYERS } from './fx/burst_five_layer.js';
+
+const _fxGradCache = new WeakMap();
+const CONFETTI_MAX_COUNT = 36;
+const BURST_POOL_SIZE = 16;
+
+function getFxGradCache(ctx) {
+  let map = _fxGradCache.get(ctx);
+  if (!map) {
+    map = Object.create(null);
+    _fxGradCache.set(ctx, map);
+  }
+  return map;
+}
+
+const SQUALL_RGB_SLOTS = Object.freeze([
+  '92, 230, 192',
+  '127, 200, 248',
+  '238, 244, 250',
+]);
 
 export function getMotionScale(reducedMotion = false) {
   return reducedMotion
@@ -66,6 +87,21 @@ export function createFxController(seed = 9001) {
 
   let shakeAmp = 0;
   let shakeTime = 0;
+  const shakeOut = { x: 0, y: 0 };
+  const strobeGuard = createAntiStrobeGuard({
+    windowSec: 1.0,
+    maxFlashesPerWindow: 3,
+    minIntervalSec: 0.22,
+    maxAlpha: 0.34,
+  });
+  let fxClock = 0;
+  let maxBurstLayer = MAX_BURST_LAYERS;
+  const burstHandles = [];
+  for (let i = 0; i < BURST_POOL_SIZE; i++) {
+    burstHandles.push({ active: false, x: 0, y: 0, radius: 22, life: 0, phase: 0, alpha: 1 });
+  }
+  let burstWriteIdx = 0;
+
   let auroraFlash = 0;
   let forgeBloom = 0;
   let hitFlash = 0;
@@ -75,6 +111,32 @@ export function createFxController(seed = 9001) {
   let emberAcc = 0;
   let feverPulsePhase = 0;
   let nextShootingStarTimer = 3.2;
+
+  function spawnFiveLayerBurst(x, y, radius = 22, alpha = 0.92) {
+    const h = burstHandles[burstWriteIdx];
+    burstWriteIdx = (burstWriteIdx + 1) % BURST_POOL_SIZE;
+    h.active = true;
+    h.x = x;
+    h.y = y;
+    h.radius = radius;
+    h.life = 1.0;
+    h.phase = rng.range(0, Math.PI * 2);
+    h.alpha = alpha;
+  }
+
+  function requestAuroraFlash(reqAlpha) {
+    const res = strobeGuard.requestFlash(fxClock, reqAlpha);
+    if (res.allowed) {
+      auroraFlash = Math.min(0.34, Math.max(auroraFlash, res.alpha));
+    }
+  }
+
+  function requestHitFlash(reqAlpha) {
+    const res = strobeGuard.requestFlash(fxClock, reqAlpha);
+    if (res.allowed) {
+      hitFlash = Math.min(0.34, Math.max(hitFlash, res.alpha));
+    }
+  }
 
   function spawnShootingStar(viewW = 1280, worldTopY = 0, customOpts = null) {
     const startX = customOpts?.x ?? rng.range(viewW * 0.18, viewW * 0.98);
@@ -95,6 +157,9 @@ export function createFxController(seed = 9001) {
   }
 
   function spawnBurst(x, y, count, color, speedMin, speedMax, sizeMin, sizeMax, lifeMin, lifeMax) {
+    if (count >= 14) {
+      spawnFiveLayerBurst(x, y, Math.min(34, 16 + count * 0.45), 0.85);
+    }
     for (let i = 0; i < count; i++) {
       const ang = rng.range(0, Math.PI * 2);
       const spd = rng.range(speedMin, speedMax);
@@ -167,6 +232,9 @@ export function createFxController(seed = 9001) {
       auroraFlash = 0;
       forgeBloom = 0;
       hitFlash = 0;
+      fxClock = 0;
+      strobeGuard.reset();
+      for (let i = 0; i < burstHandles.length; i++) burstHandles[i].active = false;
     },
 
     stepFx(events, state, dt) {
@@ -284,19 +352,19 @@ export function createFxController(seed = 9001) {
       // Fever confetti ribbons + rising golden embers
       if (state.feverActive) {
         confettiAcc += safeDt;
-        if (confettiAcc >= 0.05) {
+        if (confettiAcc >= 0.14 && confetti.length < CONFETTI_MAX_COUNT) {
           confettiAcc = 0;
           confetti.push({
             x: rng.range(0, state.viewW),
-            y: -140,
-            vx: rng.range(-25, 25),
-            vy: rng.range(75, 145),
+            y: -40,
+            vx: rng.range(-18, 18),
+            vy: rng.range(48, 92),
             rot: rng.range(0, Math.PI * 2),
-            vRot: rng.range(-6, 6),
-            w: rng.range(5, 9),
-            h: rng.range(2.5, 4.5),
-            color: rng.next() < 0.5 ? PALETTE.starGold : (rng.next() < 0.5 ? PALETTE.auroraMint : '#F26B7A'),
-            life: 4.5,
+            vRot: rng.range(-2.2, 2.2),
+            w: rng.range(2.6, 4.8),
+            h: rng.range(1.6, 2.8),
+            color: rng.next() < 0.65 ? PALETTE.starGold : PALETTE.auroraMint,
+            life: 3.6,
           });
         }
         emberAcc += safeDt;
@@ -327,7 +395,7 @@ export function createFxController(seed = 9001) {
               const label = ev.id === 'SILVER_STARFALL' ? '✦ 银色星雨' : (ev.id === 'POLAR_SQUALL' ? '❄ 极地疾风' : '♪ 烟囱高峰');
               const clr = ev.id === 'SILVER_STARFALL' ? '#DCE8FF' : (ev.id === 'POLAR_SQUALL' ? '#7FC8F8' : PALETTE.starGold);
               const isNarrow = (state.viewW || 1280) <= 640;
-              auroraFlash = Math.max(auroraFlash, 0.55);
+              requestAuroraFlash(0.55);
               addFloater(
                 state.camX + (state.viewW || 1280) * 0.5,
                 isNarrow ? 114 : 156,
@@ -347,12 +415,12 @@ export function createFxController(seed = 9001) {
               spawnBurst(ev.x, ev.y, 22, PALETTE.auroraMint, 75, 230, 3, 6, 0.45, 0.85);
               spawnSnowCapPuff(ev.x, ev.y, 10);
               addFloater(ev.x, ev.y - 34, `✦ +${ev.points}`, PALETTE.starGold, 1.28);
-              auroraFlash = Math.max(auroraFlash, 0.45);
+              requestAuroraFlash(0.45);
               break;
             case 'LID_SHATTERED':
               shakeAmp = 10;
               shakeTime = 0.28;
-              hitFlash = 0.48;
+              requestHitFlash(0.34);
               spawnBurst(ev.x, ev.y, 26, PALETTE.snow, 90, 290, 3, 6.5, 0.4, 0.85);
               spawnBurst(ev.x, ev.y, 12, PALETTE.starGold, 80, 210, 2.5, 5, 0.3, 0.65);
               addFloater(ev.x, ev.y - 30, `CRACK +${ev.points}`, PALETTE.starGold, 1.22);
@@ -369,7 +437,7 @@ export function createFxController(seed = 9001) {
               spawnBurst(ev.x, ev.y, 8, PALETTE.snow, 30, 95, 2, 4, 0.25, 0.5);
               break;
             case 'FEVER_START':
-              auroraFlash = 1.0;
+              requestAuroraFlash(0.34);
               shakeAmp = 5;
               shakeTime = 0.2;
               spawnHarmonicRings(state.sleigh.screenX, state.sleigh.y);
@@ -391,7 +459,7 @@ export function createFxController(seed = 9001) {
             case 'BELL_SHATTER_RING':
               shakeAmp = 7;
               shakeTime = 0.22;
-              hitFlash = Math.max(hitFlash, 0.32);
+              requestHitFlash(0.32);
               spawnBurst(ev.x, ev.y, 26, PALETTE.starGold, 95, 280, 2.8, 6.2, 0.4, 0.85);
               spawnBurst(ev.x, ev.y, 12, '#FFFFFF', 70, 210, 2.0, 4.2, 0.3, 0.65);
               rings.push({ x: ev.x - state.camX, y: ev.y, r: 16, maxR: 155, life: 0.68, maxLife: 0.68, color: PALETTE.starGold });
@@ -399,7 +467,7 @@ export function createFxController(seed = 9001) {
               addFloater(ev.x, ev.y - 28, `✦ +${ev.points}`, PALETTE.starGold, 1.25);
               break;
             case 'LIFE_RESTORED':
-              auroraFlash = 0.6;
+              requestAuroraFlash(0.30);
               spawnBurst(ev.x, ev.y, 18, PALETTE.auroraMint, 60, 185, 2.5, 5.5, 0.4, 0.8);
               break;
             case 'AURORA_NOVA': {
@@ -410,10 +478,10 @@ export function createFxController(seed = 9001) {
                   fl.life = Math.min(fl.life, 0.14);
                 }
               }
-              auroraFlash = 1.0;
+              requestAuroraFlash(0.34);
               shakeAmp = 8;
               shakeTime = 0.32;
-              hitFlash = Math.max(hitFlash, 0.42);
+              requestHitFlash(0.42);
               const maxSpan = Math.max(760, (state.viewW || 1280) * 1.15);
               rings.push({ x: state.sleigh.screenX, y: state.sleigh.y, r: 28, maxR: maxSpan, life: 1.25, maxLife: 1.25, color: PALETTE.starGold });
               rings.push({ x: state.sleigh.screenX, y: state.sleigh.y, r: 16, maxR: maxSpan * 0.86, life: 1.08, maxLife: 1.08, color: PALETTE.auroraMint });
@@ -426,7 +494,7 @@ export function createFxController(seed = 9001) {
             case 'CHARGE_SLAM':
               shakeAmp = Math.max(shakeAmp, 7.5);
               shakeTime = Math.max(shakeTime, 0.24);
-              hitFlash = Math.max(hitFlash, 0.28);
+              requestHitFlash(0.28);
               rings.push({ x: ev.x - state.camX, y: ev.y, r: 14, maxR: 132, life: 0.52, maxLife: 0.52, color: PALETTE.starGold });
               rings.push({ x: ev.x - state.camX, y: ev.y, r: 8, maxR: 92, life: 0.40, maxLife: 0.40, color: PALETTE.amberWindow });
               spawnBurst(ev.x, ev.y, 18, PALETTE.starGold, 70, 240, 2.6, 5.4, 0.34, 0.72);
@@ -455,7 +523,7 @@ export function createFxController(seed = 9001) {
             case 'ICE_SHATTER':
               shakeAmp = Math.max(shakeAmp, 9.0);
               shakeTime = Math.max(shakeTime, 0.28);
-              hitFlash = Math.max(hitFlash, 0.38);
+              requestHitFlash(0.38);
               rings.push({ x: ev.x - state.camX, y: ev.y, r: 12, maxR: 138, life: 0.56, maxLife: 0.56, color: '#BCEEF5' });
               spawnBurst(ev.x, ev.y, 26, '#D8F6FA', 95, 290, 2.8, 6.0, 0.38, 0.82);
               spawnBurst(ev.x, ev.y, 12, PALETTE.starGold, 70, 210, 2.4, 4.8, 0.30, 0.65);
@@ -464,7 +532,7 @@ export function createFxController(seed = 9001) {
             case 'FIREWORK_DEFUSED':
               shakeAmp = Math.max(shakeAmp, 8.5);
               shakeTime = Math.max(shakeTime, 0.26);
-              hitFlash = Math.max(hitFlash, 0.36);
+              requestHitFlash(0.36);
               rings.push({ x: ev.x - state.camX, y: ev.y, r: 16, maxR: 170, life: 0.66, maxLife: 0.66, color: PALETTE.berryCrimson });
               rings.push({ x: ev.x - state.camX, y: ev.y, r: 10, maxR: 125, life: 0.52, maxLife: 0.52, color: PALETTE.starGold });
               spawnBurst(ev.x, ev.y, 28, PALETTE.starGold, 90, 270, 2.6, 5.6, 0.36, 0.82);
@@ -477,25 +545,26 @@ export function createFxController(seed = 9001) {
               spawnBurst(ev.x, ev.y, 14, PALETTE.berryCrimson, 60, 180, 2.2, 4.5, 0.28, 0.56);
               break;
             case 'AURORA_NOVA_END':
-              auroraFlash = Math.max(auroraFlash, 0.85);
+              requestAuroraFlash(0.85);
               spawnBurst(state.camX + (state.viewW || 1280) * 0.5, 190, 32, PALETTE.starGold, 100, 320, 3.0, 6.2, 0.5, 1.1);
               addFloater(state.camX + (state.viewW || 1280) * 0.5, 180, `✦ +${ev.burstBonus || 250}`, PALETTE.starGold, 1.32, { halo: true });
               break;
             case 'DAWN_COMPLETE': {
-              auroraFlash = 1.0;
+              requestAuroraFlash(0.34);
               const vw = state.viewW || 1280;
-              for (let k = 0; k < 42; k++) {
+              const budget = Math.max(0, Math.min(24, CONFETTI_MAX_COUNT - confetti.length));
+              for (let k = 0; k < budget; k++) {
                 confetti.push({
                   x: rng.range(0, vw),
-                  y: rng.range(-120, 140),
-                  vx: rng.range(-48, 48),
-                  vy: rng.range(60, 165),
+                  y: rng.range(-60, 120),
+                  vx: rng.range(-28, 28),
+                  vy: rng.range(42, 108),
                   rot: rng.range(0, Math.PI * 2),
-                  vRot: rng.range(-7, 7),
-                  w: rng.range(6, 11),
-                  h: rng.range(3, 5.5),
-                  color: k % 3 === 0 ? PALETTE.starGold : (k % 3 === 1 ? '#FF9EB0' : PALETTE.auroraMint),
-                  life: 4.5,
+                  vRot: rng.range(-2.5, 2.5),
+                  w: rng.range(2.6, 4.8),
+                  h: rng.range(1.6, 2.8),
+                  color: k % 3 === 0 ? PALETTE.starGold : (k % 3 === 1 ? '#FFF3C4' : PALETTE.auroraMint),
+                  life: 3.8,
                 });
               }
               break;
@@ -522,7 +591,7 @@ export function createFxController(seed = 9001) {
               spawnBurst(wx, wy, 20, PALETTE.starGold, 75, 220, 2.4, 4.2, 0.38, 0.72);
               spawnBurst(wx, wy, 12, PALETTE.auroraCyan, 55, 175, 2.2, 3.6, 0.34, 0.62);
               addFloater(wx, wy - 20, ev.lifeGranted ? '★ +LIFE' : `★ +${ev.bonusPoints || 250}`, PALETTE.starGold, 1.24);
-              auroraFlash = Math.max(auroraFlash, 0.45);
+              requestAuroraFlash(0.45);
               shakeAmp = Math.max(shakeAmp, 4.2);
               shakeTime = Math.max(shakeTime, 0.16);
               break;
@@ -548,9 +617,20 @@ export function createFxController(seed = 9001) {
 
       shakeTime = Math.max(0, shakeTime - safeDt);
       if (shakeTime <= 0) shakeAmp = 0;
-      auroraFlash = Math.max(0, auroraFlash - safeDt * 1.4);
+      fxClock += safeDt;
+      strobeGuard.step(safeDt);
+      auroraFlash = Math.max(0, Math.min(auroraFlash - safeDt * 1.4, strobeGuard.getAlpha()));
       forgeBloom = Math.max(0, forgeBloom - safeDt * 2.5);
-      hitFlash = Math.max(0, hitFlash - safeDt * 3.5);
+      hitFlash = Math.max(0, Math.min(hitFlash - safeDt * 3.5, strobeGuard.getAlpha()));
+      for (let i = 0; i < burstHandles.length; i++) {
+        const bh = burstHandles[i];
+        if (!bh.active) continue;
+        bh.life -= safeDt * 2.2;
+        if (bh.life <= 0) {
+          bh.life = 0;
+          bh.active = false;
+        }
+      }
 
       let w = 0;
       for (let i = 0; i < shootingStars.length; i++) {
@@ -671,14 +751,17 @@ export function createFxController(seed = 9001) {
     },
 
     getShakeOffset() {
-      if (shakeAmp <= 0.1) return { x: 0, y: 0 };
+      if (shakeAmp <= 0.1) {
+        shakeOut.x = 0;
+        shakeOut.y = 0;
+        return shakeOut;
+      }
       const decay = clamp(shakeTime / 0.28, 0, 1);
       const t = (1 - decay) * 55;
       const m = getMotionScale(reducedMotion);
-      return {
-        x: Math.sin(t * 2.3) * shakeAmp * decay * m.shakeScale,
-        y: Math.cos(t * 3.1) * shakeAmp * 0.7 * decay * m.shakeScale,
-      };
+      shakeOut.x = Math.sin(t * 2.3) * shakeAmp * decay * m.shakeScale;
+      shakeOut.y = Math.cos(t * 3.1) * shakeAmp * 0.7 * decay * m.shakeScale;
+      return shakeOut;
     },
 
     triggerFeverBurst(sx, sy) {
@@ -701,7 +784,7 @@ export function createFxController(seed = 9001) {
         phase: 0,
         peerId,
       });
-      auroraFlash = Math.max(auroraFlash, 0.35);
+      requestAuroraFlash(0.35);
     },
 
     spawnGhostGift(sx, sy, giftType = 'STANDARD_RED', vxRel = 0) {
@@ -748,11 +831,16 @@ export function createFxController(seed = 9001) {
 
         ctx.save();
         ctx.globalAlpha = clamp(alpha * 0.96, 0, 1);
-        const grad = ctx.createLinearGradient(b.x1, b.y1, b.x2, b.y2);
-        grad.addColorStop(0, PALETTE.starGold);
-        grad.addColorStop(0.35, PALETTE.auroraMint);
-        grad.addColorStop(0.65, '#FFF6C8');
-        grad.addColorStop(1, PALETTE.auroraCyan);
+        const gCache = getFxGradCache(ctx);
+        let grad = gCache.starBridge;
+        if (!grad) {
+          grad = ctx.createLinearGradient(0, 0, 100, 0);
+          grad.addColorStop(0, PALETTE.starGold);
+          grad.addColorStop(0.35, PALETTE.auroraMint);
+          grad.addColorStop(0.65, '#FFF6C8');
+          grad.addColorStop(1, PALETTE.auroraCyan);
+          gCache.starBridge = grad;
+        }
 
         // Soft outer luminous halo beam
         
@@ -916,11 +1004,17 @@ export function createFxController(seed = 9001) {
       const ribbonLen = reduced ? 92 : 148;
       const tailEndX = ws.screenX + dirX * ribbonLen;
       const tailEndY = ws.y + Math.sin(t * 2.2) * 4 - 8;
-      const rg = ctx.createLinearGradient(ws.screenX, ws.y, tailEndX, tailEndY);
-      rg.addColorStop(0, 'rgba(255, 240, 180, 0.85)');
-      rg.addColorStop(0.35, 'rgba(255, 216, 108, 0.48)');
-      rg.addColorStop(0.75, 'rgba(255, 198, 72, 0.16)');
-      rg.addColorStop(1, 'rgba(255, 192, 64, 0)');
+      const gCache = getFxGradCache(ctx);
+      const rgKey = dirX > 0 ? 'wishRibbonR' : 'wishRibbonL';
+      let rg = gCache[rgKey];
+      if (!rg) {
+        rg = ctx.createLinearGradient(0, 0, dirX * 128, 0);
+        rg.addColorStop(0, 'rgba(255, 240, 180, 0.85)');
+        rg.addColorStop(0.35, 'rgba(255, 216, 108, 0.48)');
+        rg.addColorStop(0.75, 'rgba(255, 198, 72, 0.16)');
+        rg.addColorStop(1, 'rgba(255, 192, 64, 0)');
+        gCache[rgKey] = rg;
+      }
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.moveTo(ws.screenX, ws.y - 6.5);
@@ -951,14 +1045,21 @@ export function createFxController(seed = 9001) {
       }
 
       const haloR = (reduced ? 22 : 28) + pulse * 6;
-      const hg = ctx.createRadialGradient(ws.screenX, ws.y, 2, ws.screenX, ws.y, haloR);
-      hg.addColorStop(0, 'rgba(255, 250, 214, 0.92)');
-      hg.addColorStop(0.45, 'rgba(255, 214, 88, 0.44)');
-      hg.addColorStop(1, 'rgba(255, 198, 64, 0)');
+      let hg = gCache.wishHalo;
+      if (!hg) {
+        hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+        hg.addColorStop(0, 'rgba(255, 250, 214, 0.92)');
+        hg.addColorStop(0.45, 'rgba(255, 214, 88, 0.44)');
+        hg.addColorStop(1, 'rgba(255, 198, 64, 0)');
+        gCache.wishHalo = hg;
+      }
+      ctx.save();
+      ctx.translate(ws.screenX, ws.y);
       ctx.fillStyle = hg;
       ctx.beginPath();
-      ctx.arc(ws.screenX, ws.y, haloR, 0, Math.PI * 2);
+      ctx.arc(0, 0, haloR, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       ctx.translate(ws.screenX, ws.y);
       ctx.rotate(t * (reduced ? 0.5 : 1.8));
@@ -1001,10 +1102,15 @@ export function createFxController(seed = 9001) {
 
         // Outer cyan-gold catch halo
         const haloR = 26 + pulse * 8;
-        const haloGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, haloR + 6);
-        haloGrad.addColorStop(0, 'rgba(127, 200, 248, 0.34)');
-        haloGrad.addColorStop(0.55, 'rgba(255, 224, 102, 0.22)');
-        haloGrad.addColorStop(1, 'rgba(127, 200, 248, 0)');
+        const gCache = getFxGradCache(ctx);
+        let haloGrad = gCache.echoHalo;
+        if (!haloGrad) {
+          haloGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 38);
+          haloGrad.addColorStop(0, 'rgba(127, 200, 248, 0.34)');
+          haloGrad.addColorStop(0.55, 'rgba(255, 224, 102, 0.22)');
+          haloGrad.addColorStop(1, 'rgba(127, 200, 248, 0)');
+          gCache.echoHalo = haloGrad;
+        }
         ctx.fillStyle = haloGrad;
         ctx.beginPath();
         ctx.arc(0, 0, haloR + 6, 0, Math.PI * 2);
@@ -1072,18 +1178,27 @@ export function createFxController(seed = 9001) {
         ctx.save();
         ctx.globalAlpha = clamp(alpha * 0.95, 0, 1);
 
-        // Soft tapered wish trail
-        const grad = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
-        grad.addColorStop(0, '#FFFFFF');
-        grad.addColorStop(0.25, st.color);
-        grad.addColorStop(1, 'rgba(255, 243, 176, 0)');
+        // Soft tapered wish trail (cached gradient per color)
+        const gCache = getFxGradCache(ctx);
+        const sKey = `shoot_${st.color}`;
+        let grad = gCache[sKey];
+        if (!grad) {
+          grad = ctx.createLinearGradient(0, 0, -140, -56);
+          grad.addColorStop(0, '#FFFFFF');
+          grad.addColorStop(0.25, st.color);
+          grad.addColorStop(1, 'rgba(255, 243, 176, 0)');
+          gCache[sKey] = grad;
+        }
+        ctx.save();
+        ctx.translate(st.x, st.y);
         ctx.strokeStyle = grad;
         ctx.lineWidth = 2.8;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(st.x, st.y);
-        ctx.lineTo(tailX, tailY);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(tailX - st.x, tailY - st.y);
         ctx.stroke();
+        ctx.restore();
 
         // Delicate 4-point star head shimmer
         ctx.translate(st.x, st.y);
@@ -1121,17 +1236,18 @@ export function createFxController(seed = 9001) {
     },
 
     drawTrail(ctx) {
+      if (trail.length === 0) return;
+      ctx.save();
       for (let i = 0; i < trail.length; i++) {
         const tr = trail[i];
         const a = clamp(tr.life / tr.maxLife, 0, 1);
-        ctx.save();
         ctx.globalAlpha = a * 0.85;
         ctx.fillStyle = tr.color;
         ctx.beginPath();
         ctx.arc(tr.x, tr.y, tr.r * a, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.restore();
     },
 
     drawFeverRings(ctx) {
@@ -1160,17 +1276,25 @@ export function createFxController(seed = 9001) {
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      const rg = ctx.createLinearGradient(x0 - 54, y0 + 12, x0, y0);
-      rg.addColorStop(0, 'rgba(92, 230, 192, 0)');
-      rg.addColorStop(0.55, 'rgba(92, 230, 192, 0.58)');
-      rg.addColorStop(1, 'rgba(255, 232, 148, 0.92)');
+      const gCache = getFxGradCache(ctx);
+      let rg = gCache.rematchSpark;
+      if (!rg) {
+        rg = ctx.createLinearGradient(-54, 12, 0, 0);
+        rg.addColorStop(0, 'rgba(92, 230, 192, 0)');
+        rg.addColorStop(0.55, 'rgba(92, 230, 192, 0.58)');
+        rg.addColorStop(1, 'rgba(255, 232, 148, 0.92)');
+        gCache.rematchSpark = rg;
+      }
+      ctx.save();
+      ctx.translate(x0, y0);
       ctx.strokeStyle = rg;
       ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(x0 - 54, y0 + 12);
-      ctx.quadraticCurveTo(x0 - 24, y0 - 8, x0, y0);
+      ctx.moveTo(-54, 12);
+      ctx.quadraticCurveTo(-24, -8, 0, 0);
       ctx.stroke();
+      ctx.restore();
 
       ctx.fillStyle = '#FFF3B0';
       ctx.beginPath();
@@ -1180,15 +1304,21 @@ export function createFxController(seed = 9001) {
     },
 
     drawWorldFx(ctx, camX) {
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const a = clamp(p.life / p.maxLife, 0, 1);
+      ctx.save();
+      ctx.translate(-camX, 0);
+      renderBurstFiveLayer(ctx, burstHandles, burstHandles.length, maxBurstLayer, 0.85);
+      ctx.restore();
+      if (particles.length > 0) {
         ctx.save();
-        ctx.globalAlpha = a;
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x - camX, p.y, p.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
-        ctx.fill();
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const a = clamp(p.life / p.maxLife, 0, 1);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x - camX, p.y, p.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -1231,66 +1361,88 @@ export function createFxController(seed = 9001) {
           const len = 85 + (i % 4) * 28;
           const tx = sx - dir * len;
           const ty = sy - len * 0.42;
-          const tipAlpha = (0.48 + (i % 3) * 0.12).toFixed(3);
-          const rgb = i % 3 === 0 ? '92, 230, 192' : (i % 3 === 1 ? '127, 200, 248' : '238, 244, 250');
-          const sg = ctx.createLinearGradient(sx, sy, tx, ty);
-          sg.addColorStop(0, `rgba(${rgb}, ${tipAlpha})`);
-          sg.addColorStop(0.55, `rgba(${rgb}, ${(Number(tipAlpha) * 0.35).toFixed(3)})`);
-          sg.addColorStop(1, `rgba(${rgb}, 0)`);
-          ctx.globalAlpha = 1;
+          const gCache = getFxGradCache(ctx);
+          const slot = i % 3;
+          const sgKey = `squall_${dir > 0 ? 'p' : 'n'}_${slot}`;
+          let sg = gCache[sgKey];
+          if (!sg) {
+            const rgb = SQUALL_RGB_SLOTS[slot];
+            sg = ctx.createLinearGradient(0, 0, -dir * 120, -50);
+            sg.addColorStop(0, `rgba(${rgb}, 0.56)`);
+            sg.addColorStop(0.55, `rgba(${rgb}, 0.20)`);
+            sg.addColorStop(1, `rgba(${rgb}, 0)`);
+            gCache[sgKey] = sg;
+          }
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.globalAlpha = 0.78 + slot * 0.08;
           ctx.strokeStyle = sg;
-          ctx.lineWidth = i % 4 === 0 ? 2.8 : 1.7;
+          ctx.lineWidth = i % 4 === 0 ? 2.6 : 1.6;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(tx, ty);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(tx - sx, ty - sy);
           ctx.stroke();
+          ctx.restore();
         }
         ctx.restore();
       }
 
-      for (let i = 0; i < snow.length; i++) {
-        const s = snow[i];
+      if (snow.length > 0) {
         ctx.save();
-        ctx.globalAlpha = isSquall ? Math.min(0.95, s.alpha * 1.25) : s.alpha;
         if (Math.abs(windTilt) > 2.2) {
-          ctx.strokeStyle = isSquall && i % 3 === 0 ? PALETTE.auroraCyan : PALETTE.snow;
-          ctx.lineWidth = s.r * (isSquall ? 0.68 : 0.55);
-          ctx.beginPath();
-          ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x - windTilt * (isSquall ? 2.2 : 1.4), s.y - (isSquall ? 13 : 7));
-          ctx.stroke();
+          const dx = -windTilt * (isSquall ? 2.2 : 1.4);
+          const dy = -(isSquall ? 13 : 7);
+          const lwScale = isSquall ? 0.68 : 0.55;
+          for (let i = 0; i < snow.length; i++) {
+            const s = snow[i];
+            ctx.globalAlpha = isSquall ? Math.min(0.95, s.alpha * 1.25) : s.alpha;
+            ctx.strokeStyle = isSquall && i % 3 === 0 ? PALETTE.auroraCyan : PALETTE.snow;
+            ctx.lineWidth = s.r * lwScale;
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y);
+            ctx.lineTo(s.x + dx, s.y + dy);
+            ctx.stroke();
+          }
         } else {
           ctx.fillStyle = PALETTE.snow;
+          for (let i = 0; i < snow.length; i++) {
+            const s = snow[i];
+            ctx.globalAlpha = isSquall ? Math.min(0.95, s.alpha * 1.25) : s.alpha;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      if (embers.length > 0) {
+        ctx.save();
+        for (let i = 0; i < embers.length; i++) {
+          const em = embers[i];
+          const a = clamp(em.life / em.maxLife, 0, 1);
+          ctx.globalAlpha = a * 0.85;
+          ctx.fillStyle = em.color;
+          /* gouache: replaced shadowBlur with soft glow sprite */
           ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
-      for (let i = 0; i < embers.length; i++) {
-        const em = embers[i];
-        const a = clamp(em.life / em.maxLife, 0, 1);
+      if (confetti.length > 0) {
         ctx.save();
-        ctx.globalAlpha = a * 0.85;
-        ctx.fillStyle = em.color;
-        
-        /* gouache: replaced shadowBlur with soft glow sprite */
-        ctx.beginPath();
-        ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      for (let i = 0; i < confetti.length; i++) {
-        const c = confetti[i];
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.rotate(c.rot);
-        ctx.fillStyle = c.color;
-        ctx.globalAlpha = 0.88;
-        ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+        for (let i = 0; i < confetti.length; i++) {
+          const c = confetti[i];
+          const lifeFrac = clamp(c.life / 3.8, 0, 1);
+          ctx.globalAlpha = lifeFrac * 0.44;
+          ctx.fillStyle = c.color;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, Math.max(1.4, c.w * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     },
@@ -1317,6 +1469,8 @@ export function createFxController(seed = 9001) {
     getAuroraFlash() { return auroraFlash * getMotionScale(reducedMotion).flashScale; },
     getForgeBloom() { return forgeBloom; },
     getHitFlash() { return hitFlash; },
+    getStrobeStats() { return strobeGuard.getStats(); },
+    setMaxBurstLayer(layer) { maxBurstLayer = Math.max(0, Math.min(MAX_BURST_LAYERS, Math.floor(layer))); },
     getFeverPulse() { return 0.5 + 0.5 * Math.sin(feverPulsePhase); },
   };
 }
