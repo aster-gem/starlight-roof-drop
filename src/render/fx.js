@@ -111,6 +111,92 @@ export function createFxController(seed = 9001) {
   let emberAcc = 0;
   let feverPulsePhase = 0;
   let nextShootingStarTimer = 3.2;
+  let squallIntensity = 0;
+
+  // R7-W2-01: Zero-GC pre-allocated batch buckets for drawSnowAndConfetti
+  const SNOW_DOT_ALPHAS = [0.35, 0.60, 0.85];
+  const snowDotBuckets = [[], [], []];
+  const snowStreakBuckets = [
+    { color: PALETTE.snow, lw: 0.95, items: [], sumAlpha: 0 },
+    { color: PALETTE.snow, lw: 1.65, items: [], sumAlpha: 0 },
+    { color: PALETTE.auroraCyan, lw: 0.95, items: [], sumAlpha: 0 },
+    { color: PALETTE.auroraCyan, lw: 1.65, items: [], sumAlpha: 0 },
+  ];
+  const sparkBucketList = [
+    { color: PALETTE.starGold, items: [], sumAlpha: 0, count: 0 },
+    { color: PALETTE.starGold, items: [], sumAlpha: 0, count: 0 },
+    { color: PALETTE.auroraMint, items: [], sumAlpha: 0, count: 0 },
+    { color: PALETTE.auroraMint, items: [], sumAlpha: 0, count: 0 },
+    { color: '#FFF3C4', items: [], sumAlpha: 0, count: 0 },
+    { color: '#FFF3C4', items: [], sumAlpha: 0, count: 0 },
+  ];
+  const sparkExtraBuckets = [];
+  function pushSparkItem(color, alpha, x, y, r) {
+    if (alpha < 0.04) return;
+    const tier = alpha < 0.44 ? 0 : 1;
+    let b = null;
+    if (color === PALETTE.starGold) b = sparkBucketList[tier];
+    else if (color === PALETTE.auroraMint) b = sparkBucketList[2 + tier];
+    else if (color === '#FFF3C4') b = sparkBucketList[4 + tier];
+    else {
+      for (let k = 0; k < sparkExtraBuckets.length; k++) {
+        const eb = sparkExtraBuckets[k];
+        if (eb.color === color && eb.tier === tier) {
+          b = eb;
+          break;
+        }
+      }
+      if (!b) {
+        b = { color, tier, items: [], sumAlpha: 0, count: 0 };
+        sparkExtraBuckets.push(b);
+      }
+    }
+    b.items.push(x, y, r);
+    b.sumAlpha += alpha;
+    b.count++;
+  }
+  function flushSparkBuckets(ctx) {
+    for (let k = 0; k < sparkBucketList.length; k++) {
+      const b = sparkBucketList[k];
+      if (b.count === 0) continue;
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = clamp(b.sumAlpha / b.count, 0.04, 1);
+      ctx.beginPath();
+      const arr = b.items;
+      for (let j = 0; j < arr.length; j += 3) {
+        const px = arr[j];
+        const py = arr[j + 1];
+        const pr = arr[j + 2];
+        if (pr <= 2 && typeof ctx.rect === 'function') {
+          ctx.rect(px - pr, py - pr, pr * 2, pr * 2);
+        } else {
+          ctx.moveTo(px + pr, py);
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+    }
+    for (let k = 0; k < sparkExtraBuckets.length; k++) {
+      const b = sparkExtraBuckets[k];
+      if (b.count === 0) continue;
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = clamp(b.sumAlpha / b.count, 0.04, 1);
+      ctx.beginPath();
+      const arr = b.items;
+      for (let j = 0; j < arr.length; j += 3) {
+        const px = arr[j];
+        const py = arr[j + 1];
+        const pr = arr[j + 2];
+        if (pr <= 2 && typeof ctx.rect === 'function') {
+          ctx.rect(px - pr, py - pr, pr * 2, pr * 2);
+        } else {
+          ctx.moveTo(px + pr, py);
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+    }
+  }
 
   function spawnFiveLayerBurst(x, y, radius = 22, alpha = 0.92) {
     const h = burstHandles[burstWriteIdx];
@@ -227,6 +313,7 @@ export function createFxController(seed = 9001) {
       ghostGifts.length = 0;
       emotes.length = 0;
       nextShootingStarTimer = 3.2;
+      squallIntensity = 0;
       shakeAmp = 0;
       shakeTime = 0;
       auroraFlash = 0;
@@ -245,6 +332,12 @@ export function createFxController(seed = 9001) {
       const isStarfall = weatherId === 'SILVER_STARFALL';
       const isSquall = weatherId === 'POLAR_SQUALL';
       const isRush = weatherId === 'CHIMNEY_RUSH';
+      const squallTarget = isSquall ? 1 : 0;
+      if (squallIntensity < squallTarget) {
+        squallIntensity = clamp(squallIntensity + safeDt / 0.9, 0, 1);
+      } else if (squallIntensity > squallTarget) {
+        squallIntensity = clamp(squallIntensity - safeDt / 1.1, 0, 1);
+      }
 
       // Periodic graceful wish-bearing shooting stars (cascading silver-gold in SILVER_STARFALL!)
       nextShootingStarTimer -= safeDt;
@@ -1360,11 +1453,10 @@ export function createFxController(seed = 9001) {
     },
 
     drawSnowAndConfetti(ctx, state) {
-      const isSquall = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
-      const windTilt = (state.windAccel * 0.08) + (state.windTelegraphTimer > 0 ? state.windDir * 5.5 : 0) + (isSquall ? (state.windDir || 1) * 7.5 : 0);
+      const windTilt = (state.windAccel * 0.08) + (state.windTelegraphTimer > 0 ? state.windDir * 5.5 : 0) + (squallIntensity > 0 ? (state.windDir || 1) * 7.5 * squallIntensity : 0);
 
       // Dramatic diagonal wind-slanted aurora snowsheets during POLAR_SQUALL
-      if (isSquall) {
+      if (squallIntensity > 0.01) {
         const dir = state.windDir || 1;
         const vw = state.viewW || 1280;
         const t = state.elapsedSec || 0;
@@ -1390,7 +1482,7 @@ export function createFxController(seed = 9001) {
           }
           ctx.save();
           ctx.translate(sx, sy);
-          ctx.globalAlpha = 0.78 + slot * 0.08;
+          ctx.globalAlpha = (0.78 + slot * 0.08) * squallIntensity;
           ctx.strokeStyle = sg;
           ctx.lineWidth = i % 4 === 0 ? 2.6 : 1.6;
           ctx.lineCap = 'round';
@@ -1405,59 +1497,93 @@ export function createFxController(seed = 9001) {
 
       if (snow.length > 0) {
         ctx.save();
+        const snowAlphaScale = lerpRange(1.0, 1.25, squallIntensity);
         if (Math.abs(windTilt) > 2.2) {
-          const dx = -windTilt * (isSquall ? 2.2 : 1.4);
-          const dy = -(isSquall ? 13 : 7);
-          const lwScale = isSquall ? 0.68 : 0.55;
+          const dx = -windTilt * lerpRange(1.4, 2.2, squallIntensity);
+          const dy = -lerpRange(7, 13, squallIntensity);
+          const lwScale = lerpRange(0.55, 0.68, squallIntensity);
+          for (let k = 0; k < snowStreakBuckets.length; k++) {
+            snowStreakBuckets[k].items.length = 0;
+            snowStreakBuckets[k].sumAlpha = 0;
+          }
           for (let i = 0; i < snow.length; i++) {
             const s = snow[i];
-            ctx.globalAlpha = isSquall ? Math.min(0.95, s.alpha * 1.25) : s.alpha;
-            ctx.strokeStyle = isSquall && i % 3 === 0 ? PALETTE.auroraCyan : PALETTE.snow;
-            ctx.lineWidth = s.r * lwScale;
+            const isCyan = squallIntensity > 0.01 && i % 3 === 0;
+            const lwTier = s.r * lwScale < 1.3 ? 0 : 1;
+            const b = snowStreakBuckets[(isCyan ? 2 : 0) + lwTier];
+            b.items.push(i);
+            b.sumAlpha += Math.min(0.95, s.alpha * snowAlphaScale);
+          }
+          for (let k = 0; k < snowStreakBuckets.length; k++) {
+            const b = snowStreakBuckets[k];
+            const count = b.items.length;
+            if (count === 0) continue;
+            ctx.strokeStyle = b.color;
+            ctx.lineWidth = b.lw;
+            ctx.globalAlpha = b.sumAlpha / count;
             ctx.beginPath();
-            ctx.moveTo(s.x, s.y);
-            ctx.lineTo(s.x + dx, s.y + dy);
+            for (let j = 0; j < count; j++) {
+              const s = snow[b.items[j]];
+              ctx.moveTo(s.x, s.y);
+              ctx.lineTo(s.x + dx, s.y + dy);
+            }
             ctx.stroke();
           }
         } else {
-          ctx.fillStyle = PALETTE.snow;
+          snowDotBuckets[0].length = 0;
+          snowDotBuckets[1].length = 0;
+          snowDotBuckets[2].length = 0;
           for (let i = 0; i < snow.length; i++) {
-            const s = snow[i];
-            ctx.globalAlpha = isSquall ? Math.min(0.95, s.alpha * 1.25) : s.alpha;
+            const a = Math.min(0.95, snow[i].alpha * snowAlphaScale);
+            const bi = a < 0.475 ? 0 : (a < 0.725 ? 1 : 2);
+            snowDotBuckets[bi].push(i);
+          }
+          ctx.fillStyle = PALETTE.snow;
+          for (let bi = 0; bi < 3; bi++) {
+            const bucket = snowDotBuckets[bi];
+            const count = bucket.length;
+            if (count === 0) continue;
+            ctx.globalAlpha = SNOW_DOT_ALPHAS[bi];
             ctx.beginPath();
-            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            for (let j = 0; j < count; j++) {
+              const s = snow[bucket[j]];
+              if (s.r <= 2 && typeof ctx.rect === 'function') {
+                ctx.rect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+              } else {
+                ctx.moveTo(s.x + s.r, s.y);
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+              }
+            }
             ctx.fill();
           }
         }
         ctx.restore();
       }
 
-      if (embers.length > 0) {
+      if (embers.length > 0 || confetti.length > 0) {
         ctx.save();
+        for (let k = 0; k < sparkBucketList.length; k++) {
+          sparkBucketList[k].items.length = 0;
+          sparkBucketList[k].sumAlpha = 0;
+          sparkBucketList[k].count = 0;
+        }
+        for (let k = 0; k < sparkExtraBuckets.length; k++) {
+          sparkExtraBuckets[k].items.length = 0;
+          sparkExtraBuckets[k].sumAlpha = 0;
+          sparkExtraBuckets[k].count = 0;
+        }
         for (let i = 0; i < embers.length; i++) {
           const em = embers[i];
-          const a = clamp(em.life / em.maxLife, 0, 1);
-          ctx.globalAlpha = a * 0.85;
-          ctx.fillStyle = em.color;
-          /* gouache: replaced shadowBlur with soft glow sprite */
-          ctx.beginPath();
-          ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
-          ctx.fill();
+          const a = clamp(em.life / em.maxLife, 0, 1) * 0.85;
+          pushSparkItem(em.color, a, em.x, em.y, em.r);
         }
-        ctx.restore();
-      }
-
-      if (confetti.length > 0) {
-        ctx.save();
         for (let i = 0; i < confetti.length; i++) {
           const c = confetti[i];
-          const lifeFrac = clamp(c.life / 3.8, 0, 1);
-          ctx.globalAlpha = lifeFrac * 0.44;
-          ctx.fillStyle = c.color;
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, Math.max(1.4, c.w * 0.45), 0, Math.PI * 2);
-          ctx.fill();
+          const a = clamp(c.life / 3.8, 0, 1) * 0.44;
+          pushSparkItem(c.color, a, c.x, c.y, Math.max(1.4, c.w * 0.45));
         }
+        /* gouache: replaced shadowBlur with soft glow sprite */
+        flushSparkBuckets(ctx);
         ctx.restore();
       }
     },
