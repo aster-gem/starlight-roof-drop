@@ -48,6 +48,31 @@ function getKittyBustCache() {
 }
 
 /**
+ * R4-T05: Read-only asset telemetry forwarder for window.__starlight.getAssetTelemetry().
+ * Zero side effects when queried before the first sleigh draw.
+ */
+export function getKittyAssetTelemetry() {
+  if (!sharedKittyBustCache) {
+    return Object.freeze({
+      assetId: 'santa_kitty_chibi_assembled',
+      level: 'unloaded',
+      reason: null,
+      source: 'none',
+      status: null,
+      attempts: 0,
+      fallbackRate: 0,
+      baked: false,
+      cacheBackend: 'none',
+      ready: false,
+      disposed: false,
+      slotCount: 1,
+      vramBytes: 0,
+    });
+  }
+  return sharedKittyBustCache.getTelemetry();
+}
+
+/**
  * Pure M20 helper: gate & compute icy #DCE8FF scarf tail frost-sparkle intensity
  * during deep-winter odd wave cycles (damped under prefers-reduced-motion).
  */
@@ -489,7 +514,8 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   }
 
   ctx.save();
-  ctx.globalAlpha = alpha * 0.58;
+  const ghostAlphaBase = clamp(alpha, 0, 1);
+  ctx.globalAlpha = ghostAlphaBase * 0.44;
 
   // Mini fluttering translucent scarf trail
   drawGhostMiniScarf(ctx, sx, sy, ghost.scarfAngle || 0, timeSec, scarfTint, ghost.fever);
@@ -513,7 +539,33 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.bezierCurveTo(29, 17, 32, 9, 27, 3);
   ctx.stroke();
 
-  // Smooth storybook Bezier ghost sleigh hull (keeps R14-T11 zero-kitty-cache guard intact)
+  // R4-T05 (migrated R14-T11): Reuse single static 128x128 bust cache (zero new VRAM slot),
+  // kept translucent cool cyan/mint with strict source-over glow overlay (zero shadowBlur).
+  const bustDrawn = getKittyBustCache().draw(
+    ctx,
+    KITTY_BUST_RECT.x,
+    KITTY_BUST_RECT.y,
+    KITTY_BUST_RECT.w,
+    KITTY_BUST_RECT.h
+  );
+  if (bustDrawn) {
+    const ghostGlow = getGlowSprites()?.cyan || getGlowSprites()?.mint;
+    if (ghostGlow) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = ghostAlphaBase * 0.18;
+      ctx.drawImage(
+        ghostGlow,
+        KITTY_BUST_RECT.x - 4,
+        KITTY_BUST_RECT.y - 4,
+        KITTY_BUST_RECT.w + 8,
+        KITTY_BUST_RECT.h + 8
+      );
+      ctx.restore();
+    }
+  }
+
+  // Smooth storybook Bezier ghost sleigh hull
   ctx.fillStyle = ghost.fever
     ? 'rgba(255, 224, 102, 0.24)'
     : (ghostLiv && ghostLiv.id === 'VELVET_BERRY' ? 'rgba(138, 36, 70, 0.36)' : 'rgba(92, 230, 192, 0.22)');
@@ -540,37 +592,39 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.quadraticCurveTo(2, 10.2, 22, 7.6);
   ctx.stroke();
 
-  // Rounded storybook cat-ear rider ghost silhouette
-  ctx.fillStyle = ghost.fever
-    ? 'rgba(255, 224, 102, 0.26)'
-    : (ghostLiv && ghostLiv.id === 'VELVET_BERRY' ? 'rgba(138, 36, 70, 0.38)' : 'rgba(92, 230, 192, 0.24)');
-  ctx.strokeStyle = trimTint;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(-5, 0.5, 8.2, 8.8, -0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  // Rounded storybook cat-ear rider ghost silhouette fallback when bust cache is unavailable
+  if (!bustDrawn) {
+    ctx.fillStyle = ghost.fever
+      ? 'rgba(255, 224, 102, 0.26)'
+      : (ghostLiv && ghostLiv.id === 'VELVET_BERRY' ? 'rgba(138, 36, 70, 0.38)' : 'rgba(92, 230, 192, 0.24)');
+    ctx.strokeStyle = trimTint;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(-5, 0.5, 8.2, 8.8, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.beginPath();
-  ctx.arc(-4, -9.5, 8.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-4, -9.5, 8.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-  // Soft curved ears
-  ctx.beginPath();
-  ctx.moveTo(-11, -14.5);
-  ctx.quadraticCurveTo(-15.5, -24.5, -12, -25.5);
-  ctx.quadraticCurveTo(-7.5, -22.5, -4.5, -17.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(1.5, -14.5);
-  ctx.quadraticCurveTo(5.8, -24.5, 3.2, -25.5);
-  ctx.quadraticCurveTo(-0.5, -22.5, -1.5, -17.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    // Soft curved ears
+    ctx.beginPath();
+    ctx.moveTo(-11, -14.5);
+    ctx.quadraticCurveTo(-15.5, -24.5, -12, -25.5);
+    ctx.quadraticCurveTo(-7.5, -22.5, -4.5, -17.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1.5, -14.5);
+    ctx.quadraticCurveTo(5.8, -24.5, 3.2, -25.5);
+    ctx.quadraticCurveTo(-0.5, -22.5, -1.5, -17.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Luminous ghost star prow lantern
   ctx.translate(28, -4);
@@ -783,35 +837,86 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   });
 
   if (!bustDrawn) {
-    // L1 procedural silhouette fallback when offscreen bust SVG is not yet loaded.
-    ctx.fillStyle = '#12192B';
-    ctx.strokeStyle = state.feverActive ? PALETTE.starGold : '#C6DBF2';
-    ctx.lineWidth = 1.4;
+    // R4-T05: L1 warm storybook chibi fallback (purple hair, pink ears, warm cream face, red cap accent).
+    const l1Outline = state.feverActive ? PALETTE.starGold : '#462E4E';
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = l1Outline;
+
+    // Cozy plum coat torso
+    ctx.fillStyle = '#6B3552';
     ctx.beginPath();
-    ctx.ellipse(-5, 0, 8, 9, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-4, -10, 9, 0, Math.PI * 2);
+    ctx.ellipse(-5, 0.5, 8.2, 8.6, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Purple hair back volume
+    ctx.fillStyle = '#5B3E78';
     ctx.beginPath();
-    ctx.moveTo(-11, -15);
-    ctx.lineTo(-14, -27);
-    ctx.lineTo(-4, -18);
+    ctx.arc(-4.5, -10.5, 9.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cat ears (purple outer + pink inner)
+    ctx.fillStyle = '#6F4D91';
+    ctx.beginPath();
+    ctx.moveTo(-11, -15.5);
+    ctx.quadraticCurveTo(-15, -25.5, -11.5, -26.5);
+    ctx.quadraticCurveTo(-7, -23.5, -4, -18.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(2, -15);
-    ctx.lineTo(6, -27);
-    ctx.lineTo(-1, -18);
+    ctx.moveTo(1.5, -15.5);
+    ctx.quadraticCurveTo(5.8, -25.5, 2.8, -26.5);
+    ctx.quadraticCurveTo(-0.5, -23.5, -1.5, -18.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
+    ctx.fillStyle = '#F2A9BC';
+    ctx.beginPath();
+    ctx.moveTo(-10.2, -17);
+    ctx.lineTo(-12.2, -23.5);
+    ctx.lineTo(-6.2, -19.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0.8, -17);
+    ctx.lineTo(2.8, -23.5);
+    ctx.lineTo(-1.2, -19.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm cream face
+    ctx.fillStyle = '#F7E3CC';
+    ctx.beginPath();
+    ctx.arc(-3.5, -9.8, 6.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Purple bangs
+    ctx.fillStyle = '#6F4D91';
+    ctx.beginPath();
+    ctx.arc(-4.5, -12.6, 7.2, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Small festive red cap accent + cream trim
+    ctx.fillStyle = '#C8424D';
+    ctx.beginPath();
+    ctx.moveTo(-10.5, -15.8);
+    ctx.quadraticCurveTo(-6.5, -24.5, 1.5, -18.5);
+    ctx.lineTo(-1, -15.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FFF2DC';
+    ctx.beginPath();
+    ctx.roundRect(-10.8, -16.8, 10.6, 2.6, 1.3);
+    ctx.fill();
+
+    // Gold bell/button accent on coat
     ctx.fillStyle = PALETTE.starGold;
     ctx.beginPath();
-    ctx.arc(-9, -2, 2.3, 0, Math.PI * 2);
+    ctx.arc(-8.5, -1.8, 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
 

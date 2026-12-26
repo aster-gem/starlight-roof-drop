@@ -1153,7 +1153,9 @@ body.portrait .emote-bar {
   color: #FFF7EA;
   transition: transform 0.12s ease, opacity 0.12s ease;
 }
-.drop-btn:active { transform: scale(0.92); }
+.drop-btn:active,
+#drop-btn:active,
+#btn-drop:active { transform: scale(0.94); }
 
 /* Frameless Dawn Postcard on Game Over (remove .modal-card box!) */
 #gameover-overlay {
@@ -1515,11 +1517,62 @@ body.portrait .emote-bar {
   opacity: 0.65;
   pointer-events: none;
 }
+@keyframes toy-dial-pop {
+  0% { transform: scale(0.94); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1.08); }
+}
 .toy-btn.active {
   background: #C93B4B;
   border-color: #FFE6A7;
   color: #FFF5DC;
   transform: scale(1.08);
+  box-shadow: 0 0 0 2px rgba(255, 230, 167, 0.36);
+  animation: toy-dial-pop 160ms ease-out;
+}
+@media (min-width: 641px) {
+  .toy-dial {
+    gap: 8px;
+  }
+  .toy-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .toy-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 42px;
+    height: 42px;
+    transform: translate(-50%, -50%);
+    background: transparent;
+    border-radius: 50%;
+  }
+  .toy-key {
+    right: -3px;
+    bottom: -2px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: rgba(18, 22, 34, 0.92);
+    border: 1px solid rgba(255, 230, 167, 0.55);
+    color: #F5E6C4;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 1;
+  }
+  .toy-btn.active .toy-key {
+    background: #5E1D28;
+    border-color: #FFE6A7;
+    color: #FFF8E6;
+    opacity: 1;
+  }
 }
 @media (max-width: 640px) {
   .toy-dial {
@@ -1987,7 +2040,8 @@ body.portrait .emote-bar {
 @media (prefers-reduced-motion: reduce) {
   #hud-score.pulse,
   #hud-combo.fever,
-  #hud-combo.combo-pop {
+  #hud-combo.combo-pop,
+  .toy-btn.active {
     animation: none;
   }
   #hud-fever-bar,
@@ -1996,7 +2050,8 @@ body.portrait .emote-bar {
   #hud-wind-arrow,
   #hud-combo,
   .room-widget,
-  .icon-btn {
+  .icon-btn,
+  .toy-btn {
     transition: none;
   }
 }
