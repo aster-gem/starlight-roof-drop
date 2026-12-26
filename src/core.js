@@ -61,6 +61,9 @@ export const CONSTANTS = {
   POLAR_SQUALL_BONUS: 50,
   CHIMNEY_CHAIN_BONUS: 40,
   CHIMNEY_CHAIN_DURATION: 4.5,
+  ECHO_CATCH_RADIUS: 48,
+  ECHO_CATCH_SCORE: 150,
+  ECHO_GIFT_LIFE: 3.6,
 
   // Chimney heights & world ground
   CHIMNEY_MIN_Y: 390,
@@ -256,6 +259,123 @@ export const WEATHER_META = {
     accent: '#7FC8F8',
   },
 };
+
+export const LIVERY_STORAGE_KEY = 'starlight_roof_drop_liveries_v1';
+
+export const LIVERY_ORDER = [
+  'CLASSIC',
+  'STARLIGHT_GOLD',
+  'FROST_MINT_REINDEER',
+  'VELVET_BERRY',
+];
+
+export const LIVERIES = {
+  CLASSIC: {
+    id: 'CLASSIC',
+    dot: '#E04F5F',
+    scarfStart: '#E84A5F',
+    scarfMid: '#F26B7A',
+    scarfEnd: '#FFE066',
+    sleighBody: '#161E33',
+    sleighTrim: '#9DBBE0',
+    runner: '#FFE066',
+    prowGlow: '#FFE066',
+    antlerOrb: null,
+  },
+  STARLIGHT_GOLD: {
+    id: 'STARLIGHT_GOLD',
+    dot: '#FFE066',
+    scarfStart: '#FFF3B0',
+    scarfMid: '#FFE066',
+    scarfEnd: '#FFB830',
+    sleighBody: '#1D243C',
+    sleighTrim: '#FFE066',
+    runner: '#FFF3B0',
+    prowGlow: '#FFF7C2',
+    antlerOrb: null,
+  },
+  FROST_MINT_REINDEER: {
+    id: 'FROST_MINT_REINDEER',
+    dot: '#5CE6C0',
+    scarfStart: '#5CE6C0',
+    scarfMid: '#9EF7DF',
+    scarfEnd: '#EEF4FA',
+    sleighBody: '#132638',
+    sleighTrim: '#5CE6C0',
+    runner: '#7FF5D6',
+    prowGlow: '#A8FFF0',
+    antlerOrb: '#5CE6C0',
+  },
+  VELVET_BERRY: {
+    id: 'VELVET_BERRY',
+    dot: '#A82644',
+    scarfStart: '#C92F50',
+    scarfMid: '#E6637D',
+    scarfEnd: '#FFE066',
+    sleighBody: '#5E1A2E',
+    sleighTrim: '#E2B455',
+    runner: '#F2C96B',
+    prowGlow: '#FFE6A3',
+    antlerOrb: null,
+  },
+};
+
+export function sanitizeLiveryId(id) {
+  return (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LIVERIES, id)) ? id : 'CLASSIC';
+}
+
+export function computeLiveryUnlocks(prevUnlocks = ['CLASSIC'], runCtx = {}) {
+  const set = new Set(['CLASSIC']);
+  if (Array.isArray(prevUnlocks)) {
+    for (const u of prevUnlocks) {
+      if (Object.prototype.hasOwnProperty.call(LIVERIES, u)) set.add(u);
+    }
+  }
+  if (runCtx && runCtx.dawnComplete) {
+    set.add('STARLIGHT_GOLD');
+  }
+  if (runCtx && ((Number(runCtx.bellsRung) || 0) + (Number(runCtx.lanternsRung) || 0)) >= 10) {
+    set.add('FROST_MINT_REINDEER');
+  }
+  if (runCtx && runCtx.dailyCompleted) {
+    set.add('VELVET_BERRY');
+  }
+  return LIVERY_ORDER.filter((id) => set.has(id));
+}
+
+export function loadLiveryData(storage = null) {
+  const fallback = { selected: 'CLASSIC', unlocked: ['CLASSIC'] };
+  const st = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (!st || typeof st.getItem !== 'function') return fallback;
+  try {
+    const raw = JSON.parse(st.getItem(LIVERY_STORAGE_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return fallback;
+    const unlocked = computeLiveryUnlocks(raw.unlocked, {});
+    const sel = sanitizeLiveryId(raw.selected);
+    return {
+      selected: unlocked.includes(sel) ? sel : 'CLASSIC',
+      unlocked,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveLiveryData(data, storage = null) {
+  const st = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+  if (!st || typeof st.setItem !== 'function') return false;
+  try {
+    const unlocked = computeLiveryUnlocks(data && data.unlocked, {});
+    const sel = sanitizeLiveryId(data && data.selected);
+    st.setItem(LIVERY_STORAGE_KEY, JSON.stringify({
+      selected: unlocked.includes(sel) ? sel : 'CLASSIC',
+      unlocked,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -558,6 +678,8 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     gifts: [],
     debris: [],
     lanterns: [],
+    echoGifts: [],
+    selectedLivery: 'CLASSIC',
     lastChimneyX: 0,
     lastChimneyType: 'STANDARD',
     spawnedCount: 0,
@@ -658,6 +780,7 @@ export function resetRunState(state, seed = null) {
   state.gifts.length = 0;
   state.debris.length = 0;
   if (Array.isArray(state.lanterns)) state.lanterns.length = 0; else state.lanterns = [];
+  if (Array.isArray(state.echoGifts)) state.echoGifts.length = 0; else state.echoGifts = [];
   state.lastChimneyX = 0;
   state.lastChimneyType = 'STANDARD';
   state.spawnedCount = 0;
