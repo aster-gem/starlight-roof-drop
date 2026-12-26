@@ -248,6 +248,7 @@ export function createAudioSynth() {
   let lastDawnCompleteMs = -Infinity;
   let lastSettlementMs = -Infinity;
   let lastAmbienceTime = 0;
+  let goldenWishDensityBoostTimer = 0;
   let lastAppliedLayerId = null;
   let dawnStepCounter = 0;
   let gameOverChordPlayed = false;
@@ -1027,6 +1028,17 @@ export function createAudioSynth() {
       };
     },
 
+    getBeatPhase() {
+      if (!ctx || muted || suspendedForBg || paused) return 0;
+      const bq = barQuantizer.getState();
+      const bpm = bq && Number.isFinite(bq.bpm) && bq.bpm > 0 ? bq.bpm : stepSecToBpm(0.295);
+      const startTime = bq && Number.isFinite(bq.startTime) ? bq.startTime : 0;
+      const beatSec = 60 / bpm;
+      const elapsed = Math.max(0, ctx.currentTime - startTime);
+      const phase = (elapsed % beatSec) / beatSec;
+      return Number.isFinite(phase) ? phase : 0;
+    },
+
     getDiagnostics() {
       return {
         muted,
@@ -1050,8 +1062,14 @@ export function createAudioSynth() {
       lastAmbienceTime = now;
 
       const active = Boolean(state && state.mode === 'PLAYING' && !paused && !suspendedForBg);
+      if (goldenWishDensityBoostTimer > 0) {
+        goldenWishDensityBoostTimer = Math.max(0, goldenWishDensityBoostTimer - dt);
+      }
+      const goldenWishBoost = active && goldenWishDensityBoostTimer > 0
+        ? 0.28 * (goldenWishDensityBoostTimer / 0.9)
+        : 0;
       const density = active
-        ? Math.min(1, (voiceGuard.getStats().active / MAX_ACTIVE_VOICES) + (state.feverActive ? 0.35 : 0))
+        ? Math.min(1, (voiceGuard.getStats().active / MAX_ACTIVE_VOICES) + (state.feverActive ? 0.35 : 0) + goldenWishBoost)
         : 0;
       updateReverbBus(density, dt);
 
@@ -1072,6 +1090,16 @@ export function createAudioSynth() {
         level = 0.014;
         targetFreq = 1080;
         targetQ = 0.7;
+      } else if (active && !muted && wId === 'CHIMNEY_RUSH') {
+        // Gentle warm-hearth wind modulation synced to beatPhase (Q <= 2.1, LP <= 1150Hz)
+        const bq = barQuantizer.getState();
+        const bpm = bq && Number.isFinite(bq.bpm) && bq.bpm > 0 ? bq.bpm : stepSecToBpm(0.295);
+        const startTime = bq && Number.isFinite(bq.startTime) ? bq.startTime : 0;
+        const bPhase = (Math.max(0, now - startTime) * bpm / 60) % 1;
+        const warmPulse = 0.5 + 0.5 * Math.sin(bPhase * Math.PI * 2);
+        level = Math.min(0.068, 0.022 + warmPulse * 0.016 + windMag * 0.028);
+        targetFreq = Math.min(1080, 520 + warmPulse * 240 + windMag * 180);
+        targetQ = Math.min(2.1, 1.45 + warmPulse * 0.35);
       }
       try {
         windFilter.Q.setTargetAtTime(clampQ(targetQ, 1.6), now, 0.16);
@@ -1165,6 +1193,7 @@ export function createAudioSynth() {
 
           case 'GOLDEN_WISH':
             triggerDuckSafe('medium');
+            goldenWishDensityBoostTimer = 0.9;
             if (ctx) {
               scheduleGoldenWishHarp(getComboPitch(ev.combo || 1, state.feverActive), ctx.currentTime, 1.0);
             }
