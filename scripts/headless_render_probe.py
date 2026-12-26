@@ -1,23 +1,43 @@
 #!/usr/bin/env python3
 """
-R3-PROBE: Zero-dependency headless Chromium render/screenshot/FPS probe.
+R4-PROBE: Zero-dependency headless Chromium render/screenshot/FPS/asset probe.
 
 Uses pre-installed Chromium + ChromeDriver + Python selenium + PIL.
-Loads index.html via file:// with --allow-file-access-from-files (because container
-Chromium policy blocks http://127.0.0.1 / http://localhost).
-Captures desktop (1280x720) and portrait (390x844) title + PLAYING PNG screenshots into
-/tmp/starlight_qa_shots/, verifies game DOM + image variance (std > 5.0), collects console
-errors, and measures real PLAYING rAF frame timings over >= 3 seconds.
+Supports both:
+  - --serve-http: spins up a temporary local 127.0.0.1 static HTTP server
+    (falling back explicitly to file:// with assetDegradedWarning if blocked).
+  - --url: probes an explicit HTTP/HTTPS/file URL.
+  - default: loads index.html via file:// with --allow-file-access-from-files.
+
+Captures:
+  1. desktop_title_1280x720.png
+  2. desktop_play_1280x720.png
+  3. desktop_fever_reindeer_1280x720.png
+  4. desktop_village_specials_1280x720.png
+  5. desktop_ghost_sleigh_1280x720.png
+  6. portrait_title_390x844.png
+  7. portrait_play_390x844.png
+
+Verifies image variance (std > 5.0), console errors, PLAYING rAF FPS,
+sceneChecks anti-fake receipts, and 3-layer asset authenticity:
+  - Layer 1: DOM <img> complete && naturalWidth > 0
+  - Layer 2: Resource timing / HTTP status entries
+  - Layer 3: window.__starlight.getAssetTelemetry()
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
+import http.server
 import json
 import math
+import socketserver
 import sys
+import threading
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 from PIL import Image, ImageStat
 from selenium import webdriver
@@ -29,6 +49,46 @@ DEFAULT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT_DIR = Path("/tmp/starlight_qa_shots")
 CHROMIUM_BIN = "/usr/bin/chromium"
 CHROMEDRIVER_BIN = "/usr/bin/chromedriver"
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        return
+
+
+class _LocalStaticServer:
+    """Ephemeral 127.0.0.1 static HTTP server scoped to a context manager."""
+
+    def __init__(self, root_dir: Path) -> None:
+        self.root_dir = root_dir
+        self._httpd: socketserver.TCPServer | None = None
+        self._thread: threading.Thread | None = None
+        self.url: str | None = None
+
+    def start(self) -> str:
+        handler = functools.partial(_QuietHandler, directory=str(self.root_dir))
+        socketserver.TCPServer.allow_reuse_address = True
+        self._httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+        port = self._httpd.server_address[1]
+        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+        self._thread.start()
+        self.url = f"http://127.0.0.1:{port}/index.html"
+        return self.url
+
+    def stop(self) -> None:
+        if self._httpd is not None:
+            try:
+                self._httpd.shutdown()
+                self._httpd.server_close()
+            except Exception:
+                pass
+            self._httpd = None
+        if self._thread is not None:
+            try:
+                self._thread.join(timeout=2.0)
+            except Exception:
+                pass
+            self._thread = None
 
 
 def build_driver(width: int, height: int) -> webdriver.Chrome:
@@ -198,68 +258,450 @@ def wait_for_game_ready(driver: webdriver.Chrome, timeout_sec: float = 10.0) -> 
     raise RuntimeError("Game DOM did not become ready (#btn-start + <canvas> missing)")
 
 
-def run_probe(root_dir: Path, out_dir: Path, sample_ms: int, url_override: str | None = None) -> int:
+def inspect_asset_truthfulness(driver: webdriver.Chrome, asset_mode: str) -> dict:
+    """Three-layer asset verification: DOM <img>, resource timing/HTTP, getAssetTelemetry()."""
+    raw = driver.execute_script(
+        """
+        const imgs = Array.from(document.querySelectorAll('img')).map((img) => ({
+          className: img.className || '',
+          src: img.getAttribute('src') || '',
+          complete: Boolean(img.complete),
+          naturalWidth: Number(img.naturalWidth || 0),
+          naturalHeight: Number(img.naturalHeight || 0),
+        }));
+        const bustImg = imgs.find((i) => i.className.includes('title-postman-bust')) || null;
+
+        let resources = [];
+        try {
+          resources = performance.getEntriesByType('resource')
+            .filter((e) => e.name && e.name.includes('santa_kitty'))
+            .map((e) => ({
+              name: e.name,
+              initiatorType: e.initiatorType || '',
+              durationMs: Math.round((e.duration || 0) * 100) / 100,
+              transferSize: Number(e.transferSize || 0),
+              encodedBodySize: Number(e.encodedBodySize || 0),
+              responseStatus: typeof e.responseStatus === 'number' ? e.responseStatus : null,
+            }));
+        } catch (_err) {
+          resources = [];
+        }
+
+        let telemetry = null;
+        let telemetryPresent = false;
+        try {
+          if (window.__starlight && typeof window.__starlight.getAssetTelemetry === 'function') {
+            telemetry = window.__starlight.getAssetTelemetry();
+            telemetryPresent = Boolean(telemetry && typeof telemetry === 'object');
+          }
+        } catch (err) {
+          telemetry = { error: String(err) };
+        }
+
+        return { imgs, bustImg, resources, telemetryPresent, telemetry };
+        """
+    )
+
+    bust_img = raw.get("bustImg")
+    dom_img_ok = bool(bust_img and bust_img.get("complete") and bust_img.get("naturalWidth", 0) > 0)
+    resources = raw.get("resources") or []
+    telemetry_present = bool(raw.get("telemetryPresent"))
+    telemetry = raw.get("telemetry") if isinstance(raw.get("telemetry"), dict) else {}
+
+    level = telemetry.get("level")
+    reason = telemetry.get("reason")
+    baked = bool(telemetry.get("baked"))
+    fallback_rate = telemetry.get("fallbackRate")
+    source = telemetry.get("source")
+    cache_backend = telemetry.get("cacheBackend")
+    attempts = telemetry.get("attempts")
+
+    http_resource_ok = True
+    if asset_mode == "http":
+        http_resource_ok = any(
+            (r.get("responseStatus") in (None, 200)) and (r.get("encodedBodySize", 0) > 0 or r.get("transferSize", 0) >= 0)
+            for r in resources
+        ) if resources else dom_img_ok
+
+    if asset_mode == "http":
+        fallback_zero = fallback_rate == 0
+        passed = bool(dom_img_ok and http_resource_ok and telemetry_present and level == "L0" and fallback_zero and baked)
+        degraded_warning = not passed
+    else:
+        # Offline file:// mode reports honestly without crashing.
+        passed = bool(dom_img_ok and telemetry_present)
+        degraded_warning = True
+
+    return {
+        "assetMode": asset_mode,
+        "assetDegradedWarning": degraded_warning,
+        "passed": passed,
+        "layer1DomImg": {
+            "ok": dom_img_ok,
+            "titlePostmanBust": bust_img,
+            "imgCount": len(raw.get("imgs") or []),
+        },
+        "layer2Resources": {
+            "ok": http_resource_ok,
+            "kittyEntries": resources,
+        },
+        "layer3Telemetry": {
+            "present": telemetry_present,
+            "level": level,
+            "reason": reason,
+            "source": source,
+            "baked": baked,
+            "fallbackRate": fallback_rate,
+            "cacheBackend": cache_backend,
+            "attempts": attempts,
+            "raw": telemetry if telemetry_present else None,
+        },
+    }
+
+
+def _wait_frames(driver: webdriver.Chrome, count: int = 8) -> None:
+    driver.set_script_timeout(10)
+    driver.execute_async_script(
+        """
+        const target = arguments[0];
+        const done = arguments[1];
+        let n = 0;
+        function tick() {
+          n += 1;
+          if (n >= target) { done(n); return; }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        """,
+        count,
+    )
+
+
+def capture_extra_desktop_scenes(
+    driver: webdriver.Chrome,
+    out_dir: Path,
+    screenshots: dict[str, dict],
+) -> dict[str, dict]:
+    """Capture Fever reindeer, special village houses, and ghost sleigh scenes with receipts."""
+    scene_checks: dict[str, dict] = {}
+
+    # 3) Fever reindeer preview
+    fever_receipt = driver.execute_script(
+        """
+        const api = window.__starlight;
+        if (!api || typeof api.setFeverPreview !== 'function') {
+          return { ok: false, error: 'setFeverPreview missing' };
+        }
+        api.setFeverPreview();
+        const st = typeof api.getState === 'function' ? api.getState() : {};
+        return {
+          ok: Boolean(st.feverActive),
+          feverActive: Boolean(st.feverActive),
+          score: st.score ?? null,
+          combo: st.combo ?? null,
+        };
+        """
+    )
+    _wait_frames(driver, 10)
+    fever_path = out_dir / "desktop_fever_reindeer_1280x720.png"
+    driver.save_screenshot(str(fever_path))
+    screenshots["desktop_fever_reindeer"] = {
+        "path": str(fever_path),
+        **measure_image_std(fever_path),
+    }
+    scene_checks["feverReindeer"] = fever_receipt
+
+    # 4) Village specials: bellhouse + GOLDEN_WISH + CLOSED_LID in one frame
+    specials_receipt = driver.execute_script(
+        """
+        const api = window.__starlight;
+        if (!api || typeof api.setHousesForShowcase !== 'function') {
+          return { ok: false, error: 'setHousesForShowcase missing' };
+        }
+        const houses = [
+          { id: 901, style: 'chalet',    x:  70, w: 190, eaveY: 575, peakY: 470, baseY: 720 },
+          { id: 902, style: 'bellhouse', x: 320, w: 200, eaveY: 570, peakY: 452, spirePeakY: 392, baseY: 720 },
+          { id: 903, style: 'cottage',   x: 590, w: 200, eaveY: 575, peakY: 482, baseY: 720 },
+          { id: 904, style: 'dormer',    x: 860, w: 210, eaveY: 572, peakY: 468, baseY: 720 },
+        ];
+        const chimneys = [
+          {
+            id: 9101, cx: 165, topY: 446, baseY: 560, openW: 72, outerW: 88,
+            type: 'STANDARD', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
+            urgencyPhase: 0.4, rimForgiveness: 8,
+          },
+          {
+            id: 9102, cx: 690, topY: 456, baseY: 560, openW: 72, outerW: 88,
+            type: 'GOLDEN_WISH', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
+            goldenChainTimer: 2.2, urgencyPhase: 1.1, rimForgiveness: 8,
+          },
+          {
+            id: 9103, cx: 965, topY: 444, baseY: 556, openW: 72, outerW: 88,
+            type: 'CLOSED_LID', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
+            urgencyPhase: 0.8, rimForgiveness: 8,
+          },
+        ];
+        api.setHousesForShowcase(houses, chimneys);
+        const hSnap = typeof api.getHousesSnapshot === 'function' ? api.getHousesSnapshot() : [];
+        const cSnap = typeof api.getChimneysScreen === 'function' ? api.getChimneysScreen() : [];
+        const hasBellhouse = hSnap.some((h) => h.style === 'bellhouse');
+        const hasGolden = cSnap.some((c) => c.type === 'GOLDEN_WISH');
+        const hasClosed = cSnap.some((c) => c.type === 'CLOSED_LID');
+        return {
+          ok: Boolean(hasBellhouse && hasGolden && hasClosed),
+          hasBellhouse,
+          hasGoldenWish: hasGolden,
+          hasClosedLid: hasClosed,
+          houses: hSnap.map((h) => ({ style: h.style, x: h.x, w: h.w })),
+          chimneys: cSnap.map((c) => ({ type: c.type, sx: c.sx, topY: c.topY })),
+        };
+        """
+    )
+    _wait_frames(driver, 10)
+    specials_path = out_dir / "desktop_village_specials_1280x720.png"
+    driver.save_screenshot(str(specials_path))
+    screenshots["desktop_village_specials"] = {
+        "path": str(specials_path),
+        **measure_image_std(specials_path),
+    }
+    scene_checks["villageSpecials"] = specials_receipt
+
+    # 5) Ghost sleigh via injectNetPacket (requires ?room=... so main.js render() draws liveGhosts)
+    ghost_screen_x = 680
+    ghost_screen_y = 175
+    has_room_param = bool(driver.execute_script("return new URLSearchParams(window.location.search).has('room');"))
+    if not has_room_param:
+        # Reload current page with ?room=PROBE so activeRoomCode is enabled in main.js
+        cur_url = driver.current_url
+        driver.get(_with_room_param(cur_url, "PROBE"))
+        wait_for_game_ready(driver)
+        try_start_game(driver, wait_sec=0.6)
+
+    ghost_receipt = driver.execute_script(
+        """
+        const gx = arguments[0];
+        const gy = arguments[1];
+        const api = window.__starlight;
+        if (!api || typeof api.injectNetPacket !== 'function') {
+          return { ok: false, error: 'injectNetPacket missing' };
+        }
+        const statusBefore = typeof api.getRoomStatus === 'function' ? api.getRoomStatus() : {};
+        const seed = Number(statusBefore.seed || 20261225);
+        api.injectNetPacket({
+          type: 'hello',
+          seed,
+          id: 'probe-ghost-1',
+          name: 'MINT',
+          color: '#7FE6D2',
+          livery: 'mint',
+        });
+        api.injectNetPacket({
+          type: 'state',
+          seed,
+          id: 'probe-ghost-1',
+          name: 'MINT',
+          color: '#7FE6D2',
+          livery: 'mint',
+          screenX: gx,
+          y: gy,
+          vx: 140,
+          vy: 0,
+          scarfAngle: 0.12,
+          score: 1880,
+          combo: 7,
+          lives: 3,
+          fever: false,
+        });
+        const statusAfter = typeof api.getRoomStatus === 'function' ? api.getRoomStatus() : {};
+        const ghostCount = Number(statusAfter.ghostCount ?? (Array.isArray(statusAfter.ghosts) ? statusAfter.ghosts.length : 0));
+        const hasRoom = new URLSearchParams(window.location.search).has('room');
+        const inViewport = gx >= 18 && gx <= (window.innerWidth - 18) && gy >= 18 && gy <= (window.innerHeight - 18);
+        return {
+          ok: Boolean(ghostCount >= 1 && hasRoom && inViewport),
+          ghostCount,
+          hasRoomParam: hasRoom,
+          inViewport,
+          ghostScreenX: gx,
+          ghostScreenY: gy,
+          seed,
+          roomStatus: statusAfter,
+        };
+        """,
+        ghost_screen_x,
+        ghost_screen_y,
+    )
+    _wait_frames(driver, 8)
+    # Re-inject state right before capture to prevent fade/stale decay on slow SwiftShader frames
+    driver.execute_script(
+        """
+        const gx = arguments[0];
+        const gy = arguments[1];
+        const api = window.__starlight;
+        if (api && typeof api.injectNetPacket === 'function') {
+          const st = typeof api.getRoomStatus === 'function' ? api.getRoomStatus() : {};
+          api.injectNetPacket({
+            type: 'state',
+            seed: Number(st.seed || 20261225),
+            id: 'probe-ghost-1',
+            name: 'MINT',
+            color: '#7FE6D2',
+            livery: 'mint',
+            screenX: gx,
+            y: gy,
+            vx: 140,
+            vy: 0,
+            scarfAngle: 0.12,
+            score: 1880,
+            combo: 7,
+            lives: 3,
+            fever: false,
+          });
+        }
+        """,
+        ghost_screen_x,
+        ghost_screen_y,
+    )
+    _wait_frames(driver, 4)
+    ghost_path = out_dir / "desktop_ghost_sleigh_1280x720.png"
+    driver.save_screenshot(str(ghost_path))
+    screenshots["desktop_ghost_sleigh"] = {
+        "path": str(ghost_path),
+        **measure_image_std(ghost_path),
+    }
+    scene_checks["ghostSleigh"] = ghost_receipt
+
+    return scene_checks
+
+
+def _resolve_target_url(
+    root_dir: Path,
+    url_override: str | None,
+    serve_http: bool,
+) -> tuple[str, str, _LocalStaticServer | None, str | None]:
+    if url_override:
+        scheme = urlparse(url_override).scheme.lower()
+        mode = "http" if scheme in ("http", "https") else "file_offline"
+        return url_override, mode, None, None
+
+    if serve_http:
+        server = _LocalStaticServer(root_dir)
+        try:
+            http_url = server.start()
+            return http_url, "http", server, None
+        except Exception as exc:
+            server.stop()
+            return (root_dir / "index.html").as_uri(), "file_offline", None, f"http_server_start_failed: {exc}"
+
+    return (root_dir / "index.html").as_uri(), "file_offline", None, None
+
+
+def _with_room_param(url: str, room_code: str = "PROBE") -> str:
+    if "room=" in url:
+        return url
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}room={room_code}"
+
+
+def run_probe(
+    root_dir: Path,
+    out_dir: Path,
+    sample_ms: int,
+    url_override: str | None = None,
+    serve_http: bool = False,
+) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
-    url = url_override or (root_dir / "index.html").as_uri()
+    url, asset_mode, local_server, http_fallback_reason = _resolve_target_url(
+        root_dir, url_override, serve_http
+    )
+
     console_errors: list[str] = []
     screenshots: dict[str, dict] = {}
+    scene_checks: dict[str, dict] = {}
+    asset_truthfulness: dict = {}
     perf_desktop: dict = {}
     perf_portrait: dict = {}
     started_desktop = False
     started_portrait = False
     page_title = ""
 
-    # 1) Desktop 1280x720
-    d_driver = build_driver(1280, 720)
     try:
-        d_driver.get(url)
-        page_title = wait_for_game_ready(d_driver)
-        desktop_title = out_dir / "desktop_title_1280x720.png"
-        d_driver.save_screenshot(str(desktop_title))
-        screenshots["desktop_title"] = {
-            "path": str(desktop_title),
-            **measure_image_std(desktop_title),
-        }
+        # 1) Desktop 1280x720
+        d_driver = build_driver(1280, 720)
+        try:
+            try:
+                d_driver.get(url)
+                page_title = wait_for_game_ready(d_driver)
+            except Exception as exc:
+                if serve_http and local_server is not None and not url_override:
+                    http_fallback_reason = f"http_navigation_blocked: {exc}"
+                    local_server.stop()
+                    local_server = None
+                    asset_mode = "file_offline"
+                    url = (root_dir / "index.html").as_uri()
+                    d_driver.get(url)
+                    page_title = wait_for_game_ready(d_driver)
+                else:
+                    raise
 
-        started_desktop = try_start_game(d_driver, wait_sec=0.8)
-        perf_desktop = sample_raf_timings(d_driver, min_ms=sample_ms, max_ms=max(sample_ms + 1500, 5000))
-        desktop_play = out_dir / "desktop_play_1280x720.png"
-        d_driver.save_screenshot(str(desktop_play))
-        screenshots["desktop_play"] = {
-            "path": str(desktop_play),
-            "startedFromTitle": started_desktop,
-            **measure_image_std(desktop_play),
-        }
+            desktop_title = out_dir / "desktop_title_1280x720.png"
+            d_driver.save_screenshot(str(desktop_title))
+            screenshots["desktop_title"] = {
+                "path": str(desktop_title),
+                **measure_image_std(desktop_title),
+            }
 
-        console_errors.extend(collect_console_errors(d_driver))
+            started_desktop = try_start_game(d_driver, wait_sec=0.8)
+            perf_desktop = sample_raf_timings(
+                d_driver, min_ms=sample_ms, max_ms=max(sample_ms + 1500, 5000)
+            )
+            desktop_play = out_dir / "desktop_play_1280x720.png"
+            d_driver.save_screenshot(str(desktop_play))
+            screenshots["desktop_play"] = {
+                "path": str(desktop_play),
+                "startedFromTitle": started_desktop,
+                **measure_image_std(desktop_play),
+            }
+
+            # 3-layer asset authenticity verification (after PLAYING warm-up)
+            asset_truthfulness = inspect_asset_truthfulness(d_driver, asset_mode)
+
+            # Extra 3 desktop scene captures with anti-fake receipts
+            scene_checks = capture_extra_desktop_scenes(d_driver, out_dir, screenshots)
+
+            console_errors.extend(collect_console_errors(d_driver))
+        finally:
+            d_driver.quit()
+
+        # 2) Portrait 390x844
+        p_driver = build_driver(390, 844)
+        try:
+            p_driver.get(url)
+            wait_for_game_ready(p_driver)
+            portrait_title = out_dir / "portrait_title_390x844.png"
+            p_driver.save_screenshot(str(portrait_title))
+            screenshots["portrait_title"] = {
+                "path": str(portrait_title),
+                **measure_image_std(portrait_title),
+            }
+
+            started_portrait = try_start_game(p_driver, wait_sec=0.8)
+            perf_portrait = sample_raf_timings(
+                p_driver, min_ms=sample_ms, max_ms=max(sample_ms + 1500, 5000)
+            )
+            portrait_play = out_dir / "portrait_play_390x844.png"
+            p_driver.save_screenshot(str(portrait_play))
+            screenshots["portrait_play"] = {
+                "path": str(portrait_play),
+                "startedFromTitle": started_portrait,
+                **measure_image_std(portrait_play),
+            }
+
+            console_errors.extend(collect_console_errors(p_driver))
+        finally:
+            p_driver.quit()
     finally:
-        d_driver.quit()
-
-    # 2) Portrait 390x844
-    p_driver = build_driver(390, 844)
-    try:
-        p_driver.get(url)
-        wait_for_game_ready(p_driver)
-        portrait_title = out_dir / "portrait_title_390x844.png"
-        p_driver.save_screenshot(str(portrait_title))
-        screenshots["portrait_title"] = {
-            "path": str(portrait_title),
-            **measure_image_std(portrait_title),
-        }
-
-        started_portrait = try_start_game(p_driver, wait_sec=0.8)
-        perf_portrait = sample_raf_timings(p_driver, min_ms=sample_ms, max_ms=max(sample_ms + 1500, 5000))
-        portrait_play = out_dir / "portrait_play_390x844.png"
-        p_driver.save_screenshot(str(portrait_play))
-        screenshots["portrait_play"] = {
-            "path": str(portrait_play),
-            "startedFromTitle": started_portrait,
-            **measure_image_std(portrait_play),
-        }
-
-        console_errors.extend(collect_console_errors(p_driver))
-    finally:
-        p_driver.quit()
+        if local_server is not None:
+            local_server.stop()
 
     min_std = min(
         max(info["grayStd"], info["rgbStdMax"]) for info in screenshots.values()
@@ -267,11 +709,18 @@ def run_probe(root_dir: Path, out_dir: Path, sample_ms: int, url_override: str |
     std_ok = min_std > 5.0
     console_ok = len(console_errors) == 0
     started_ok = started_desktop and started_portrait
-    ok = std_ok and console_ok and started_ok and len(screenshots) >= 4
+    scenes_ok = bool(scene_checks) and all(bool(v.get("ok")) for v in scene_checks.values())
+    asset_ok = bool(asset_truthfulness.get("passed"))
+    asset_degraded = bool(asset_truthfulness.get("assetDegradedWarning")) or (http_fallback_reason is not None)
+
+    ok = std_ok and console_ok and started_ok and scenes_ok and asset_ok and len(screenshots) >= 7
 
     report = {
         "ok": ok,
         "url": url,
+        "assetMode": asset_mode,
+        "assetDegradedWarning": asset_degraded,
+        "httpServeFallbackReason": http_fallback_reason,
         "pageTitle": page_title,
         "startedFromTitle": started_ok,
         "startedDesktop": started_desktop,
@@ -289,8 +738,12 @@ def run_probe(root_dir: Path, out_dir: Path, sample_ms: int, url_override: str |
             "stdAbove5": std_ok,
             "zeroConsoleErrors": console_ok,
             "startedFromTitle": started_ok,
+            "scenesVerified": scenes_ok,
+            "assetTruthfulnessOk": asset_ok,
             "shotsCaptured": len(screenshots),
         },
+        "sceneChecks": scene_checks,
+        "assetTruthfulness": asset_truthfulness,
         "screenshots": screenshots,
     }
 
@@ -301,13 +754,24 @@ def run_probe(root_dir: Path, out_dir: Path, sample_ms: int, url_override: str |
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="R3-PROBE headless Chromium render probe")
+    parser = argparse.ArgumentParser(description="R4-PROBE headless Chromium render probe")
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="Project root directory")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Screenshot output dir")
     parser.add_argument("--sample-ms", type=int, default=3200, help="PLAYING rAF sampling window in ms")
-    parser.add_argument("--url", type=str, default=None, help="Optional URL override")
+    parser.add_argument("--url", type=str, default=None, help="Optional explicit URL override")
+    parser.add_argument(
+        "--serve-http",
+        action="store_true",
+        help="Serve --root on a temporary local 127.0.0.1 HTTP server (with explicit file:// fallback)",
+    )
     args = parser.parse_args()
-    return run_probe(args.root.resolve(), args.out_dir.resolve(), max(3000, args.sample_ms), args.url)
+    return run_probe(
+        args.root.resolve(),
+        args.out_dir.resolve(),
+        max(3000, args.sample_ms),
+        args.url,
+        args.serve_http,
+    )
 
 
 if __name__ == "__main__":

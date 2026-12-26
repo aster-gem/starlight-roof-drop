@@ -1,5 +1,6 @@
 /**
  * Round 14 (R14-T09) — Single static 128×128 offscreen bust cache for Santa Kitty.
+ * Round 4 (R4-T01) — Safe `offline_file_protocol` DOM `img.title-postman-bust` reuse + read-only `getTelemetry()`.
  *
  * Merges R14-1D-03 (budget & lifecycle guard) + R14-1B-01 (single static bust bake).
  * Strictly enforces:
@@ -191,6 +192,14 @@ export function createKittyBustCache(options = {}) {
   let level = 'unloaded';
   let pendingLoad = null;
   let unregisterLedger = null;
+  let domListenerCleanup = null;
+
+  // Read-only telemetry state (updated only during warm/bake/dispose, never in hot draw loop).
+  let lastReason = null;
+  let lastSource = 'none';
+  let lastStatus = null;
+  let lastAttempts = 0;
+  let lastFallbackRate = 0;
 
   function allocateSlot() {
     if (canvas !== null) {
@@ -211,11 +220,22 @@ export function createKittyBustCache(options = {}) {
     return true;
   }
 
+  function detachDomListeners() {
+    if (domListenerCleanup !== null) {
+      const cleanup = domListenerCleanup;
+      domListenerCleanup = null;
+      cleanup();
+    }
+  }
+
   /**
    * Bake a single decoded image into the 128×128 (scaled by capped DPR) offscreen slot.
    * No gift box, no paper texture, zero shadowBlur.
+   *
+   * @param {any} image
+   * @param {{ closeSource?: boolean }} [bakeOptions]
    */
-  function bakeImage(image) {
+  function bakeImage(image, bakeOptions = {}) {
     if (disposed || !image) {
       return false;
     }
@@ -240,7 +260,9 @@ export function createKittyBustCache(options = {}) {
     ctx.drawImage(image, offsetX, offsetY, drawW, drawH);
 
     // Ensure source ImageBitmap does not linger if caller expects single cached texture.
-    if (typeof image.close === 'function') {
+    // Shared DOM <img> elements must not be closed.
+    const shouldClose = bakeOptions?.closeSource !== false;
+    if (shouldClose && typeof image.close === 'function') {
       try {
         image.close();
       } catch {
@@ -251,6 +273,110 @@ export function createKittyBustCache(options = {}) {
     ready = true;
     level = 'L0';
     return true;
+  }
+
+  /**
+   * On `offline_file_protocol` (file://), safely reuse the already-decoded
+   * `img.title-postman-bust` element into the single 128×128 offscreen slot.
+   * Safe no-op in headless environments without DOM.
+   */
+  function tryReuseDomBustImage() {
+    if (disposed) {
+      return Promise.resolve({ ok: false, ready: false, level: 'disposed', vramBytes: 0 });
+    }
+    if (
+      typeof globalThis.document !== 'object' ||
+      globalThis.document === null ||
+      typeof globalThis.document.querySelector !== 'function'
+    ) {
+      return Promise.resolve(null);
+    }
+
+    let img = null;
+    try {
+      img = globalThis.document.querySelector('img.title-postman-bust');
+    } catch {
+      return Promise.resolve(null);
+    }
+    if (!img) {
+      return Promise.resolve(null);
+    }
+
+    const attemptBake = () => {
+      if (disposed) {
+        return { ok: false, ready: false, level: 'disposed', vramBytes: 0 };
+      }
+      try {
+        if (img.complete && img.naturalWidth > 0 && bakeImage(img, { closeSource: false })) {
+          lastReason = 'dom_img_reuse';
+          lastSource = 'dom_img_reuse';
+          lastFallbackRate = 0;
+          return {
+            ok: true,
+            ready: true,
+            level: 'L0',
+            reason: 'dom_img_reuse',
+            source: 'dom_img_reuse',
+            vramBytes,
+            fallbackRate: 0,
+          };
+        }
+      } catch {
+        // Fall through to L1 fallback on any DOM/canvas decode error.
+      }
+      return null;
+    };
+
+    const immediate = attemptBake();
+    if (immediate !== null) {
+      return Promise.resolve(immediate);
+    }
+
+    if (!img.complete && typeof img.addEventListener === 'function') {
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (outcome) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          detachDomListeners();
+          resolve(outcome);
+        };
+        const onLoad = () => {
+          if (disposed) {
+            finish({ ok: false, ready: false, level: 'disposed', vramBytes: 0 });
+            return;
+          }
+          finish(attemptBake());
+        };
+        const onError = () => {
+          finish(null);
+        };
+        const cleanup = () => {
+          if (typeof img.removeEventListener === 'function') {
+            try {
+              img.removeEventListener('load', onLoad);
+              img.removeEventListener('error', onError);
+            } catch {
+              // Ignore listener cleanup errors.
+            }
+          }
+        };
+        domListenerCleanup = () => {
+          cleanup();
+          finish(null);
+        };
+        try {
+          img.addEventListener('load', onLoad, { once: true });
+          img.addEventListener('error', onError, { once: true });
+        } catch {
+          finish(null);
+        }
+      });
+    }
+
+    return Promise.resolve(null);
   }
 
   /**
@@ -270,12 +396,20 @@ export function createKittyBustCache(options = {}) {
 
     pendingLoad = assetLoader
       .load()
-      .then((result) => {
-        pendingLoad = null;
+      .then(async (result) => {
         if (disposed) {
+          pendingLoad = null;
           return { ok: false, ready: false, level: 'disposed', vramBytes: 0 };
         }
+
+        lastStatus = typeof result?.status === 'number' ? result.status : null;
+        lastAttempts = typeof result?.attempts === 'number' ? result.attempts : 0;
+
         if (result && result.level === 'L0' && result.image && bakeImage(result.image)) {
+          pendingLoad = null;
+          lastReason = result.reason ?? 'ok';
+          lastSource = 'asset_loader';
+          lastFallbackRate = typeof result.fallbackRate === 'number' ? result.fallbackRate : 0;
           return {
             ok: true,
             ready: true,
@@ -284,15 +418,32 @@ export function createKittyBustCache(options = {}) {
             fallbackRate: result.fallbackRate,
           };
         }
+
+        if (result?.reason === 'offline_file_protocol') {
+          const reused = await tryReuseDomBustImage();
+          pendingLoad = null;
+          if (disposed) {
+            return { ok: false, ready: false, level: 'disposed', vramBytes: 0 };
+          }
+          if (reused && reused.ok) {
+            return reused;
+          }
+        } else {
+          pendingLoad = null;
+        }
+
         level = 'L1';
         ready = false;
+        lastReason = result?.reason ?? 'image_unavailable';
+        lastSource = 'fallback';
+        lastFallbackRate = typeof result?.fallbackRate === 'number' ? result.fallbackRate : 1;
         return {
           ok: false,
           ready: false,
           level: 'L1',
-          reason: result?.reason ?? 'image_unavailable',
+          reason: lastReason,
           vramBytes,
-          fallbackRate: result?.fallbackRate ?? 1,
+          fallbackRate: lastFallbackRate,
         };
       })
       .catch(() => {
@@ -300,6 +451,9 @@ export function createKittyBustCache(options = {}) {
         if (!disposed) {
           level = 'L1';
           ready = false;
+          lastReason = 'load_exception';
+          lastSource = 'fallback';
+          lastFallbackRate = 1;
         }
         return {
           ok: false,
@@ -344,6 +498,7 @@ export function createKittyBustCache(options = {}) {
     ready = false;
     pendingLoad = null;
     level = 'disposed';
+    detachDomListeners();
 
     if (canvas !== null) {
       try {
@@ -387,6 +542,24 @@ export function createKittyBustCache(options = {}) {
     };
   }
 
+  function getTelemetry() {
+    return Object.freeze({
+      assetId: KITTY_ASSET_MANIFEST.id,
+      level,
+      reason: lastReason,
+      source: lastSource,
+      status: lastStatus,
+      attempts: lastAttempts,
+      fallbackRate: lastFallbackRate,
+      baked: ready && !disposed,
+      cacheBackend: backend,
+      ready: ready && !disposed,
+      disposed,
+      slotCount: CACHE_SLOT_COUNT,
+      vramBytes,
+    });
+  }
+
   function getCanvas() {
     return canvas;
   }
@@ -406,6 +579,7 @@ export function createKittyBustCache(options = {}) {
     draw,
     dispose,
     getStats,
+    getTelemetry,
     getCanvas,
     isReady: () => ready && !disposed,
     isDisposed: () => disposed,
