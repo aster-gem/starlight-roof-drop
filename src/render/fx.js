@@ -389,6 +389,19 @@ export function createFxController(seed = 9001) {
               }
               break;
             }
+            case 'ECHO_CATCH': {
+              const ex = ev.screenX ?? state.sleigh.screenX;
+              const ey = ev.y ?? state.sleigh.y;
+              const wx = state.camX + ex;
+              rings.push({ x: ex, y: ey, r: 10, maxR: 92, life: 0.56, maxLife: 0.56, color: PALETTE.starGold });
+              rings.push({ x: ex, y: ey, r: 6, maxR: 68, life: 0.48, maxLife: 0.48, color: PALETTE.auroraCyan });
+              burst(wx, ey, 14, PALETTE.starGold, 190, 65, 3.8, 0.58);
+              burst(wx, ey, 10, PALETTE.auroraCyan, 165, 50, 3.4, 0.54);
+              addFloater(wx, ey - 18, `✦ +${ev.points || 150}`, PALETTE.auroraMint, 1.18);
+              shakeAmp = Math.max(shakeAmp, 3.8);
+              shakeTime = Math.max(shakeTime, 0.14);
+              break;
+            }
             default:
               break;
           }
@@ -674,6 +687,68 @@ export function createFxController(seed = 9001) {
       }
     },
 
+    drawEchoGifts(ctx, state) {
+      const list = state && state.echoGifts;
+      if (!list || list.length === 0) return;
+      const t = state.elapsedSec || 0;
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        const lifeFrac = clamp(g.life / (g.maxLife || 3.6), 0, 1);
+        const fade = lifeFrac < 0.2 ? lifeFrac / 0.2 : 1;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 7 + i * 1.4);
+        const bobY = Math.sin(t * 5.2 + (g.phase || 0)) * 4;
+        const gx = g.screenX;
+        const gy = g.y + bobY;
+
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.globalAlpha = fade;
+
+        // Outer cyan-gold catch halo
+        const haloR = 26 + pulse * 8;
+        const haloGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, haloR + 6);
+        haloGrad.addColorStop(0, 'rgba(127, 200, 248, 0.34)');
+        haloGrad.addColorStop(0.55, 'rgba(255, 224, 102, 0.22)');
+        haloGrad.addColorStop(1, 'rgba(127, 200, 248, 0)');
+        ctx.fillStyle = haloGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR + 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = pulse > 0.5 ? PALETTE.starGold : PALETTE.auroraCyan;
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR, t * 1.6, t * 1.6 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Glowing Echo Gift box
+        const s = 18;
+        ctx.rotate(Math.sin(t * 4 + (g.phase || 0)) * 0.16);
+        ctx.shadowColor = PALETTE.auroraCyan;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#38B6E8';
+        ctx.strokeStyle = PALETTE.starGold;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.5, -s * 0.5, s, s, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFE066';
+        ctx.fillRect(-s * 0.5, -2, s, 4);
+        ctx.fillRect(-2, -s * 0.5, 4, s);
+
+        // Top mini bow
+        ctx.beginPath();
+        ctx.arc(-3.5, -s * 0.5 - 2, 3, 0, Math.PI * 2);
+        ctx.arc(3.5, -s * 0.5 - 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    },
+
     triggerGhostEvent(pkt) {
       if (!pkt) return;
       const sx = pkt.x || 260;
@@ -818,13 +893,21 @@ export function createFxController(seed = 9001) {
           const sx = ((i * 113.7 - t * dir * 320) % (vw + 360) + (vw + 360)) % (vw + 360) - 180;
           const sy = ((i * 97.3 + t * 240) % 980) - 220;
           const len = 85 + (i % 4) * 28;
-          ctx.globalAlpha = 0.22 + (i % 3) * 0.09;
-          ctx.strokeStyle = i % 3 === 0 ? PALETTE.auroraMint : (i % 3 === 1 ? PALETTE.auroraCyan : PALETTE.snow);
-          ctx.lineWidth = i % 4 === 0 ? 2.6 : 1.6;
+          const tx = sx - dir * len;
+          const ty = sy - len * 0.42;
+          const tipAlpha = (0.48 + (i % 3) * 0.12).toFixed(3);
+          const rgb = i % 3 === 0 ? '92, 230, 192' : (i % 3 === 1 ? '127, 200, 248' : '238, 244, 250');
+          const sg = ctx.createLinearGradient(sx, sy, tx, ty);
+          sg.addColorStop(0, `rgba(${rgb}, ${tipAlpha})`);
+          sg.addColorStop(0.55, `rgba(${rgb}, ${(Number(tipAlpha) * 0.35).toFixed(3)})`);
+          sg.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = i % 4 === 0 ? 2.8 : 1.7;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(sx, sy);
-          ctx.lineTo(sx - dir * len, sy - len * 0.42);
+          ctx.lineTo(tx, ty);
           ctx.stroke();
         }
         ctx.restore();
