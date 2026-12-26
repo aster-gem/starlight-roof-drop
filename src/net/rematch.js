@@ -33,6 +33,12 @@ export function createRematchController({ onTick = () => {}, onRestart = () => {
     if (countdown > 0) {
       return { mode: 'COUNTDOWN', countdown: Math.ceil(countdown) };
     }
+    // M18: Double-tap escape hatch when waiting on a partner tab (never trap the player)
+    if (selfReady && !peerReady) {
+      reset();
+      onRestart();
+      return { mode: 'IMMEDIATE', countdown: 0 };
+    }
     selfReady = true;
     if (peerReady) {
       startCountdown();

@@ -7,6 +7,22 @@
 
 import { CONSTANTS, PALETTE, CHIMNEY_SPECS, clamp } from '../core.js';
 
+/**
+ * Pure helper computing gradual winter snow accumulation & icicle depth
+ * as waveCycle rises during long or Endless runs.
+ */
+export function computeWinterDepth(waveCycle = 0) {
+  const c = Number.isFinite(waveCycle) ? Math.max(0, waveCycle) : 0;
+  const t = clamp(c / 6, 0, 1);
+  return {
+    snowcapBonus: Number((t * 5.2).toFixed(3)),
+    bevelOffset: Number((t * 3.0).toFixed(3)),
+    icicleScale: Number((1 + t * 0.65).toFixed(3)),
+    extraIcicles: Math.min(3, Math.floor(c * 0.75)),
+    glintAmp: Number((0.25 + t * 0.55).toFixed(3)),
+  };
+}
+
 function drawSingleChimney(ctx, c, camX, state, prediction) {
   const cx = c.cx - camX;
   if (cx + c.outerW < -100 || cx - c.outerW > state.viewW + 100) return;
@@ -451,7 +467,7 @@ function drawBellhouseSteeple(ctx, h, camX, fever) {
   ctx.restore();
 }
 
-function drawSingleHouse(ctx, h, camX, state) {
+function drawSingleHouse(ctx, h, camX, state, fx = null) {
   const hx = h.x - camX;
   if (hx + h.w < -100 || hx > state.viewW + 100) return;
 
@@ -540,9 +556,15 @@ function drawSingleHouse(ctx, h, camX, state) {
     drawWindow(ctx, peakX - 10, h.peakY + (h.eaveY - h.peakY) * 0.45, 20, 12, h.atticLit, fever, true, false);
   }
 
-  // Thick plush snow cap along roof ridge (extra deep on chalet!)
+  // M18: Gradual winter depth — thickened #EEF4FA snowcap & glinting icicles
+  const wd = computeWinterDepth(state.waveCycle || 0);
+  const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
+
+  // Thick plush snow cap along roof ridge (extra deep on chalet + gradual cycle build)
+  const baseCap = h.style === 'chalet' ? 10 : (h.style === 'cottage' ? 8.5 : 7.5);
   ctx.strokeStyle = PALETTE.snow;
-  ctx.lineWidth = h.style === 'chalet' ? 10 : (h.style === 'cottage' ? 8.5 : 7.5);
+  ctx.lineWidth = baseCap + wd.snowcapBonus;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -552,25 +574,48 @@ function drawSingleHouse(ctx, h, camX, state) {
   ctx.stroke();
 
   // Soft snow-shadow bevel beneath roof snow cap
-  ctx.strokeStyle = 'rgba(140, 172, 204, 0.55)';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(140, 172, 204, 0.58)';
+  ctx.lineWidth = 2.6 + wd.snowcapBonus * 0.16;
   ctx.beginPath();
-  ctx.moveTo(hx - overhang + 2, h.eaveY + (h.style === 'chalet' ? 16 : 7));
-  ctx.lineTo(peakX, h.peakY + 4);
-  ctx.lineTo(hx + h.w + overhang - 2, h.eaveY + (h.style === 'chalet' ? 16 : 7));
+  ctx.moveTo(hx - overhang + 2, h.eaveY + (h.style === 'chalet' ? 16 : 7) + wd.bevelOffset);
+  ctx.lineTo(peakX, h.peakY + 4 + wd.bevelOffset * 0.6);
+  ctx.lineTo(hx + h.w + overhang - 2, h.eaveY + (h.style === 'chalet' ? 16 : 7) + wd.bevelOffset);
   ctx.stroke();
 
-  // Eave icicles
-  ctx.strokeStyle = 'rgba(210, 236, 255, 0.72)';
+  // Eave icicles (existing + cycle-accumulated crystalline tips)
+  const icicleY = h.eaveY + (h.style === 'chalet' ? 13 : 4) + wd.bevelOffset * 0.5;
+  ctx.strokeStyle = 'rgba(216, 240, 255, 0.80)';
   ctx.lineWidth = 2;
-  const icicleY = h.eaveY + (h.style === 'chalet' ? 13 : 4);
   for (let i = 0; i < h.icicles.length; i++) {
     const ic = h.icicles[i];
     const ix = ic.x - camX;
+    const len = ic.len * wd.icicleScale;
     ctx.beginPath();
     ctx.moveTo(ix, icicleY);
-    ctx.lineTo(ix, icicleY + ic.len);
+    ctx.lineTo(ix, icicleY + len);
     ctx.stroke();
+  }
+  if (wd.extraIcicles > 0) {
+    for (let e = 0; e < wd.extraIcicles; e++) {
+      const frac = (e + 1) / (wd.extraIcicles + 1);
+      const ix = hx - overhang * 0.35 + (h.w + overhang * 0.7) * frac;
+      const len = 7 + ((e * 5 + h.tone * 3) % 7) * (0.75 + wd.icicleScale * 0.25);
+      ctx.fillStyle = 'rgba(214, 240, 255, 0.84)';
+      ctx.beginPath();
+      ctx.moveTo(ix - 2.2, icicleY - 1);
+      ctx.lineTo(ix + 2.2, icicleY - 1);
+      ctx.lineTo(ix, icicleY + len);
+      ctx.closePath();
+      ctx.fill();
+
+      const glint = reduced
+        ? 0.42
+        : (0.22 + wd.glintAmp * (0.5 + 0.5 * Math.sin(tNow * 3.1 + e * 2.1 + h.x * 0.05)));
+      ctx.fillStyle = `rgba(255, 252, 232, ${Math.min(0.95, glint).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ix, icicleY + len * 0.78, 1.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Warm fairy-light bulbs draped across eaves
@@ -614,7 +659,7 @@ function drawSingleHouse(ctx, h, camX, state) {
   }
 }
 
-export function drawVillage(ctx, state, camX, prediction) {
+export function drawVillage(ctx, state, camX, prediction, fx = null) {
   // 1. Chimneys STRICTLY BEHIND pitched roofs!
   for (let i = 0; i < state.chimneys.length; i++) {
     drawSingleChimney(ctx, state.chimneys[i], camX, state, prediction);
@@ -622,7 +667,7 @@ export function drawVillage(ctx, state, camX, prediction) {
 
   // 2. Cozy Nordic houses drawn in front of chimney shafts (clean roofline anchor)
   for (let i = 0; i < state.houses.length; i++) {
-    drawSingleHouse(ctx, state.houses[i], camX, state);
+    drawSingleHouse(ctx, state.houses[i], camX, state, fx);
   }
 
   // 3. Draw ONLY the glowing rim + lock bracket overlay on top of roofline (NEVER re-draw the shaft!)
@@ -919,7 +964,7 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
     ctx.beginPath();
     ctx.moveTo(0, -4);
     ctx.lineTo(-210, -44);
-    bgL && ctx.lineTo(-210, 44);
+    ctx.lineTo(-210, 44);
     ctx.lineTo(0, 4);
     ctx.closePath();
     ctx.fill();
@@ -966,30 +1011,136 @@ export function drawVillageLandmark(ctx, state, camX, viewport, fx = null) {
     ctx.lineTo(lx + 11, topY + 4);
     ctx.closePath();
     ctx.fill();
-  } else {
-    const py = groundY + 4;
-    const pw = 104;
-    const ph = 18;
-    const pg = ctx.createRadialGradient(lx, py, 8, lx, py, pw * 0.95);
-    pg.addColorStop(0, 'rgba(130, 212, 248, 0.62)');
-    pg.addColorStop(0.6, 'rgba(72, 138, 198, 0.42)');
-    pg.addColorStop(1, 'rgba(32, 68, 118, 0.10)');
-    ctx.fillStyle = pg;
-    ctx.beginPath();
-    ctx.ellipse(lx, py, pw, ph, 0, 0, Math.PI * 2);
-    ctx.fill();
+  }
+  ctx.restore();
+}
 
-    ctx.strokeStyle = 'rgba(220, 242, 255, 0.55)';
-    ctx.lineWidth = 1.6;
+/**
+ * M18: Odd-cycle frozen pond landmark drawn ON TOP of the snowbank so its
+ * shimmering ice-blue ripples, pale crescent moon / star reflections, and
+ * passing sleigh-lantern glint are clearly visible in the foreground.
+ */
+export function drawFrozenPond(ctx, state, camX, viewport, fx = null) {
+  const cycle = state.waveCycle || 0;
+  if (cycle % 2 === 0) return;
+
+  const viewW = viewport.viewW || state.viewW || 1280;
+  const groundY = CONSTANTS.GROUND_Y;
+  const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+  const t = (state.elapsedSec || 0) + (state.titleTime || 0);
+  const span = Math.max(980, viewW + 420);
+  const lx = viewW + 180 - (((camX * 0.42) + 260) % span);
+
+  if (lx < -220 || lx > viewW + 220) return;
+
+  ctx.save();
+  // M18: Upgraded odd-cycle frozen pond landmark — ice-blue ripples,
+  // pale crescent moon / star reflections, and passing sleigh-lantern glint.
+  const py = groundY + 26;
+  const pw = 132;
+  const ph = 22;
+
+  // Soft frosted shoreline snowbank rim around pond
+  ctx.fillStyle = 'rgba(182, 212, 238, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(lx, py, pw + 8, ph + 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Deep Nordic ice mirror gradient
+  const pg = ctx.createRadialGradient(lx - 10, py - 4, 10, lx, py, pw * 0.96);
+  pg.addColorStop(0, 'rgba(156, 224, 252, 0.92)');
+  pg.addColorStop(0.52, 'rgba(72, 146, 210, 0.88)');
+  pg.addColorStop(1, 'rgba(26, 58, 108, 0.82)');
+  ctx.fillStyle = pg;
+  ctx.beginPath();
+  ctx.ellipse(lx, py, pw, ph, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Clip all surface reflections cleanly inside the pond ellipse
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(lx, py, pw - 1, ph - 1, 0, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Pale crescent moon reflection
+  const moonX = lx - 52;
+  const moonY = py - 1;
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, 1, moonX, moonY, 24);
+  moonGlow.addColorStop(0, 'rgba(240, 248, 255, 0.52)');
+  moonGlow.addColorStop(1, 'rgba(180, 224, 255, 0)');
+  ctx.fillStyle = moonGlow;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(245, 250, 255, 0.86)';
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(74, 144, 206, 0.92)';
+  ctx.beginPath();
+  ctx.arc(moonX + 3.2, moonY - 1.2, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shimmering ice-blue horizontal ripple bands
+  const drift = reduced ? 0 : Math.sin(t * 1.45) * 6;
+  const rippleAlpha = reduced ? 0.30 : (0.24 + 0.16 * Math.sin(t * 2.2));
+  ctx.strokeStyle = `rgba(222, 246, 255, ${rippleAlpha.toFixed(3)})`;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  const ripples = [
+    [-72 + drift, -6, 38],
+    [-16 - drift * 0.7, 3, 54],
+    [36 + drift * 0.5, -4, 46],
+    [-6 + drift * 0.4, 10, 40],
+  ];
+  for (let ri = 0; ri < ripples.length; ri++) {
+    const [rx, ry, rw] = ripples[ri];
+    ctx.beginPath();
+    ctx.moveTo(lx + rx, py + ry);
+    ctx.lineTo(lx + rx + rw, py + ry);
     ctx.stroke();
+  }
 
-    const shimmer = reduced ? 0.45 : (0.35 + 0.35 * Math.sin(t * 2.8));
-    ctx.fillStyle = `rgba(255, 244, 196, ${shimmer.toFixed(3)})`;
+  // Soft passing sleigh-lantern golden glint across the ice
+  const sleighX = (state.sleigh && Number.isFinite(state.sleigh.screenX)) ? state.sleigh.screenX : lx;
+  const glintX = clamp(sleighX, lx - pw + 18, lx + pw - 18);
+  const prox = Math.max(0.24, 1 - Math.abs(sleighX - lx) / (pw * 1.8));
+  const lanternAlpha = reduced ? (0.34 * prox) : ((0.36 + 0.20 * Math.sin(t * 3.0)) * prox);
+  const lg = ctx.createRadialGradient(glintX, py + 2, 2, glintX, py + 2, 46);
+  lg.addColorStop(0, `rgba(255, 232, 152, ${lanternAlpha.toFixed(3)})`);
+  lg.addColorStop(0.55, `rgba(255, 204, 106, ${(lanternAlpha * 0.38).toFixed(3)})`);
+  lg.addColorStop(1, 'rgba(255, 204, 106, 0)');
+  ctx.fillStyle = lg;
+  ctx.beginPath();
+  ctx.ellipse(glintX, py + 2, 46, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Twinkling reflected stars
+  const stars = [
+    [-20, -7, 2.1, 0.0],
+    [14, -9, 1.7, 1.4],
+    [28, 4, 2.4, 2.7],
+    [58, -3, 1.9, 4.1],
+    [80, 5, 1.6, 5.2],
+    [-86, 6, 1.5, 3.3],
+  ];
+  for (let si = 0; si < stars.length; si++) {
+    const [sx, sy, sr, ph] = stars[si];
+    const sAlpha = reduced ? 0.62 : (0.42 + 0.44 * (0.5 + 0.5 * Math.sin(t * 2.9 + ph)));
+    ctx.fillStyle = `rgba(255, 248, 212, ${sAlpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(lx - 26, py - 2, 2.2, 0, Math.PI * 2);
-    ctx.arc(lx + 18, py + 3, 2.6, 0, Math.PI * 2);
-    ctx.arc(lx + 42, py - 4, 1.8, 0, Math.PI * 2);
+    ctx.arc(lx + sx, py + sy, sr, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
+
+  // Crisp specular ice shoreline rim
+  ctx.strokeStyle = 'rgba(232, 248, 255, 0.85)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.ellipse(lx, py, pw, ph, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
   ctx.restore();
 }
