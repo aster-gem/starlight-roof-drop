@@ -16,6 +16,7 @@ import {
   getMinChimneyGap,
   validateGeneratorFairness,
 } from './generator.js';
+import { spawnWishStar, updateWishStar } from './wish_star.js';
 import {
   predictDropImpact,
   predictCameraArcPoints,
@@ -205,6 +206,7 @@ export function stepSimulation(state, input, dt) {
   updateGiftsAndCollisions(state, safeDt);
   updateDebris(state, safeDt);
   updateEchoGifts(state, safeDt, (amt) => chargeStarBridge(state, amt));
+  updateWishStar(state, safeDt);
   pruneBehind(state);
 
   stepScarf(
@@ -235,4 +237,6 @@ export {
   rollWeatherEvent,
   spawnEchoGift,
   updateEchoGifts,
+  spawnWishStar,
+  updateWishStar,
 };

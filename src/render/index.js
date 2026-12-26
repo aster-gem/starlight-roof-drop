@@ -7,7 +7,7 @@
 import { PALETTE, GIFT_SPECS, lerp } from '../core.js';
 import { createFxController } from './fx.js';
 import { drawSkyAndBackdrop } from './sky.js';
-import { drawVillage, drawSnowbank, drawLanterns, drawForegroundPineTips } from './village.js';
+import { drawVillage, drawVillageLandmark, drawSnowbank, drawLanterns, drawForegroundPineTips } from './village.js';
 import { drawAsterSleigh, drawGhostSleigh, drawCameraGuideStub } from './sleigh.js';
 
 function drawGiftsAndDebris(ctx, state, camX, alpha) {
@@ -91,12 +91,14 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
 
   drawSkyAndBackdrop(ctx, state, viewport, camX, fx);
   fx.drawSmoke(ctx, camX);
+  drawVillageLandmark(ctx, state, camX, viewport, fx);
   drawVillage(ctx, state, camX, prediction);
   drawSnowbank(ctx, viewport);
   drawLanterns(ctx, state, camX, state.elapsedSec + state.titleTime, cameraArc);
   drawCameraGuideStub(ctx, state, cameraArc);
   if (typeof fx.drawGhostGifts === 'function') fx.drawGhostGifts(ctx);
   if (typeof fx.drawEchoGifts === 'function') fx.drawEchoGifts(ctx, state);
+  if (typeof fx.drawWishStar === 'function') fx.drawWishStar(ctx, state);
   drawGiftsAndDebris(ctx, state, camX, alpha);
   fx.drawTrail(ctx);
   fx.drawFeverRings(ctx);

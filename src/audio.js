@@ -501,6 +501,16 @@ export function createAudioSynth() {
             tone(1760.00, 0.42, 'sine', 0.08, null, 0.13);
             break;
 
+          case 'WISH_STAR_CAUGHT':
+            // Shimmering ascending wish-star harp arpeggio
+            tone(659.25, 0.30, 'triangle', 0.18);
+            tone(880.00, 0.34, 'sine', 0.17, null, 0.05);
+            tone(1174.66, 0.38, 'sine', 0.16, null, 0.10);
+            tone(1318.51, 0.42, 'sine', 0.15, null, 0.15);
+            tone(1760.00, 0.56, 'sine', 0.14, null, 0.21);
+            noiseBurst(0.22, 4200, 1.8, 0.07, 0.08);
+            break;
+
           case 'AURORA_NOVA':
             // Lush octave bell-chorus chord
             tone(523.25, 0.65, 'triangle', 0.20);
