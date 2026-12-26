@@ -11,40 +11,43 @@ A cozy twilight Nordic gift-drop arcade game built with pure HTML5 Canvas 2D, ES
 | Steer sleigh | `A` / `D` or `←` / `→` | Bottom-left drag rail |
 | Quick drop (`STANDARD_RED` / `STAR_ORNAMENT`) | Tap `Space` / `S` / `↓` / Left-Click | Tap bottom-right button |
 | Heavy drop (`HEAVY_GOLD`, shatters `CLOSED_LID`) | Hold `≥ 0.15 s` (auto-fires at `1.5 s`) or instant `Shift` / Right-Click | Hold bottom-right button |
+| Quick emotes (`✦` / `♥` / `♪`) | `1` / `2` / `3` or bottom-left buttons | Floating pill above dock |
 | Pause / Mute | `P` / `Esc` and `M` | Top-right SVG buttons |
 
 ## Highlights
-- **Honest Camera-Space Aiming:** Live camera-relative dotted guide stub aligns with real falling gifts while true world-space trajectory prediction drives the diegetic catch-window lock bracket on the oncoming chimney rim.
-- **4-Phase Night-Delivery Waves:** `QUIET_VILLAGE` → `GUSTY_RIDGE` → `FESTIVAL_RUSH` → `DAWN_BREATHER` with `2.0 s` wind telegraphs echoed by the 8-node Verlet scarf and billowing chimney smoke.
-- **Upper-Sky Starlight Lanterns & Wishing Bells:** Optional drifting aerial trick-shots (`STARLIGHT_LANTERN` dampens wind drift + grants a Fever pip; `WISHING_BELL` gently nudges standard gifts toward the nearest chimney or shatters with `HEAVY_GOLD` for `+120` pts and crisp hitstop).
-- **Starlight Fever (Aurora Cascade):** 5 consecutive center `PERFECT` drops ignite `8 s` of calm wind, `×1.5` score, radiant mint-gold aurora curtains, a leaping lit-antler reindeer guide, golden express windows, confetti, and `+12` semitone octave-lifted chimes.
-- **Adaptive Holiday Musicbox & Procedural Web Audio:** `DynamicsCompressorNode`-protected celesta/musicbox step sequencer that evolves across waves and Fever, layered with continuous bandpass wind, C-major pentatonic chimes, brass forge ding, anvil lid shatter, and wistful `GOLDEN_WISH` chimes.
-- **Daily Challenge Seed & History:** Toggle `DAILY` on the title screen to fly the global UTC date-seeded (`YYYYMMDD`) village and wind schedule, with a compact 5-day local best history strip.
-- **Christmas Eve Postcard PNG Export:** Pure client-side Canvas-rendered `960×540` (`2×` DPR → `1920×1080`) souvenir card on `GAME_OVER` featuring a dawn aurora sky, transparent crescent moon, village silhouette, Aster's sleigh, run stats, and partner ghost score.
-- **Live Ghost Race (`?room=XXXX`):** Open two tabs with the same `?room=XXXX` code (or tap the top-right room icon on the title screen) to race side-by-side over the exact same Mulberry32-seeded village via `BroadcastChannel` — complete with translucent mint/cyan Ghost Sleighs, off-screen edge chevrons, and a compact live versus badge. Optional WebSocket relay reference lives in `relay/worker.js`.
+- **Honest Camera-Space Aiming:** Live camera-relative dotted guide stub aligns with real falling gifts while true world-space trajectory prediction drives the catch-window lock bracket on oncoming chimney rims.
+- **4-Phase Waves & Dynamic Micro-Weather:** `QUIET_VILLAGE` → `GUSTY_RIDGE` → `FESTIVAL_RUSH` → `DAWN_BREATHER` with `2.0 s` wind telegraphs plus deterministic 30-second micro-weather setpieces (`SILVER_STARFALL`, `CHIMNEY_RUSH` with pulsing golden chain rims, and `POLAR_SQUALL` with gradient-tapered diagonal snowsheets and `+50` `HEAVY_GOLD` wind-breaker bonuses).
+- **Dawn Finale & Breathing Endless Mode:** Survive 3 full cycles for a musical harp-arpeggiated Christmas Eve sunrise resolution (`DAWN_COMPLETE`), or continue into Endless mode where the sky gently cycles back into starry midnight twilight.
+- **Co-op Twin-Sleigh & Gift-Echo Rebound Catch (`?room=XXXX&coop=1`):** Race or cooperate over identical Mulberry32-seeded villages via `BroadcastChannel` or optional WebSocket relay (`relay/worker.js`). Charge the 5-pip Star-Bridge for `AURORA_NOVA`, and catch a partner's roof-bounced cyan-gold Echo Gift (`+150` pts, `+1` Star-Bridge charge).
+- **Upper-Sky Lanterns & Wishing Bells:** Optional aerial trick-shots (`STARLIGHT_LANTERN` dampens drift + grants a Fever pip; `WISHING_BELL` nudges standard gifts toward open chimneys or shatters with `HEAVY_GOLD` for `+120` pts).
+- **Zero-Monetization Keepsake Liveries & PB Ghost Replay:** Unlock `STARLIGHT_GOLD`, `FROST_MINT_REINDEER`, and `VELVET_BERRY` locally via milestones (broadcast to partner ghost sleighs!). Solo/Daily runs also record a lightweight quantized Personal Best ghost replay (`~6 Hz`) to race against without touching live room peers.
+- **Quick Emotes & Tactile Mobile Haptics:** Emit floating `✦` / `♥` / `♪` glyphs with soft procedural chimes and rate-limited room broadcast, paired with mute-gated micro-vibration pulses on supported mobile devices.
+- **Daily Challenge & Christmas Eve Postcard PNG:** Global UTC date-seeded (`YYYYMMDD`) village with 5-day history strip and client-side `960×540` (`2×` DPR → `1920×1080`) souvenir postcard export on `GAME_OVER`.
 
 ## Architecture
 ```text
-src/core.js              # Constants, palette, Mulberry32 RNG, daily seed, loop, Verlet scarf, physics
-src/world/generator.js   # Cozy Nordic silhouettes, eave breathing room, lanterns, fairness validator
-src/world/physics.js     # predictDropImpact, predictCameraArcPoints, collisions, lid debris, stats
-src/world/waves.js       # 4-phase waves, wind telegraphs, crisp input/forge state machine
+src/core.js              # Constants, palette, Mulberry32 RNG, daily seed, liveries, emotes, Verlet scarf
+src/world/generator.js   # Nordic house silhouettes, lanterns, fairness validator
+src/world/physics.js     # Trajectory prediction, collisions, lid debris, Echo Gifts, stats
+src/world/waves.js       # Waves, micro-weather setpieces, dawn/endless cycle, input/forge state machine
 src/world/index.js       # Headless stepSimulation entry point
-src/render/sky.js        # Multi-curtain Aurora Borealis, transparent crescent moon, shooting stars
-src/render/village.js    # Behind-roof brick chimneys, 4 house silhouettes, lanterns, lock bracket
-src/render/sleigh.js     # Aster cat-ear silhouette, Fever reindeer guide, tapered ribbon scarf
-src/render/fx.js         # Snow bokeh, wind-bent smoke, bell trail, Fever confetti, screen shake
-src/render/postcard.js   # Client-side Christmas Eve Postcard PNG renderer (960×540 @ 2× DPR)
+src/render/sky.js        # Aurora Borealis curtains, crescent moon, shooting stars, dawn palette
+src/render/village.js    # Brick chimneys, golden chain rims, 4 house styles, lanterns, lock bracket
+src/render/sleigh.js     # Aster cat-ear silhouette, keepsake liveries, Fever reindeer, ghost sleighs
+src/render/fx.js         # Gradient snowsheets, Echo Gift halos, emotes, confetti, smoke, shake
+src/render/postcard.js   # Client-side Christmas Eve Postcard PNG renderer
 src/render/index.js      # Layered render pipeline
-src/audio.js             # Adaptive Holiday Musicbox + procedural Web Audio synth
-src/net/room.js          # BroadcastChannel + optional WebSocket relay, seed hash, ghost store
-src/main.js              # DPR-aware dynamic camera, input normalization, HUD, Daily & Postcard UI
+src/audio.js             # Adaptive Holiday Musicbox + Dawn cadence + procedural Web Audio synth
+src/haptics.js           # Safe, mute-gated navigator.vibrate micro-pulses
+src/pb_ghost.js          # Quantized localStorage Personal Best ghost recorder & interpolator
+src/net/room.js          # BroadcastChannel + optional WebSocket relay, sanitization, rate-limited emotes
+src/main.js              # DPR-aware dynamic camera, input normalization, HUD, Daily, Emotes, Postcard
 ```
 
-## Run & Test
+## Verify Locally
 ```bash
-# Headless simulation tests (Node 18+)
-npm test
+# Run all headless unit tests (Node 18+)
+node --test tests/*.test.mjs
 
 # Serve locally
 python3 -m http.server 8000

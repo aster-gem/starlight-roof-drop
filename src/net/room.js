@@ -27,9 +27,12 @@ const ALLOWED_EVENTS = new Set([
   'AURORA_NOVA',
   'ECHO_BOUNCE',
   'ECHO_CATCH',
+  'EMOTE',
 ]);
 const ALLOWED_GIFT_TYPES = new Set(['STANDARD_RED', 'HEAVY_GOLD', 'STAR_ORNAMENT']);
 const ALLOWED_LIVERIES = new Set(['CLASSIC', 'STARLIGHT_GOLD', 'FROST_MINT_REINDEER', 'VELVET_BERRY']);
+const ALLOWED_EMOTES = new Set(['SPARK', 'HEART', 'NOTE']);
+const EMOTE_COOLDOWN_MS = 450;
 
 function cleanLivery(v) {
   return (typeof v === 'string' && ALLOWED_LIVERIES.has(v)) ? v : 'CLASSIC';
@@ -169,6 +172,7 @@ export function sanitizeRemotePacket(raw, selfId = null) {
   if (pkt.vy !== undefined && !isFiniteNum(pkt.vy)) return null;
 
   const giftType = ALLOWED_GIFT_TYPES.has(pkt.giftType) ? pkt.giftType : null;
+  const emote = ALLOWED_EMOTES.has(pkt.emote) ? pkt.emote : null;
   const out = {
     type: 'event',
     seed: cleanSeed,
@@ -181,6 +185,7 @@ export function sanitizeRemotePacket(raw, selfId = null) {
     points: isFiniteNum(pkt.points) ? Math.floor(clampNum(pkt.points, 0, 1e6)) : 0,
   };
   if (giftType) out.giftType = giftType;
+  if (emote) out.emote = emote;
   if (isFiniteNum(pkt.screenX)) out.screenX = clampNum(pkt.screenX, -100, 3200);
   if (isFiniteNum(pkt.vx)) out.vx = clampNum(pkt.vx, -1200, 1200);
   if (isFiniteNum(pkt.vy)) out.vy = clampNum(pkt.vy, -1200, 1200);
@@ -455,8 +460,15 @@ export function createRoomClient({
     return true;
   }
 
+  let lastEmoteAt = -Infinity;
   function sendEvent(eventType, x = 0, y = 0, points = 0, extra = null) {
     if (!code || !started || !ALLOWED_EVENTS.has(eventType)) return false;
+    if (eventType === 'EMOTE') {
+      const now = nowFn();
+      if (now - lastEmoteAt < EMOTE_COOLDOWN_MS) return false;
+      if (!extra || !ALLOWED_EMOTES.has(extra.emote)) return false;
+      lastEmoteAt = now;
+    }
     const pkt = {
       type: 'event',
       seed,
@@ -470,6 +482,7 @@ export function createRoomClient({
     };
     if (extra && typeof extra === 'object') {
       if (ALLOWED_GIFT_TYPES.has(extra.giftType)) pkt.giftType = extra.giftType;
+      if (ALLOWED_EMOTES.has(extra.emote)) pkt.emote = extra.emote;
       if (isFiniteNum(extra.screenX)) pkt.screenX = clampNum(extra.screenX, -100, 3200);
       if (isFiniteNum(extra.vx)) pkt.vx = clampNum(extra.vx, -1200, 1200);
       if (isFiniteNum(extra.vy)) pkt.vy = clampNum(extra.vy, -1200, 1200);

@@ -918,3 +918,58 @@ html, body {
   cursor: not-allowed;
   border-style: dashed;
 }
+
+/* M14: Quick Emote Symbol Cluster */
+.emote-bar {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(11, 16, 38, 0.56);
+  border: 1px solid rgba(238, 244, 250, 0.18);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 25;
+  pointer-events: auto;
+}
+.emote-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(238, 244, 250, 0.22);
+  background: rgba(238, 244, 250, 0.08);
+  color: #FFE066;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.emote-btn[data-emote="HEART"] { color: #FF8FA3; }
+.emote-btn[data-emote="NOTE"]  { color: #7FC8F8; }
+.emote-btn:hover {
+  transform: scale(1.12);
+  background: rgba(238, 244, 250, 0.16);
+}
+.emote-btn:active {
+  transform: scale(0.92);
+}
+body.is-portrait .emote-bar,
+body.portrait .emote-bar {
+  left: 14px;
+  bottom: calc(26vh + 12px);
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .emote-bar {
+    left: 14px;
+    bottom: calc(26vh + 12px);
+  }
+}

@@ -20,6 +20,8 @@ import {
   computeLiveryUnlocks,
   loadLiveryData,
   saveLiveryData,
+  EMOTE_COOLDOWN_MS,
+  sanitizeEmoteId,
 } from './core.js';
 import {
   stepSimulation,
@@ -44,6 +46,15 @@ import {
 import {
   createAudioSynth,
 } from './audio.js';
+import {
+  createHaptics,
+} from './haptics.js';
+import {
+  loadPbGhost,
+  savePbGhost,
+  createPbGhostRecorder,
+  samplePbGhost,
+} from './pb_ghost.js';
 import {
   createRoomClient,
   normalizeRoomCode,
@@ -181,6 +192,36 @@ const liveryStripTitle = document.getElementById('livery-strip-title');
 const liveryStripGo = document.getElementById('livery-strip-go');
 const fx = createFxController(9001);
 const audio = createAudioSynth();
+const haptics = createHaptics({ isMuted: () => audio.isMuted() });
+let pbGhostData = loadPbGhost();
+const pbRecorder = createPbGhostRecorder();
+const emoteBar = document.getElementById('emote-bar');
+let lastLocalEmoteAt = -Infinity;
+
+function emitLocalEmote(rawId) {
+  const emoteId = sanitizeEmoteId(rawId);
+  if (!emoteId || state.mode !== 'PLAYING') return false;
+  const now = performance.now();
+  if (now - lastLocalEmoteAt < EMOTE_COOLDOWN_MS) return false;
+  lastLocalEmoteAt = now;
+  fx.spawnEmote(state.sleigh.screenX, state.sleigh.y, emoteId, false);
+  audio.handleEvents([{ type: 'EMOTE', emote: emoteId }], state);
+  haptics.vibrate(10);
+  if (activeRoomCode && roomClient) {
+    roomClient.sendEvent('EMOTE', state.sleigh.screenX, state.sleigh.y, 0, { emote: emoteId });
+  }
+  return true;
+}
+
+if (emoteBar) {
+  emoteBar.querySelectorAll('.emote-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      emitLocalEmote(btn.dataset.emote);
+    });
+  });
+}
 
 function selectLivery(id) {
   const clean = sanitizeLiveryId(id);
@@ -226,6 +267,15 @@ function makeClient(code) {
     onRemoteEvent(pkt) {
       fx.triggerGhostEvent(pkt);
       if (!coopMode || !pkt) return;
+      if (pkt.eventType === 'EMOTE' && pkt.emote && typeof fx.spawnEmote === 'function') {
+        const ghosts = roomClient.getGhosts();
+        const partner = ghosts.find((g) => g.id === pkt.id) || ghosts[0];
+        const ex = partner ? partner.screenX : (pkt.x || state.viewW * 0.65);
+        const ey = partner ? partner.y : (pkt.y || CONSTANTS.SLEIGH_Y);
+        fx.spawnEmote(ex, ey, pkt.emote, true);
+        audio.handleEvents([{ type: 'EMOTE', emote: pkt.emote }], state);
+        return;
+      }
       if (pkt.eventType === 'GIFT_DROPPED' && typeof fx.spawnGhostGift === 'function') {
         fx.spawnGhostGift(pkt.x, pkt.y, pkt.giftType || 'STANDARD_RED', 0);
       } else if (pkt.eventType === 'ECHO_BOUNCE') {
@@ -481,6 +531,7 @@ function computeViewport() {
 function syncOverlays() {
   hudEl.classList.toggle('hidden', state.mode === 'TITLE');
   titleOverlay.classList.toggle('hidden', state.mode !== 'TITLE');
+  if (emoteBar) emoteBar.classList.toggle('hidden', state.mode !== 'PLAYING');
   pauseOverlay.classList.toggle('hidden', state.mode !== 'PAUSED');
   gameoverOverlay.classList.toggle('hidden', state.mode !== 'GAME_OVER');
   roomWidget.classList.toggle('hidden', state.mode !== 'TITLE');
@@ -521,6 +572,7 @@ function startRun() {
     : (dailyMode ? getDailySeed(getTodayUtcKey()) : ((Date.now() ^ 0x5A5A5A) >>> 0));
   resetRunState(state, seed);
   state.mode = 'PLAYING';
+  pbRecorder.reset();
   fx.reset();
   ensureWorldAhead(state);
   syncOverlays();
@@ -710,6 +762,9 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 
   if (state.mode === 'PLAYING') {
+    if (e.code === 'Digit1') { emitLocalEmote('SPARK'); return; }
+    if (e.code === 'Digit2') { emitLocalEmote('HEART'); return; }
+    if (e.code === 'Digit3') { emitLocalEmote('NOTE'); return; }
     if (e.code === 'Space' || e.code === 'KeyS' || e.code === 'ArrowDown') {
       e.preventDefault();
       audio.unlock();
@@ -866,8 +921,12 @@ const loop = createLoop({
     input.dropReleased = false;
     input.heavyInstant = false;
 
+    if (state.mode === 'PLAYING') {
+      pbRecorder.record(state.elapsedSec, state.sleigh.screenX, state.sleigh.y, state.score, dt);
+    }
     if (events.length > 0) {
       audio.handleEvents(events, state);
+      haptics.handleEvents(events);
       fx.stepFx(events, state, dt);
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
@@ -886,6 +945,11 @@ const loop = createLoop({
           if (nextUnlocks.length !== liveryData.unlocked.length) {
             liveryData.unlocked = nextUnlocks;
             saveLiveryData(liveryData);
+          }
+          if (!activeRoomCode && (!pbGhostData || state.score >= pbGhostData.score)) {
+            pbRecorder.record(state.elapsedSec, state.sleigh.screenX, state.sleigh.y, state.score, 0, true);
+            const saved = pbRecorder.finalize(state.score, state.selectedLivery);
+            if (saved && savePbGhost(saved)) pbGhostData = saved;
           }
           renderLiveryStrips();
           syncOverlays();
@@ -980,8 +1044,13 @@ const loop = createLoop({
   render(alpha) {
     const prediction = state.mode === 'PLAYING' ? predictDropImpact(state) : null;
     const cameraArc = state.mode === 'PLAYING' ? predictCameraArcPoints(state) : null;
-    const ghosts = activeRoomCode ? roomClient.getGhosts() : null;
-    renderFrame(ctx, state, fx, viewport, alpha, prediction, cameraArc, ghosts);
+    const liveGhosts = activeRoomCode ? roomClient.getGhosts() : [];
+    let ghostsToDraw = liveGhosts.length > 0 ? liveGhosts : null;
+    if (!ghostsToDraw && state.mode === 'PLAYING' && !activeRoomCode && pbGhostData) {
+      const pbSample = samplePbGhost(pbGhostData, state.elapsedSec);
+      if (pbSample) ghostsToDraw = [pbSample];
+    }
+    renderFrame(ctx, state, fx, viewport, alpha, prediction, cameraArc, ghostsToDraw);
   },
 });
 
@@ -1117,6 +1186,16 @@ window.__starlight = {
     liveryData.unlocked = [...LIVERY_ORDER];
     saveLiveryData(liveryData);
     renderLiveryStrips();
+  },
+  emitEmoteForTest: (id) => {
+    lastLocalEmoteAt = -Infinity;
+    return emitLocalEmote(id);
+  },
+  setPbGhostForTest: (pb) => {
+    pbGhostData = pb;
+  },
+  setElapsedForTest: (sec) => {
+    state.elapsedSec = sec;
   },
   triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);

@@ -443,14 +443,14 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.restore();
 
   // Suppress redundant floating score pill when near top-center #hud-versus (which already shows both scores)
-  if (sy < 190 && Math.abs(sx - viewW * 0.5) < 140) {
+  if (!ghost.isPB && sy < 190 && Math.abs(sx - viewW * 0.5) < 140) {
     ctx.restore();
     return;
   }
 
   // Compact floating score badge — flip BELOW sleigh when y < 155 to avoid top-edge HUD
   const badgeY = sy < 155 ? sy + 34 : sy - 46;
-  const scoreText = String(ghost.score ?? 0);
+  const scoreText = ghost.isPB ? `PB ${ghost.score ?? 0}` : String(ghost.score ?? 0);
   ctx.font = '800 12px system-ui, -apple-system, sans-serif';
   const textW = ctx.measureText(scoreText).width;
   const padX = 8;

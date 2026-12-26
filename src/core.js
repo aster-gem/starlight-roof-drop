@@ -840,3 +840,16 @@ export function createLoop({ step, render, fixedDt = CONSTANTS.FIXED_DT, maxFram
     },
   };
 }
+
+// M14: Quick Emote Signals
+export const EMOTE_ORDER = ['SPARK', 'HEART', 'NOTE'];
+export const EMOTE_COOLDOWN_MS = 450;
+export const EMOTE_META = {
+  SPARK: { id: 'SPARK', glyph: '✦', color: '#FFE066' },
+  HEART: { id: 'HEART', glyph: '♥', color: '#FF8FA3' },
+  NOTE:  { id: 'NOTE',  glyph: '♪', color: '#7FC8F8' },
+};
+
+export function sanitizeEmoteId(id) {
+  return (typeof id === 'string' && Object.prototype.hasOwnProperty.call(EMOTE_META, id)) ? id : null;
+}

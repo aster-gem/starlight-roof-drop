@@ -480,6 +480,20 @@ export function createAudioSynth() {
             tone(1479.98, 0.44, 'triangle', 0.14, null, 0.12);
             break;
 
+          case 'EMOTE':
+            if (ev.emote === 'HEART') {
+              tone(659.25, 0.18, 'sine', 0.12);
+              tone(880.00, 0.26, 'sine', 0.11, null, 0.06);
+            } else if (ev.emote === 'NOTE') {
+              tone(523.25, 0.15, 'triangle', 0.10);
+              tone(659.25, 0.17, 'triangle', 0.10, null, 0.05);
+              tone(783.99, 0.24, 'sine', 0.10, null, 0.10);
+            } else {
+              tone(1046.50, 0.18, 'sine', 0.11);
+              tone(1318.51, 0.26, 'sine', 0.09, null, 0.05);
+            }
+            break;
+
           case 'AURORA_NOVA':
             // Lush octave bell-chorus chord
             tone(523.25, 0.65, 'triangle', 0.20);

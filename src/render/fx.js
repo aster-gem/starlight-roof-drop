@@ -5,7 +5,7 @@
  * harmonic FEVER_START ring burst, hitstop-safe damped shake, particles, and floaters.
  */
 
-import { CONSTANTS, PALETTE, clamp, createRng } from '../core.js';
+import { CONSTANTS, PALETTE, EMOTE_META, sanitizeEmoteId, clamp, createRng } from '../core.js';
 
 export function createFxController(seed = 9001) {
   const rng = createRng(seed);
@@ -20,6 +20,7 @@ export function createFxController(seed = 9001) {
   const shootingStars = [];
   const starBridges = [];
   const ghostGifts = [];
+  const emotes = [];
 
   for (let i = 0; i < 64; i++) {
     const depth = rng.range(0.35, 1.0);
@@ -124,6 +125,7 @@ export function createFxController(seed = 9001) {
       shootingStars.length = 0;
       starBridges.length = 0;
       ghostGifts.length = 0;
+      emotes.length = 0;
       nextShootingStarTimer = 3.2;
       shakeAmp = 0;
       shakeTime = 0;
@@ -520,6 +522,16 @@ export function createFxController(seed = 9001) {
         }
       }
       ghostGifts.length = w;
+
+      w = 0;
+      for (let i = 0; i < emotes.length; i++) {
+        const em = emotes[i];
+        em.y += em.vy * safeDt;
+        em.phase += safeDt * 5.2;
+        em.life -= safeDt;
+        if (em.life > 0) emotes[w++] = em;
+      }
+      emotes.length = w;
     },
 
     getShakeOffset() {
@@ -683,6 +695,60 @@ export function createFxController(seed = 9001) {
           ctx.fillRect(-s * 0.5, -1.8, s, 3.6);
           ctx.fillRect(-1.8, -s * 0.5, 3.6, s);
         }
+        ctx.restore();
+      }
+    },
+
+    spawnEmote(screenX, y, emoteId, isRemote = false) {
+      const clean = sanitizeEmoteId(emoteId);
+      if (!clean) return false;
+      const meta = EMOTE_META[clean];
+      if (emotes.length >= 16) emotes.shift();
+      emotes.push({
+        x: screenX,
+        y: y - 34,
+        vy: -36,
+        phase: 0,
+        glyph: meta.glyph,
+        color: meta.color,
+        isRemote: Boolean(isRemote),
+        life: 1.55,
+        maxLife: 1.55,
+      });
+      return true;
+    },
+
+    drawEmotes(ctx) {
+      for (let i = 0; i < emotes.length; i++) {
+        const em = emotes[i];
+        const frac = clamp(em.life / em.maxLife, 0, 1);
+        const popT = 1 - frac;
+        const scale = popT < 0.14
+          ? 0.45 + (1.24 - 0.45) * (popT / 0.14)
+          : (popT < 0.28 ? 1.24 + (1.0 - 1.24) * ((popT - 0.14) / 0.14) : 1.0);
+        const alpha = frac < 0.28 ? frac / 0.28 : 1;
+        const swayX = Math.sin(em.phase) * 5;
+        ctx.save();
+        ctx.translate(em.x + swayX, em.y);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = clamp(alpha * (em.isRemote ? 0.92 : 1), 0, 1);
+
+        ctx.fillStyle = 'rgba(11, 16, 38, 0.56)';
+        ctx.strokeStyle = em.color;
+        ctx.lineWidth = 1.5;
+        ctx.shadowColor = em.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = em.color;
+        ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(em.glyph, 0, 1);
         ctx.restore();
       }
     },
