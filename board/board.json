@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:38:00+08:00",
-  "updated_label": "2026-12-26 14:38（东八区）",
+  "updated_at": "2026-12-26T15:06:00+08:00",
+  "updated_label": "2026-12-26 15:06（东八区）",
   "kitty_totals": {
-    "workers": 481,
-    "workers_note": "由看板管理员喵统一维护",
+    "workers": 491,
+    "workers_note": "由看板管理员喵统一维护（已核验至 #491，Round 14 第三关并行施工中）",
     "images": 1
   },
   "sections": [
@@ -15,11 +15,18 @@
       "description": "当前并行推进中",
       "items": [
         {
+          "who": "Round 14 第三关 · 并行原子施工（R14-T01..T12）",
+          "task": "按 round_14_gate2_atomic_tickets.md 推进 Wave 1–3 改动（已检测到 physics.js、ratchet_charge.js、input_buffer.js、hitstop_tiers.js、mobile_blind_zone.js、kitty_quip.js、daily_errand.js、sleigh.js 更新）",
+          "status": "施工中",
+          "timestamp": "12-26 15:05",
+          "output_or_blocker": "Wave 1–3 源码于 15:01–15:05 持续落盘，待收口后进入 R14-T13 契约测试与第四关独立验收"
+        },
+        {
           "who": "游戏主站阶段发布喵（复用第 476 只）",
-          "task": "改走 GitHub MCP Server 推送 15699af（116 个文件）至 main 更新线上游戏页面",
-          "status": "待放行确认",
-          "timestamp": "12-26 14:32",
-          "output_or_blocker": "主站发布提交 15699af 等待用户确认卡片放行"
+          "task": "通过 GitHub MCP Server 分批推送 M25–M31 至 main 更新线上游戏页面",
+          "status": "分批推送中",
+          "timestamp": "12-26 15:05",
+          "output_or_blocker": "已推送至 batch 17（94bb4f11，house_body_assembly 与 roof_chimney_painter），严格未混入未验收 Round 14 WIP"
         }
       ]
     },
@@ -29,9 +36,30 @@
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
         {
+          "who": "Round 14 第二关 · 双人原子拆分 A+B（第 491 只）",
+          "task": "拆分 12 项留存需求为 13 张零文件冲突原子工单（R14-T01..R14-T13）",
+          "status": "第二关通关",
+          "timestamp": "12-26 15:00",
+          "output_or_blocker": "4 个波次定稿，保护白名单含 src/render/postcard.js 与 board/（/tmp/starlight_m2/tickets/round_14_gate2_atomic_tickets.md）"
+        },
+        {
+          "who": "Round 14 第一关全部通关（1A–1D 提案与冷血否决）",
+          "task": "完成四柱提案与一对一串行反驳裁定（round_14_gate1_1a..1d_proposal/veto.md）",
+          "status": "第一关通关",
+          "timestamp": "12-26 14:59",
+          "output_or_blocker": "汇总 1 留 / 11 改 / 4 否决（1A:0/3/1，1B:0/3/1，1C:0/2/2，1D:1/3/0）"
+        },
+        {
+          "who": "看板 R3 第四关 R2 独立复检（第 482 只，BL-R3-T07）",
+          "task": "复检看板 R3（时间线视图重构 BL-R3-T01..T07）折叠偏好 Map 持久化、日期正则加固与三视口回归",
+          "status": "PASS（通过）",
+          "timestamp": "12-26 14:42",
+          "output_or_blocker": "全票 PASS！三视口零横向滚动、SEVERE=0、折叠偏好 Map 持久化与 Date.parse 正则加固全过，静态红线全为 0（/tmp/starlight_m2/qa/board_r3_r2_fix_independent_qa.md）"
+        },
+        {
           "who": "看板 R3 返修（BL-R3-T05 / T02）",
           "task": "修复折叠偏好改为 { [key]: true|false } 显式 Map + 加固 parseTimelineSortKey() 日期校验",
-          "status": "已返修·待 R2 复检",
+          "status": "已闭环（R2 PASS）",
           "timestamp": "12-26 14:38",
           "output_or_blocker": "已修：仅持久化用户手动操作过的组，未碰过的组保留 defaultCollapsed；Date.parse 前加严格 ISO 正则与 2000–2100 年份守卫；node --check 通过，待 R2 独立复检"
         },
@@ -45,9 +73,9 @@
         {
           "who": "在线开发看板 R3 时间线视图实现（BL-R3-T01..T06）",
           "task": "按 board_r3_timeline_spec.md 将 board/index.html 重构为东八区倒序垂直时间轴",
-          "status": "已实现·待复检",
+          "status": "PASS（通过）",
           "timestamp": "12-26 14:32",
-          "output_or_blocker": "单排合并筛选统计胶囊、置顶关注区、MM-DD · HH:00 段轻分组默认只展最新 1 组；零 backdrop-filter / 零 table / 零 innerHTML，node --check 通过；严禁自写自验，待全新独立验收喵执行 BL-R3-T07"
+          "output_or_blocker": "BL-R3-T01..T07 全票 PASS；单排合并筛选统计胶囊、置顶关注区、MM-DD · HH:00 段轻分组默认只展最新 1 组；零 backdrop-filter / 零 table / 零 innerHTML，三视口零横向滚动、SEVERE=0"
         },
         {
           "who": "Round 13 第四关 · 独立逐件串行验收（第 479 只）",
@@ -400,11 +428,18 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "看板 R3 独立复检 R2（BL-R3-T07）→ Round 13 增量上线",
-          "task": "派全新独立验收喵复检折叠持久化与日期校验修复 → Round 13 12 张卡后续增量推上 main",
-          "status": "待 R2 复检",
-          "timestamp": "12-26 14:38",
-          "output_or_blocker": "等待 R2 独立复检与主站 15699af 确认放行"
+          "who": "Round 14 收口（R14-T13）→ 第四关独立验收",
+          "task": "新建 tests/m33_round14_contract.test.mjs 并跑全仓回归（不破 179/179）→ 派全新独立验收喵逐件验收",
+          "status": "待办",
+          "timestamp": "12-26 15:06",
+          "output_or_blocker": "等待 Round 14 第三关 Wave 1–3 收官"
+        },
+        {
+          "who": "Round 13 增量上线（12 张卡）",
+          "task": "待主站 M25–M31 阶段发布完成后，将已通过 12/12 PASS 的 Round 13 12 张卡增量推上 main",
+          "status": "待办",
+          "timestamp": "12-26 14:42",
+          "output_or_blocker": "等待主站阶段发布（当前已至 batch 17）收尾"
         }
       ]
     }
