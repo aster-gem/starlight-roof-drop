@@ -20,6 +20,9 @@ import {
   ensureWorldAhead,
   predictCameraArcPoints,
   spawnLanternIfRoom,
+  chargeStarBridge,
+  triggerAuroraNova,
+  enterEndlessMode,
 } from './world/index.js';
 import {
   createFxController,
@@ -133,6 +136,11 @@ const vsSelfScore = document.getElementById('vs-self-score');
 const vsPeerScore = document.getElementById('vs-peer-score');
 const vsSelfCrown = hudVersus.querySelector('.vs-self .vs-crown');
 const vsPeerCrown = hudVersus.querySelector('.vs-peer .vs-crown');
+const bridgeTrack = document.getElementById('bridge-track');
+const hudBridgeBar = document.getElementById('hud-bridge-bar');
+const roomCoopToggle = document.getElementById('room-coop-toggle');
+const goHeading = document.getElementById('go-heading');
+const btnEndless = document.getElementById('btn-endless');
 
 const viewport = {
   cssW: 1280,
@@ -150,6 +158,7 @@ const urlParams = new URLSearchParams(window.location.search);
 let activeRoomCode = normalizeRoomCode(urlParams.get('room') || '');
 const activeRelayUrl = (urlParams.get('relay') || '').trim();
 const roomSeed = activeRoomCode ? hashRoomCode(activeRoomCode) : 20261225;
+let coopMode = urlParams.get('coop') === '1' || urlParams.get('coop') === 'true';
 
 const state = createInitialState(roomSeed, 'desktop', 1280);
 state.bestScore = loadBestScore();
@@ -163,6 +172,33 @@ function makeClient(code) {
     color: '#5CE6C0',
     onRemoteEvent(pkt) {
       fx.triggerGhostEvent(pkt);
+      if (!coopMode || !pkt) return;
+      if (pkt.eventType === 'GIFT_DROPPED' && typeof fx.spawnGhostGift === 'function') {
+        fx.spawnGhostGift(pkt.x, pkt.y, pkt.giftType || 'STANDARD_RED', 0);
+      } else if (
+        pkt.eventType === 'PERFECT_DROP' ||
+        pkt.eventType === 'BELL_RUNG' ||
+        pkt.eventType === 'BELL_SHATTER_RING' ||
+        pkt.eventType === 'LANTERN_RUNG'
+      ) {
+        const ghosts = roomClient.getGhosts();
+        const partner = ghosts.find((g) => g.id === pkt.id) || ghosts[0];
+        const px = partner ? partner.screenX : (pkt.x || state.viewW * 0.65);
+        const py = partner ? partner.y : (pkt.y || CONSTANTS.SLEIGH_Y);
+        if (typeof fx.spawnStarBridge === 'function') {
+          fx.spawnStarBridge(state.sleigh.screenX, state.sleigh.y, px, py, 1.15, partner ? partner.id : null);
+        }
+        audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
+        const res = chargeStarBridge(state, 1);
+        if (res.novaTriggered) {
+          audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
+          fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
+        }
+      } else if (pkt.eventType === 'AURORA_NOVA') {
+        triggerAuroraNova(state);
+        audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
+        fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
+      }
     },
   });
 }
@@ -240,7 +276,21 @@ function buildShareUrl(code) {
   const u = new URL(window.location.href);
   if (code) u.searchParams.set('room', code);
   else u.searchParams.delete('room');
+  if (coopMode) u.searchParams.set('coop', '1');
+  else u.searchParams.delete('coop');
   return u.toString();
+}
+
+function setCoopMode(on) {
+  coopMode = Boolean(on);
+  if (roomCoopToggle) {
+    roomCoopToggle.classList.toggle('active', coopMode);
+    roomCoopToggle.setAttribute('aria-pressed', coopMode ? 'true' : 'false');
+  }
+  try {
+    window.history.replaceState(null, '', buildShareUrl(activeRoomCode));
+  } catch {}
+  updateHud();
 }
 
 function applyRoomCode(rawCode) {
@@ -267,6 +317,13 @@ if (activeRoomCode) {
   roomClient.start();
   roomChipCode.textContent = activeRoomCode;
   roomInput.value = activeRoomCode;
+}
+setCoopMode(coopMode);
+if (roomCoopToggle) {
+  roomCoopToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setCoopMode(!coopMode);
+  });
 }
 
 roomChip.addEventListener('click', () => {
@@ -377,6 +434,14 @@ function syncOverlays() {
     hudDailyPill.classList.toggle('hidden', !dailyMode || activeRoomCode !== '' || state.mode === 'TITLE');
   }
   if (state.mode === 'GAME_OVER') {
+    const isDawnComplete = Boolean(state.dawnComplete);
+    if (goHeading) {
+      goHeading.textContent = isDawnComplete ? 'DAWN COMPLETE' : 'NIGHT COMPLETE';
+      goHeading.classList.toggle('dawn-complete', isDawnComplete);
+    }
+    if (btnEndless) {
+      btnEndless.classList.toggle('hidden', !isDawnComplete);
+    }
     goScore.textContent = String(state.score);
     goBest.textContent = String(state.bestScore);
     goPerfects.textContent = String(state.perfectCount);
@@ -492,8 +557,14 @@ function updateHud() {
     const peerLeads = topGhost.score > state.score;
     vsSelfCrown.classList.toggle('hidden', !selfLeads);
     vsPeerCrown.classList.toggle('hidden', !peerLeads);
+    if (bridgeTrack && hudBridgeBar) {
+      bridgeTrack.classList.toggle('hidden', !coopMode);
+      const pct = clamp((state.bridgeCharge || 0) / CONSTANTS.BRIDGE_CHARGE_MAX, 0, 1) * 100;
+      hudBridgeBar.style.width = `${pct}%`;
+    }
   } else {
     hudVersus.classList.add('hidden');
+    if (bridgeTrack) bridgeTrack.classList.add('hidden');
   }
 
   // Mobile drop button radial forge charge arc
@@ -650,6 +721,14 @@ dropBtn.addEventListener('pointercancel', releaseDropBtn);
 btnStart.addEventListener('click', startRun);
 btnResume.addEventListener('click', togglePause);
 btnRestart.addEventListener('click', startRun);
+if (btnEndless) {
+  btnEndless.addEventListener('click', () => {
+    audio.unlock();
+    enterEndlessMode(state);
+    syncOverlays();
+    updateHud();
+  });
+}
 btnMute.addEventListener('click', toggleMute);
 btnPause.addEventListener('click', togglePause);
 if (btnDaily) {
@@ -697,13 +776,32 @@ const loop = createLoop({
       audio.handleEvents(events, state);
       fx.stepFx(events, state, dt);
       for (let i = 0; i < events.length; i++) {
-        if (events[i].type === 'GAME_OVER') {
+        const ev = events[i];
+        if (ev.type === 'GAME_OVER' || ev.type === 'DAWN_COMPLETE') {
           saveBestScore(state.bestScore);
           if (dailyMode && !activeRoomCode) {
             saveDailyScore(getTodayUtcKey(), state.score);
             renderDailyStrip();
           }
           syncOverlays();
+        }
+        // Co-op Star-Bridge charge from local PERFECT_DROP / WISHING_BELL / LANTERN_RUNG
+        if (
+          coopMode &&
+          activeRoomCode &&
+          (ev.type === 'PERFECT_DROP' || ev.type === 'BELL_RUNG' || ev.type === 'BELL_SHATTER_RING' || ev.type === 'LANTERN_RUNG')
+        ) {
+          const ghosts = roomClient.getGhosts();
+          if (ghosts.length > 0 && typeof fx.spawnStarBridge === 'function') {
+            fx.spawnStarBridge(state.sleigh.screenX, state.sleigh.y, ghosts[0].screenX, ghosts[0].y, 1.15, ghosts[0].id);
+          }
+          audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
+          const res = chargeStarBridge(state, 1);
+          if (res.novaTriggered) {
+            audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
+            fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
+            roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
+          }
         }
       }
     } else {
@@ -736,9 +834,18 @@ const loop = createLoop({
             ev.type === 'LID_SHATTERED' ||
             ev.type === 'LID_BLOCKED' ||
             ev.type === 'FEVER_START' ||
-            ev.type === 'LIFE_LOST'
+            ev.type === 'LIFE_LOST' ||
+            ev.type === 'LANTERN_RUNG' ||
+            ev.type === 'BELL_RUNG' ||
+            ev.type === 'BELL_SHATTER_RING'
           ) {
-            roomClient.sendEvent(ev.type, state.sleigh.screenX, state.sleigh.y, ev.points || 0);
+            roomClient.sendEvent(
+              ev.type,
+              state.sleigh.screenX,
+              state.sleigh.y,
+              ev.points || 0,
+              ev.type === 'GIFT_DROPPED' ? { giftType: ev.giftType } : null
+            );
           }
         }
       }
@@ -857,5 +964,41 @@ window.__starlight = {
   setSleighXForTest: (screenX) => {
     state.sleigh.screenX = screenX;
     state.sleigh.worldX = state.camX + screenX;
+  },
+  setCoopMode,
+  setBridgeChargeForTest: (v) => { state.bridgeCharge = Math.max(0, Math.min(CONSTANTS.BRIDGE_CHARGE_MAX, v)); updateHud(); },
+  spawnStarBridgeForTest: (x1, y1, x2, y2, life = 1.6) => {
+    if (typeof fx.spawnStarBridge === 'function') fx.spawnStarBridge(x1, y1, x2, y2, life);
+  },
+  spawnGhostGiftForTest: (sx, sy, giftType = 'STANDARD_RED') => {
+    if (typeof fx.spawnGhostGift === 'function') fx.spawnGhostGift(sx, sy, giftType, 0);
+  },
+  triggerAuroraNovaForTest: () => {
+    const opened = triggerAuroraNova(state);
+    audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
+    fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
+    return opened;
+  },
+  triggerDawnFinalePreview: (overrides = {}) => {
+    state.dawnTriggered = true;
+    state.dawnActive = false;
+    state.dawnProgress = 1;
+    state.dawnComplete = true;
+    state.waveCycle = CONSTANTS.DAWN_CYCLES_REQUIRED;
+    state.score = overrides.score ?? 4820;
+    state.bestScore = Math.max(state.bestScore, overrides.bestScore ?? 4820);
+    state.perfectCount = overrides.perfectDrops ?? 18;
+    state.lidsShattered = overrides.lidsShattered ?? 7;
+    state.stats = {
+      bellsRung: overrides.bellsRung ?? 6,
+      lanternsRung: overrides.lanternsRung ?? 9,
+      goldenWishHits: overrides.goldenWishHits ?? 4,
+      lidsShattered: overrides.lidsShattered ?? 7,
+      perfectDrops: overrides.perfectDrops ?? 18,
+      maxCombo: overrides.maxCombo ?? 16,
+    };
+    state.mode = 'GAME_OVER';
+    fx.stepFx([{ type: 'DAWN_COMPLETE' }], state, 0.016);
+    syncOverlays();
   },
 };
