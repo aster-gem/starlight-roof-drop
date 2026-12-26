@@ -71,6 +71,10 @@
     <button class="emote-btn" data-emote="SPARK" type="button" aria-label="Spark">✦</button>
     <button class="emote-btn" data-emote="HEART" type="button" aria-label="Heart">♥</button>
     <button class="emote-btn" data-emote="NOTE" type="button" aria-label="Note">♪</button>
+    <button id="btn-nova" class="emote-btn nova-btn" type="button" aria-label="Aurora Nova">
+      <span class="nova-glyph">✦</span>
+      <span id="nova-fill" class="nova-fill"></span>
+    </button>
   </div>
 
   <!-- Portrait Mobile Touch Dock (strictly bottom 26%, below snowbank y = 720) -->
@@ -117,7 +121,7 @@
   <div id="title-overlay" class="overlay title-frameless">
     <div class="title-float">
       <h1 class="title-glow">星芒雪夜</h1>
-      <div class="sub">STARLIGHT ROOF DROP</div>
+      <div class="sub-row"><span class="wax-sub-stamp">午夜邮差</span><span class="sub">STARLIGHT ROOF DROP</span></div>
       <div class="title-actions">
         <button id="btn-start" class="primary-btn title-play" type="button">PLAY</button>
         <button id="btn-daily" class="daily-pill" type="button" aria-pressed="false">
@@ -127,6 +131,17 @@
       </div>
       <div id="daily-strip" class="daily-strip hidden"></div>
       <div id="livery-strip-title" class="livery-strip" aria-label="Livery"></div>
+    </div>
+  </div>
+
+  <!-- M24 Roguelite 3-Pick Wax-Seal Blessing Draft -->
+  <div id="blessing-overlay" class="overlay hidden" aria-label="Blessings">
+    <div class="blessing-sheet">
+      <div class="blessing-head">
+        <span class="blessing-seal">✦</span>
+        <span class="blessing-timer-track"><span id="blessing-timer-bar" class="blessing-timer-bar"></span></span>
+      </div>
+      <div id="blessing-cards" class="blessing-cards"></div>
     </div>
   </div>
 

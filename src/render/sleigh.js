@@ -55,8 +55,8 @@ function drawTaperedScarf(ctx, scarf, feverActive, livery = null, frost = null) 
   const scarfStart = livery ? livery.scarfStart : '#E84A5F';
   const scarfMid = livery ? livery.scarfMid : '#F26B7A';
   const scarfEnd = livery ? livery.scarfEnd : '#FFE066';
-  ctx.shadowColor = feverActive ? PALETTE.starGold : scarfStart;
-  ctx.shadowBlur = feverActive ? 16 : (livery && livery.prowSparkle ? 14 : 9);
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   const g = ctx.createLinearGradient(nodes[0].x, nodes[0].y, nodes[nodes.length - 1].x, nodes[nodes.length - 1].y);
   if (feverActive) {
     g.addColorStop(0, '#FFE066');
@@ -88,8 +88,8 @@ function drawTaperedScarf(ctx, scarf, feverActive, livery = null, frost = null) 
     const fy0 = tail.y + frost.driftY;
     ctx.globalAlpha = frost.alpha;
     ctx.fillStyle = '#DCE8FF';
-    ctx.shadowColor = '#DCE8FF';
-    ctx.shadowBlur = 8;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
     const r = 3.2;
     ctx.beginPath();
     ctx.moveTo(fx0, fy0 - r);
@@ -167,8 +167,8 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
   const ctrlY = Math.max(prowY, collarY) + 12 + Math.sin(gallop - 0.6) * 3;
 
   ctx.save();
-  ctx.shadowColor = PALETTE.starGold;
-  ctx.shadowBlur = 10;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.strokeStyle = 'rgba(255, 224, 102, 0.78)';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
@@ -276,8 +276,8 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
 
   // Glowing starlight nose beacon
   ctx.save();
-  ctx.shadowColor = '#FFF3B0';
-  ctx.shadowBlur = 12;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.fillStyle = '#FFE066';
   ctx.beginPath();
   ctx.arc(28, -9, 2.8, 0, Math.PI * 2);
@@ -292,8 +292,8 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
 
   // Lit branched antlers with glowing light orbs!
   ctx.save();
-  ctx.shadowColor = PALETTE.starGold;
-  ctx.shadowBlur = 12;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.strokeStyle = '#FFE066';
   ctx.lineWidth = 1.9;
   ctx.beginPath();
@@ -368,13 +368,13 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
     ctx.fillStyle = 'rgba(11, 16, 38, 0.78)';
     ctx.strokeStyle = isLeading ? PALETTE.starGold : tint;
     ctx.lineWidth = 1.6;
-    ctx.shadowColor = isLeading ? PALETTE.starGold : tint;
-    ctx.shadowBlur = 10;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
     ctx.beginPath();
     ctx.roundRect(px, ey - pillH * 0.5, pillW, pillH, 999);
     ctx.fill();
     ctx.stroke();
-    ctx.shadowBlur = 0;
+    /* gouache: replaced shadowBlur with soft glow sprite */
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -417,8 +417,8 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.scale(1.02, 1.02);
 
   // Soft ethereal cyan/mint aura
-  ctx.shadowColor = ghost.fever ? PALETTE.starGold : tint;
-  ctx.shadowBlur = ghost.fever ? 22 : 16;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
 
   // Curved runner
   ctx.strokeStyle = tint;
@@ -685,8 +685,8 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
 
   ctx.save();
   ctx.translate(28, -4);
-  ctx.shadowColor = PALETTE.starGold;
-  ctx.shadowBlur = livery.prowSparkle ? 24 : 16;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.fillStyle = PALETTE.starGold;
   ctx.beginPath();
   ctx.moveTo(0, -9);
