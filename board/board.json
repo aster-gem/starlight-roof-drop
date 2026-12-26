@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T13:47:00+08:00",
-  "updated_label": "2026-12-26 13:47（东八区）",
+  "updated_at": "2026-12-26T13:49:00+08:00",
+  "updated_label": "2026-12-26 13:49（东八区）",
   "kitty_totals": {
-    "workers": 461,
+    "workers": 462,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -13,7 +13,15 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": []
+      "items": [
+        {
+          "who": "在线开发看板 R2 修复独立复检官（第 462 只）",
+          "task": "复检 85f9565 的 1024×768 断点 P1 与 3 处 P2 修复",
+          "status": "复检中",
+          "timestamp": "12-26 13:49",
+          "output_or_blocker": "全新独立复检官核验 board/index.html 修复版（不自写自验）"
+        }
+      ]
     },
     {
       "id": "done",
@@ -25,7 +33,7 @@
           "task": "抓出 1 处 1024px 断点 P1 与 3 处 P2 + 已按单精准修复待复检",
           "status": "待复检",
           "timestamp": "12-26 13:47",
-          "output_or_blocker": "修复 @media max-width:1099px、强制 Asia/Shanghai 时区、sessionStorage 折叠持久化、手机 .kitty-pill 去孤立分隔点（qa/board_r2_independent_qa.md）"
+          "output_or_blocker": "修复 @media max-width:1099px、强制 Asia/Shanghai 时区、sessionStorage 折叠持久化、手机 .kitty-pill 去孤立分隔点（qa/board_r2_independent_qa.md，提交 85f9565）"
         },
         {
           "who": "MH-01..MH-06 手机游戏 HUD 重构独立复核（第 460 只）",
@@ -244,13 +252,6 @@
       "name": "待办",
       "description": "接下来要接力的事项",
       "items": [
-        {
-          "who": "派全新独立验收官复检 board/index.html P1 断点修复",
-          "task": "独立验收 1024×768 窄桌面双列+卡住满宽断点及 3 处 P2 修复",
-          "status": "待复检",
-          "timestamp": "12-26 13:47",
-          "output_or_blocker": "严禁自写自验，等待全新独立验收官复检"
-        },
         {
           "who": "归档清理 parts/ 旧版 9 个 SVG",
           "task": "清理 parts/ 下留存的 9 个早期 512×512 旧文件",
