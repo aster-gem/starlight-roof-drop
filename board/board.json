@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板",
-  "updated_at": "2026-12-25T20:33:00-08:00",
-  "updated_label": "2026-12-25 20:33（本地时间）",
+  "updated_at": "2026-12-25T20:36:00-08:00",
+  "updated_label": "2026-12-25 20:36（本地时间）",
   "kitty_totals": {
-    "workers": 437,
-    "workers_note": "含本任务",
+    "workers": 443,
+    "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
   "sections": [
@@ -15,18 +15,60 @@
       "description": "当前正在执行中的任务",
       "items": [
         {
-          "who": "在线看板上线喵（第 437 只）",
-          "task": "搭建并上线 GitHub Pages `/board/` 自动刷新看板",
+          "who": "屋身逐件串行验收官",
+          "task": "逐件查验 35 块屋身叶子零件 + HB-17 总装",
           "status": "进行中",
-          "output_or_blocker": "正在发布 board/index.html 与 board/board.json 至 main 分支并核验在线访问"
+          "output_or_blocker": "按顺序串行查验中"
+        },
+        {
+          "who": "M30 核验与接线喵",
+          "task": "把 M30-T01..T04 四个原子玩具模块接进 fx.js 与 sleigh.js 并跑全量单测",
+          "status": "进行中",
+          "output_or_blocker": "接线与全量单测执行中"
+        },
+        {
+          "who": "多人联机方向自主定稿喵（第 441 只）",
+          "task": "团队自主定夺多人联机方向：纯合作 vs 纯竞速",
+          "status": "进行中",
+          "output_or_blocker": "用户已授权团队自主决定创意与方向，不再等人工拍板"
+        },
+        {
+          "who": "1D 稳健性底座组（第 442 只）",
+          "task": "按 round_12_atomic_tickets.md 实现并验证 M31-1D 稳健性底座",
+          "status": "进行中",
+          "output_or_blocker": "承接第二关拆单的稳健性底座原子工单"
+        },
+        {
+          "who": "1A 手感组（第 443 只）",
+          "task": "按 round_12_atomic_tickets.md 实现并验证 M31-1A 手感原子工单",
+          "status": "进行中",
+          "output_or_blocker": "承接第二关拆单的手感原子工单"
         }
       ]
     },
     {
       "id": "done",
       "name": "刚完工",
-      "description": "近期已收工或已完成初审的事项",
+      "description": "近期已收工或已完成初审/核验的事项",
       "items": [
+        {
+          "who": "看板管理员喵（首轮上线）",
+          "task": "搭建并上线 GitHub Pages /board/ 自动刷新看板",
+          "status": "已完工",
+          "output_or_blocker": "已上线 https://aster-gem.github.io/starlight-roof-drop/board/"
+        },
+        {
+          "who": "12 条提案原子拆单（第二关）",
+          "task": "完成 12 条初审通过项的原子拆单与隐患拦截",
+          "status": "已完工",
+          "output_or_blocker": "已输出 /tmp/starlight_m2/tickets/round_12_atomic_tickets.md，共 26 张互不冲突原子工单（21 实现 + 5 单测），否定官 B 拦截并修复 10 处隐患"
+        },
+        {
+          "who": "M30 只读核验",
+          "task": "核验单测、M29 视觉 bug 修复与热路径 shadowBlur",
+          "status": "已完工",
+          "output_or_blocker": "109/109 单测全绿，M29 三个视觉 bug 均已修完，热路径 0 处 shadowBlur"
+        },
         {
           "who": "人口登记喵（第 435 只）",
           "task": "整理最近 100 只小猫咪人口登记簿与逐只小笔记",
@@ -34,7 +76,7 @@
           "output_or_blocker": "已交付《小猫咪人口登记簿 · 逐只小笔记》与 /tmp/kitty_registry_notes.md"
         },
         {
-          "who": "开发看板搭建喵（第 436 只）",
+          "who": "静态看板搭建喵（第 436 只）",
           "task": "建立 /tmp/starlight_m2/BOARD.md 与静态只读看板页",
           "status": "已完工",
           "output_or_blocker": "已交付 /tmp/starlight_m2/BOARD.md 与静态看板"
@@ -42,8 +84,8 @@
         {
           "who": "HB-17 屋身纯装配器",
           "task": "编写并落盘屋身纯装配器，串联 35 块屋身叶子零件（零 shadowBlur）",
-          "status": "已完工，待验收",
-          "output_or_blocker": "house_body_assembly.js 已落盘（零 shadowBlur），等待逐件串行验收"
+          "status": "已完工，验收中",
+          "output_or_blocker": "house_body_assembly.js 已落盘，已交由屋身逐件串行验收官查验"
         },
         {
           "who": "屋身 35 块叶子零件（HB-01..HB-36 除 HB-17）",
@@ -93,33 +135,28 @@
     {
       "id": "todo",
       "name": "待办",
-      "description": "等待派单或拍板的后续事项",
+      "description": "等待前置收工的后续事项（团队自主定夺）",
       "items": [
         {
-          "who": "屋身逐件串行验收（待派）",
-          "task": "按 HOUSE_BODY_LAYER_ORDER 对 35 块屋身零件与 HB-17 做从局部到整体逐件串行验收",
+          "who": "1B/1C 原子工单（待派）",
+          "task": "推进 1B 表现力与 1C 内容丰富度原子工单",
           "status": "待开始",
-          "output_or_blocker": "依赖 HB-17 装配器与 35 块零件预览图"
+          "output_or_blocker": "等 1D/1A 收工后推进"
         },
         {
-          "who": "多人联机方向决策（等你）",
-          "task": "等用户拍板多人联机方向（纯合作 vs 纯竞速）",
-          "status": "待拍板",
-          "output_or_blocker": "需用户二选一拍板后再推进"
-        },
-        {
-          "who": "初审通过项拆单与 M30 返修（待派）",
-          "task": "12 条初审通过项定稿拆单与 M30 返修接线",
+          "who": "屋身接入 village.js（待派）",
+          "task": "将屋身 35 块叶子零件与 HB-17 总装接入 village.js",
           "status": "待开始",
-          "output_or_blocker": "承接初审 1 保留 + 11 修改后保留项及 M30 返修接线"
+          "output_or_blocker": "等屋身逐件验收通过后接入"
         }
       ]
     }
   ],
   "maintenance": [
+    "由看板管理员喵统一单写更新，干活小猫不碰 board/。",
     "固定四列：所有分区统一使用「谁 / 正在干嘛 / 状态 / 产出或卡点」四列，不随意增删列名。",
     "固定四区：按「正在跑 / 刚完工 / 卡住 / 待办」四个分区归档条目；状态变了直接把整行移到对应分区。",
-    "单源同步：每次派活、收工、返修或卡住时，同步更新 /tmp/starlight_m2/BOARD.md 与 board/board.json，确保本地与在线页面一致。",
-    "安全发布：只推送干净的 board/ 目录至 main 分支，禁止顺手把未验收的游戏 WIP 代码（M25–M30 / parts/ 等）推进 main。"
+    "单源同步：每次派活、收工、返修或卡住时，同步更新 /tmp/starlight_m2/BOARD.md 与 board/board.json，确保两处一致。",
+    "安全发布：只推送干净的 board/ 目录至 main 分支，绝不顺带推未验收的游戏代码。"
   ]
 }
