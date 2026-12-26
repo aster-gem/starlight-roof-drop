@@ -89,6 +89,36 @@ function makeRadialSprite(rInner, gInner, bInner, rOuter, gOuter, bOuter) {
   return c;
 }
 
+let smokeSprites = null;
+
+function makeSmokeSprite(r, g, b) {
+  if (typeof document === 'undefined') return null;
+  const size = 96;
+  const half = size * 0.5;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.92)`);
+  grad.addColorStop(0.38, `rgba(${r}, ${g}, ${b}, 0.48)`);
+  grad.addColorStop(0.72, `rgba(${r}, ${g}, ${b}, 0.14)`);
+  grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return c;
+}
+
+export function getSmokeSprites() {
+  if (smokeSprites) return smokeSprites;
+  smokeSprites = {
+    cool: makeSmokeSprite(220, 232, 245), // #DCE8F5 feathered gouache puff
+    gold: makeSmokeSprite(255, 234, 176), // #FFEAB0 warm hearth puff
+  };
+  return smokeSprites;
+}
+
 export function getGlowSprites() {
   if (glowSprites) return glowSprites;
   glowSprites = {
