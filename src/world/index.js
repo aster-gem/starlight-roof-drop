@@ -21,6 +21,8 @@ import {
   predictCameraArcPoints,
   updateGiftsAndCollisions,
   updateDebris,
+  spawnEchoGift,
+  updateEchoGifts,
   loseLife,
 } from './physics.js';
 import {
@@ -163,7 +165,8 @@ export function stepSimulation(state, input, dt) {
     const homeX = state.viewportMode === 'portrait' ? CONSTANTS.SLEIGH_HOME_PORTRAIT : CONSTANTS.SLEIGH_HOME_DESKTOP;
     state.sleigh.screenX = homeX + Math.sin(state.titleTime * 0.65) * 38;
     state.sleigh.worldX = state.camX + state.sleigh.screenX;
-    state.sleigh.y = CONSTANTS.SLEIGH_Y + Math.sin(state.titleTime * Math.PI * 2 * CONSTANTS.SLEIGH_BOB_HZ) * CONSTANTS.SLEIGH_BOB_AMP;
+    const titleBaseY = state.viewportMode === 'portrait' ? 285 : CONSTANTS.SLEIGH_Y;
+    state.sleigh.y = titleBaseY + Math.sin(state.titleTime * Math.PI * 2 * CONSTANTS.SLEIGH_BOB_HZ) * CONSTANTS.SLEIGH_BOB_AMP;
     state.sleigh.vx = Math.cos(state.titleTime * 0.65) * 24;
     state.sleigh.tilt = clamp(state.sleigh.vx * 0.0014, -0.15, 0.15);
     ensureWorldAhead(state);
@@ -201,6 +204,7 @@ export function stepSimulation(state, input, dt) {
   updateInputAndForge(state, input, safeDt);
   updateGiftsAndCollisions(state, safeDt);
   updateDebris(state, safeDt);
+  updateEchoGifts(state, safeDt, (amt) => chargeStarBridge(state, amt));
   pruneBehind(state);
 
   stepScarf(
@@ -229,4 +233,6 @@ export {
   triggerAuroraNova,
   enterEndlessMode,
   rollWeatherEvent,
+  spawnEchoGift,
+  updateEchoGifts,
 };
