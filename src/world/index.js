@@ -29,6 +29,7 @@ import {
   chargeStarBridge,
   triggerAuroraNova,
   enterEndlessMode,
+  rollWeatherEvent,
 } from './waves.js';
 
 function pushEvent(state, type, payload = null) {
@@ -112,6 +113,7 @@ export function stepSimulation(state, input, dt) {
     const c = state.chimneys[i];
     if (c.glowTimer > 0) c.glowTimer = Math.max(0, c.glowTimer - safeDt);
     if (c.bounceTimer > 0) c.bounceTimer = Math.max(0, c.bounceTimer - safeDt);
+    if (c.goldenChainTimer > 0) c.goldenChainTimer = Math.max(0, c.goldenChainTimer - safeDt);
     if (c.auroraOpened && !c.resolved) {
       if (c.auroraTimer > 0) {
         c.auroraTimer = Math.max(0, c.auroraTimer - safeDt);
@@ -208,7 +210,8 @@ export function stepSimulation(state, input, dt) {
     state.windAccel,
     state.sleigh.vx,
     safeDt,
-    state.scrollSpeed
+    state.scrollSpeed,
+    Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL')
   );
 
   return state.events;
@@ -225,4 +228,5 @@ export {
   chargeStarBridge,
   triggerAuroraNova,
   enterEndlessMode,
+  rollWeatherEvent,
 };

@@ -58,7 +58,8 @@ function pickChimneyType(state, wave, isOpening, express) {
   }
 
   const r = state.rng.next();
-  let closedChance = wave.closedLidChance;
+  const isChimneyRush = Boolean(state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH');
+  let closedChance = isChimneyRush ? 0 : wave.closedLidChance;
   if (state.lastChimneyType === 'CLOSED_LID') closedChance = 0;
   if (state.nextGiftType === 'STAR_ORNAMENT' || state.starPending) closedChance = 0;
 
@@ -74,10 +75,13 @@ export function spawnNextChimney(state, forceExpress = false) {
   const express = forceExpress || state.expressRemaining > 0;
   if (state.expressRemaining > 0 && !forceExpress) state.expressRemaining -= 1;
 
+  const isChimneyRush = Boolean(state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH');
   const minGap = getMinChimneyGap(state.scrollSpeed);
   let gap = express
     ? Math.max(175, state.scrollSpeed * 0.64)
-    : state.rng.range(minGap, minGap + 150);
+    : (isChimneyRush
+      ? Math.max(175, state.scrollSpeed * 0.68)
+      : state.rng.range(minGap, minGap + 150));
 
   const type = pickChimneyType(state, wave, isOpening, express);
   if (state.lastChimneyType === 'CLOSED_LID' && type === 'GOLDEN_WISH') {
@@ -296,7 +300,10 @@ export function spawnLanternIfRoom(state, forceType = null, overrideX = null, ov
     }
   }
 
-  const kind = forceType || (state.rng.next() < 0.56 ? 'STARLIGHT_LANTERN' : 'WISHING_BELL');
+  const isChimneyRush = Boolean(state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH');
+  const kind = forceType || (isChimneyRush
+    ? (state.rng.next() < 0.78 ? 'WISHING_BELL' : 'STARLIGHT_LANTERN')
+    : (state.rng.next() < 0.56 ? 'STARLIGHT_LANTERN' : 'WISHING_BELL'));
   const baseY = overrideY !== null
     ? clamp(overrideY, CONSTANTS.LANTERN_MIN_Y, CONSTANTS.LANTERN_MAX_Y)
     : state.rng.range(CONSTANTS.LANTERN_MIN_Y + 12, CONSTANTS.LANTERN_MAX_Y - 12);
@@ -324,7 +331,8 @@ export function ensureWorldAhead(state) {
     spawnNextChimney(state);
   }
   if (state.mode === 'PLAYING' && countVisibleLanterns(state) < (CONSTANTS.LANTERN_MAX_VISIBLE || 2)) {
-    if (state.rng.next() < 0.08) {
+    const isChimneyRush = Boolean(state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH');
+    if (state.rng.next() < (isChimneyRush ? 0.16 : 0.08)) {
       spawnLanternIfRoom(state);
     }
   }

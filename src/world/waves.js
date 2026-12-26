@@ -6,6 +6,7 @@
 import {
   CONSTANTS,
   CHIMNEY_SPECS,
+  WEATHER_EVENTS,
   clamp,
   lerp,
   getWaveAtTime,
@@ -59,11 +60,40 @@ export function chargeStarBridge(state, amount = 1) {
   return { bridgeCharge: next, novaTriggered: false, openedCount: 0 };
 }
 
+export function rollWeatherEvent(state, forcedId = null) {
+  let id = forcedId;
+  if (!id || !WEATHER_EVENTS.includes(id)) {
+    const pool = state.lastWeatherId
+      ? WEATHER_EVENTS.filter((w) => w !== state.lastWeatherId)
+      : WEATHER_EVENTS;
+    const idx = Math.floor(state.rng.next() * pool.length);
+    id = pool[idx] || WEATHER_EVENTS[0];
+  }
+  const duration = CONSTANTS.WEATHER_DURATION || 30.0;
+  state.weatherEvent = { id, timer: duration, duration };
+  state.lastWeatherId = id;
+  if (id === 'SILVER_STARFALL') {
+    state.windTarget = 0;
+    state.windTelegraphTimer = 0;
+    state.windDir = 0;
+  } else if (id === 'POLAR_SQUALL') {
+    const sign = state.rng.next() < 0.5 ? -1 : 1;
+    state.windDir = sign;
+    state.windTarget = sign * 140;
+    state.windTelegraphTimer = 0;
+  }
+  pushEvent(state, 'WEATHER_START', { id, duration });
+  return state.weatherEvent;
+}
+
 export function enterEndlessMode(state) {
   state.endlessMode = true;
   state.dawnComplete = false;
   state.dawnActive = false;
+  state.endlessTime = 0;
   state.mode = 'PLAYING';
+  state.lastWeatherCycle = Math.max(state.lastWeatherCycle || 0, state.waveCycle || 1);
+  rollWeatherEvent(state);
   return state.mode;
 }
 
@@ -71,6 +101,33 @@ export function updateWindAndWaves(state, dt) {
   const { wave, cycle } = getWaveAtTime(state.elapsedSec);
   state.waveId = wave.id;
   state.waveCycle = cycle;
+
+  if (state.bellChainTimer > 0) {
+    state.bellChainTimer = Math.max(0, state.bellChainTimer - dt);
+  }
+
+  // M12 Dynamic Micro-Weather timer & per-cycle deterministic trigger (waveCycle >= 1)
+  if (state.weatherEvent) {
+    state.weatherEvent.timer -= dt;
+    if (state.weatherEvent.timer <= 0) {
+      const endedId = state.weatherEvent.id;
+      state.weatherEvent = null;
+      pushEvent(state, 'WEATHER_END', { id: endedId });
+    }
+  }
+  if (cycle >= 1 && cycle > (state.lastWeatherCycle || 0)) {
+    state.lastWeatherCycle = cycle;
+    if (!state.weatherEvent && !state.dawnActive) {
+      rollWeatherEvent(state);
+    }
+  }
+
+  // M12 Endless Mode breathing day/night cycle (oscillates dawnProgress back to midnight twilight)
+  if (state.endlessMode) {
+    state.endlessTime = (state.endlessTime || 0) + dt;
+    const period = CONSTANTS.ENDLESS_NIGHT_CYCLE_SEC || 60.0;
+    state.dawnProgress = clamp(0.5 + 0.5 * Math.cos((state.endlessTime * Math.PI * 2) / period), 0, 1);
+  }
 
   // 3-Cycle "Christmas Eve Dawn" Grand Finale progression
   if (!state.endlessMode && !state.dawnComplete && cycle >= CONSTANTS.DAWN_CYCLES_REQUIRED) {
@@ -107,6 +164,25 @@ export function updateWindAndWaves(state, dt) {
       pushEvent(state, 'FEVER_END');
     }
     return;
+  }
+
+  // M12 weather-driven wind overrides
+  if (state.weatherEvent) {
+    if (state.weatherEvent.id === 'SILVER_STARFALL') {
+      state.windTarget = 0;
+      state.windTelegraphTimer = 0;
+      state.windAccel = lerp(state.windAccel, 0, clamp(dt * 3.5, 0, 1));
+      state.windDir = 0;
+      return;
+    }
+    if (state.weatherEvent.id === 'POLAR_SQUALL') {
+      const dir = state.windDir || 1;
+      const pulse = 132 + Math.sin(state.elapsedSec * 2.1) * 28;
+      state.windTarget = dir * pulse;
+      state.windTelegraphTimer = 0;
+      state.windAccel = lerp(state.windAccel, state.windTarget, clamp(dt * 2.6, 0, 1));
+      return;
+    }
   }
 
   const cycleScale = Math.min(1.25, 1 + cycle * 0.08);
