@@ -9,6 +9,168 @@ import { CONSTANTS, PALETTE, CHIMNEY_SPECS, clamp } from '../core.js';
 import { drawHouseBody } from './buildings/house_body_assembly.js';
 import { drawGouacheRoof, drawGouacheChimney, findSupportingHouse } from './buildings/roof_chimney_painter.js';
 
+// ---------------------------------------------------------------------------
+// PERF-T01: Offscreen Canvas LRU caches (DPR capped <= 1.5, Node-safe fallback)
+// ---------------------------------------------------------------------------
+export const VILLAGE_CACHE_MAX_DPR = 1.5;
+const HOUSE_BODY_CACHE_CAP = 48;
+const ROOF_CACHE_CAP = 48;
+const CHIMNEY_CACHE_CAP = 64;
+
+export function resolveVillageCacheDpr(rawDpr = null) {
+  const srcDpr = (Number.isFinite(rawDpr) && rawDpr > 0)
+    ? rawDpr
+    : (typeof globalThis !== 'undefined' && Number.isFinite(globalThis.devicePixelRatio) && globalThis.devicePixelRatio > 0
+      ? globalThis.devicePixelRatio
+      : 1);
+  const capped = Math.min(VILLAGE_CACHE_MAX_DPR, Math.max(1, srcDpr));
+  return Math.round(capped * 4) / 4; // Discrete buckets: 1, 1.25, 1.5
+}
+
+export function createOffscreenLruCache(maxEntries = 48) {
+  const cap = Math.max(1, Math.floor(maxEntries));
+  const map = new Map();
+  let hits = 0;
+  let misses = 0;
+  let evictions = 0;
+  return {
+    get(key) {
+      if (!map.has(key)) {
+        misses++;
+        return null;
+      }
+      hits++;
+      const val = map.get(key);
+      map.delete(key);
+      map.set(key, val);
+      return val;
+    },
+    set(key, val) {
+      if (map.has(key)) {
+        map.delete(key);
+      } else if (map.size >= cap) {
+        const oldestKey = map.keys().next().value;
+        map.delete(oldestKey);
+        evictions++;
+      }
+      map.set(key, val);
+      return val;
+    },
+    clear() {
+      map.clear();
+      hits = 0;
+      misses = 0;
+      evictions = 0;
+    },
+    stats() {
+      return { size: map.size, maxEntries: cap, hits, misses, evictions };
+    },
+  };
+}
+
+const houseBodyCache = createOffscreenLruCache(HOUSE_BODY_CACHE_CAP);
+const roofCache = createOffscreenLruCache(ROOF_CACHE_CAP);
+const chimneyCache = createOffscreenLruCache(CHIMNEY_CACHE_CAP);
+
+export function clearVillageCaches() {
+  houseBodyCache.clear();
+  roofCache.clear();
+  chimneyCache.clear();
+}
+
+export function getVillageCacheStats() {
+  return {
+    houseBody: houseBodyCache.stats(),
+    roof: roofCache.stats(),
+    chimney: chimneyCache.stats(),
+  };
+}
+
+function createOffscreenSurface(cssW, cssH, dpr) {
+  const w = Math.max(1, Math.ceil(cssW));
+  const h = Math.max(1, Math.ceil(cssH));
+  const pxW = Math.max(1, Math.ceil(w * dpr));
+  const pxH = Math.max(1, Math.ceil(h * dpr));
+  let canvas = null;
+  if (typeof OffscreenCanvas === 'function') {
+    try {
+      canvas = new OffscreenCanvas(pxW, pxH);
+    } catch {
+      canvas = null;
+    }
+  }
+  if (!canvas && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    try {
+      canvas = document.createElement('canvas');
+      canvas.width = pxW;
+      canvas.height = pxH;
+    } catch {
+      canvas = null;
+    }
+  }
+  if (!canvas || typeof canvas.getContext !== 'function') return null;
+  const offCtx = canvas.getContext('2d');
+  if (!offCtx) return null;
+  if (typeof offCtx.setTransform === 'function') {
+    offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  } else if (typeof offCtx.scale === 'function') {
+    offCtx.scale(dpr, dpr);
+  }
+  return { canvas, ctx: offCtx, cssW: w, cssH: h, pxW, pxH };
+}
+
+function quantizeSnowTier(val) {
+  const n = Number.isFinite(val) ? val : 0;
+  return Math.round(n * 4);
+}
+
+export function buildHouseBodyCacheKey(h, opts = {}) {
+  const id = h?.id ?? Math.round(h?.x || 0);
+  const w = Math.round(h?.w || 0);
+  const wallH = Math.round(opts.wallH || 0);
+  const wallStyle = opts.wallStyle || 'plank';
+  const roofStyle = h?.style || 'cottage';
+  const snowTier = quantizeSnowTier(opts.snowAmount ?? 0.72);
+  const feverTier = opts.fever ? 1 : 0;
+  const mobileTier = opts.isMobile ? 1 : 0;
+  const dprTier = resolveVillageCacheDpr(opts.dpr);
+  const num = h?.houseNumber ?? '';
+  const winSig = Array.isArray(h?.windows)
+    ? h.windows.map((win) => (win.lit ? '1' : '0')).join('')
+    : '';
+  return `hb|${id}|${w}x${wallH}|${wallStyle}|${roofStyle}|s${snowTier}|f${feverTier}|m${mobileTier}|d${dprTier}|${num}|${winSig}`;
+}
+
+export function buildRoofCacheKey(h, opts = {}) {
+  const id = h?.id ?? Math.round(h?.x || 0);
+  const w = Math.round(h?.w || 0);
+  const rise = Math.round((h?.eaveY || 0) - (h?.peakY || 0));
+  const roofStyle = h?.style || 'cottage';
+  const snowTier = quantizeSnowTier(opts.snowcapBonus ?? 0);
+  const bevelTier = quantizeSnowTier(opts.bevelOffset ?? 0);
+  const feverTier = opts.fever ? 1 : 0;
+  const mobileTier = opts.isMobile ? 1 : 0;
+  const dprTier = resolveVillageCacheDpr(opts.dpr);
+  return `rf|${id}|${w}x${rise}|${roofStyle}|s${snowTier}|b${bevelTier}|f${feverTier}|m${mobileTier}|d${dprTier}`;
+}
+
+export function buildChimneyCacheKey(ch, anchorHouse, opts = {}) {
+  const id = ch?.id ?? Math.round(ch?.cx || 0);
+  const type = ch?.type || 'STANDARD';
+  const openW = Math.round(ch?.openW || 0);
+  const outerW = Math.round(ch?.outerW || 64);
+  const height = Math.round((ch?.baseY || 0) - (ch?.topY || 0));
+  const resolved = ch?.resolved ? 1 : 0;
+  const lidBroken = ch?.lidBroken ? 1 : 0;
+  const roofStyle = anchorHouse?.style || 'none';
+  const roofOffset = anchorHouse ? Math.round((ch?.cx || 0) - (anchorHouse?.x || 0)) : 0;
+  const snowTier = quantizeSnowTier(opts.snowcapBonus ?? 0);
+  const feverTier = opts.fever ? 1 : 0;
+  const mobileTier = opts.isMobile ? 1 : 0;
+  const dprTier = resolveVillageCacheDpr(opts.dpr);
+  return `ch|${id}|${type}|${openW}x${outerW}x${height}|r${resolved}|l${lidBroken}|${roofStyle}@${roofOffset}|s${snowTier}|f${feverTier}|m${mobileTier}|d${dprTier}`;
+}
+
 /**
  * Pure helper computing gradual winter snow accumulation & icicle depth
  * as waveCycle rises during long or Endless runs.
@@ -659,29 +821,84 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
   const screenWindows = Array.isArray(h.windows)
     ? h.windows.map((w) => ({ ...w, x: w.x - camX }))
     : undefined;
+  const isMobileView = Boolean(state.isMobile || (state.viewW && state.viewW < 640));
+  const snowAmount = Math.min(1, 0.72 + (state.waveCycle || 0) * 0.08);
+  const cacheDpr = resolveVillageCacheDpr(state.dpr);
+  const bodyKey = buildHouseBodyCacheKey(h, {
+    wallStyle: mappedWallStyle,
+    wallH,
+    fever,
+    isMobile: isMobileView,
+    snowAmount,
+    dpr: cacheDpr,
+  });
   let bodyRendered = false;
-  ctx.save();
-  try {
-    const res = drawHouseBody(ctx, {
-      x: hx,
-      y: h.eaveY,
-      w: h.w,
-      h: wallH,
-      seed: h.id ?? (Math.round(h.x) * 31 + toneIdx),
-      wallStyle: mappedWallStyle,
-      showPeelPatches: false,
-      houseNumber: h.houseNumber,
-      windows: screenWindows,
-    }, {
-      fever,
-      isMobile: Boolean(state.isMobile || (state.viewW && state.viewW < 640)),
-      snowAmount: Math.min(1, 0.72 + (state.waveCycle || 0) * 0.08),
-    });
-    bodyRendered = Boolean(res && Array.isArray(res.partsCalled) && res.partsCalled.length > 0);
-  } catch {
-    bodyRendered = false;
-  } finally {
-    ctx.restore();
+  const cachedBody = houseBodyCache.get(bodyKey);
+  if (cachedBody && typeof ctx.drawImage === 'function') {
+    ctx.drawImage(cachedBody.canvas, hx - cachedBody.padX, h.eaveY - cachedBody.padTop, cachedBody.cssW, cachedBody.cssH);
+    bodyRendered = true;
+  } else {
+    const padX = 28;
+    const padTop = 20;
+    const padBottom = 24;
+    const localWindows = Array.isArray(h.windows)
+      ? h.windows.map((w) => ({ ...w, x: (w.x - h.x) + padX, y: (w.y - h.eaveY) + padTop }))
+      : undefined;
+    const surface = typeof ctx.drawImage === 'function'
+      ? createOffscreenSurface(h.w + padX * 2, wallH + padTop + padBottom, cacheDpr)
+      : null;
+    if (surface) {
+      try {
+        const res = drawHouseBody(surface.ctx, {
+          x: padX,
+          y: padTop,
+          w: h.w,
+          h: wallH,
+          seed: h.id ?? (Math.round(h.x) * 31 + toneIdx),
+          wallStyle: mappedWallStyle,
+          showPeelPatches: false,
+          houseNumber: h.houseNumber,
+          windows: localWindows,
+        }, {
+          fever,
+          isMobile: isMobileView,
+          snowAmount,
+        });
+        if (res && Array.isArray(res.partsCalled) && res.partsCalled.length > 0) {
+          const entry = { canvas: surface.canvas, padX, padTop, cssW: surface.cssW, cssH: surface.cssH };
+          houseBodyCache.set(bodyKey, entry);
+          ctx.drawImage(entry.canvas, hx - padX, h.eaveY - padTop, entry.cssW, entry.cssH);
+          bodyRendered = true;
+        }
+      } catch {
+        bodyRendered = false;
+      }
+    }
+    if (!bodyRendered) {
+      ctx.save();
+      try {
+        const res = drawHouseBody(ctx, {
+          x: hx,
+          y: h.eaveY,
+          w: h.w,
+          h: wallH,
+          seed: h.id ?? (Math.round(h.x) * 31 + toneIdx),
+          wallStyle: mappedWallStyle,
+          showPeelPatches: false,
+          houseNumber: h.houseNumber,
+          windows: screenWindows,
+        }, {
+          fever,
+          isMobile: isMobileView,
+          snowAmount,
+        });
+        bodyRendered = Boolean(res && Array.isArray(res.partsCalled) && res.partsCalled.length > 0);
+      } catch {
+        bodyRendered = false;
+      } finally {
+        ctx.restore();
+      }
+    }
   }
 
   if (!bodyRendered) {
@@ -698,20 +915,65 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
 
   // M31: Compute winter depth before roof painting so snow cap & shingles match HB-17
   const wd = computeWinterDepth(state.waveCycle || 0);
-  const isMobileView = Boolean(state.isMobile || (state.viewW && state.viewW < 640));
+  const roofKey = buildRoofCacheKey(h, {
+    isMobile: isMobileView,
+    snowcapBonus: wd.snowcapBonus,
+    bevelOffset: wd.bevelOffset,
+    fever,
+    dpr: cacheDpr,
+  });
   let roofPainted = false;
-  ctx.save();
-  try {
-    const rr = drawGouacheRoof(ctx, h, camX, {
-      isMobile: isMobileView,
-      snowcapBonus: wd.snowcapBonus,
-      bevelOffset: wd.bevelOffset,
-    });
-    roofPainted = Boolean(rr && rr.ok);
-  } catch {
-    roofPainted = false;
-  } finally {
-    ctx.restore();
+  const cachedRoof = roofCache.get(roofKey);
+  if (cachedRoof && typeof ctx.drawImage === 'function') {
+    ctx.drawImage(cachedRoof.canvas, hx - cachedRoof.padX, h.peakY - cachedRoof.padTop, cachedRoof.cssW, cachedRoof.cssH);
+    roofPainted = true;
+  } else {
+    const rPadX = Math.max(36, overhang + 18);
+    const rPadTop = 28;
+    const rPadBottom = 32;
+    const roofRise = Math.max(12, h.eaveY - h.peakY);
+    const surface = typeof ctx.drawImage === 'function'
+      ? createOffscreenSurface(h.w + rPadX * 2, roofRise + rPadTop + rPadBottom, cacheDpr)
+      : null;
+    if (surface) {
+      try {
+        const localHouse = {
+          ...h,
+          x: rPadX,
+          peakY: rPadTop,
+          eaveY: rPadTop + roofRise,
+          baseY: rPadTop + (h.baseY - h.peakY),
+        };
+        const rr = drawGouacheRoof(surface.ctx, localHouse, 0, {
+          isMobile: isMobileView,
+          snowcapBonus: wd.snowcapBonus,
+          bevelOffset: wd.bevelOffset,
+        });
+        if (rr && rr.ok) {
+          const entry = { canvas: surface.canvas, padX: rPadX, padTop: rPadTop, cssW: surface.cssW, cssH: surface.cssH };
+          roofCache.set(roofKey, entry);
+          ctx.drawImage(entry.canvas, hx - rPadX, h.peakY - rPadTop, entry.cssW, entry.cssH);
+          roofPainted = true;
+        }
+      } catch {
+        roofPainted = false;
+      }
+    }
+    if (!roofPainted) {
+      ctx.save();
+      try {
+        const rr = drawGouacheRoof(ctx, h, camX, {
+          isMobile: isMobileView,
+          snowcapBonus: wd.snowcapBonus,
+          bevelOffset: wd.bevelOffset,
+        });
+        roofPainted = Boolean(rr && rr.ok);
+      } catch {
+        roofPainted = false;
+      } finally {
+        ctx.restore();
+      }
+    }
   }
   if (!roofPainted) {
     ctx.fillStyle = h.style === 'chalet' ? '#161D31' : '#182034';
@@ -899,18 +1161,82 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
   }
 
   // 2. Gouache brick-course chimneys seated cleanly ON the roof slope with flashing collar & snow saddle
+  const chMobile = Boolean(state.isMobile || (state.viewW && state.viewW < 640));
+  const chDpr = resolveVillageCacheDpr(state.dpr);
+  const chWd = computeWinterDepth(state.waveCycle || 0);
+  const chCharging = Boolean(
+    state?.inputState?.holding
+      && (state.inputState.forgeReady || (Number.isFinite(state.inputState.holdTime) && state.inputState.holdTime >= 0.62))
+  );
   for (let i = 0; i < state.chimneys.length; i++) {
     const ch = state.chimneys[i];
     const anchorHouse = findSupportingHouse(houses, ch);
-    ctx.save();
+    const chScreenX = (ch.cx || 0) - camX;
+    const chOuterW = Math.max(24, ch.outerW || 64);
+    if (chScreenX + chOuterW < -100 || chScreenX - chOuterW > (state.viewW || 1280) + 100) {
+      continue;
+    }
+    const isDynamicChimney = Boolean(
+      chCharging
+        || (prediction && prediction.hitChimneyId === ch.id && !ch.resolved)
+        || (ch.bounceTimer && ch.bounceTimer > 0)
+        || (ch.glowTimer && ch.glowTimer > 0)
+        || ch.isCrown
+        || ch.isUpdraft
+    );
     let chimneyPainted = false;
-    try {
-      const cr = drawGouacheChimney(ctx, ch, camX, state, prediction, fx, anchorHouse);
-      chimneyPainted = Boolean(cr && cr.ok);
-    } catch {
-      chimneyPainted = false;
-    } finally {
-      ctx.restore();
+    if (!isDynamicChimney && typeof ctx.drawImage === 'function') {
+      const chKey = buildChimneyCacheKey(ch, anchorHouse, {
+        isMobile: chMobile,
+        fever: state.feverActive,
+        snowcapBonus: chWd.snowcapBonus,
+        dpr: chDpr,
+      });
+      const cachedCh = chimneyCache.get(chKey);
+      if (cachedCh) {
+        ctx.drawImage(cachedCh.canvas, chScreenX - cachedCh.anchorX, ch.topY - cachedCh.anchorY, cachedCh.cssW, cachedCh.cssH);
+        chimneyPainted = true;
+      } else {
+        const anchorX = Math.max(54, Math.ceil(chOuterW * 0.85));
+        const anchorY = 44;
+        const chSpanH = Math.max(96, Math.ceil(((anchorHouse?.eaveY ?? ch.baseY) - ch.topY) + 48));
+        const surface = createOffscreenSurface(anchorX * 2, anchorY + chSpanH, chDpr);
+        if (surface) {
+          try {
+            const localCh = { ...ch, cx: anchorX, topY: anchorY, baseY: anchorY + (ch.baseY - ch.topY) };
+            const localAnchor = anchorHouse
+              ? {
+                ...anchorHouse,
+                x: (anchorHouse.x - ch.cx) + anchorX,
+                eaveY: (anchorHouse.eaveY - ch.topY) + anchorY,
+                peakY: (anchorHouse.peakY - ch.topY) + anchorY,
+                baseY: (anchorHouse.baseY - ch.topY) + anchorY,
+              }
+              : null;
+            const localState = { ...state, viewW: surface.cssW, inputState: null };
+            const cr = drawGouacheChimney(surface.ctx, localCh, 0, localState, null, fx, localAnchor);
+            if (cr && cr.ok && !cr.skipped) {
+              const entry = { canvas: surface.canvas, anchorX, anchorY, cssW: surface.cssW, cssH: surface.cssH };
+              chimneyCache.set(chKey, entry);
+              ctx.drawImage(entry.canvas, chScreenX - anchorX, ch.topY - anchorY, entry.cssW, entry.cssH);
+              chimneyPainted = true;
+            }
+          } catch {
+            chimneyPainted = false;
+          }
+        }
+      }
+    }
+    if (!chimneyPainted) {
+      ctx.save();
+      try {
+        const cr = drawGouacheChimney(ctx, ch, camX, state, prediction, fx, anchorHouse);
+        chimneyPainted = Boolean(cr && cr.ok);
+      } catch {
+        chimneyPainted = false;
+      } finally {
+        ctx.restore();
+      }
     }
     if (!chimneyPainted) {
       drawSingleChimney(ctx, ch, camX, state, prediction, fx);
