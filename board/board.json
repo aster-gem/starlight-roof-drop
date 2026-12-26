@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
-  "subtitle": "Starlight Roof Drop · 在线实时只读看板",
-  "updated_at": "2026-12-25T20:47:45-08:00",
-  "updated_label": "2026-12-25 20:47（本地时间）",
+  "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
+  "updated_at": "2026-12-26T12:48:00+08:00",
+  "updated_label": "2026-12-26 12:48（东八区）",
   "kitty_totals": {
-    "workers": 450,
+    "workers": 451,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -12,18 +12,27 @@
     {
       "id": "running",
       "name": "正在跑",
-      "description": "当前正在执行中的并行修复任务",
+      "description": "当前正在执行中的并行任务",
       "items": [
+        {
+          "who": "看板 loop 第 1 轮脑暴拆单喵（第 451 只）",
+          "task": "围绕在线看板推进第 1 轮脑暴与原子拆单",
+          "status": "进行中",
+          "timestamp": "12-26 12:47",
+          "output_or_blocker": "第 1 轮脑暴拆单执行中"
+        },
         {
           "who": "平顶屋灰块与伞比例修复喵（第 449 只）",
           "task": "修平顶屋墙面底板、降落伞与雪橇挂件比例、桌面右下角尖角及雪地层次",
           "status": "进行中",
+          "timestamp": "12-26 12:47",
           "output_or_blocker": "针对 m31_visual_smoke_qa.md 抓出的视觉问题修复中"
         },
         {
           "who": "屋顶与烟囱画风统一喵（第 450 只）",
           "task": "统一屋顶/烟囱与 HB-17 厚涂深描边画风，解决尖顶斜边切烟囱腰部",
           "status": "进行中",
+          "timestamp": "12-26 12:47",
           "output_or_blocker": "针对 m31_visual_smoke_qa.md 抓出的画风断层与切腰问题修复中"
         }
       ]
@@ -37,72 +46,84 @@
           "who": "桌面 + 手机双端实机截图验收喵（第 447 只）",
           "task": "跑 1280×720 与 390×844 Chromium 实拍验收新接线的 35 块屋身细节、降落伞比例和烟囱口可见率",
           "status": "已完工",
+          "timestamp": "12-26 12:47",
           "output_or_blocker": "报告已写入 qa/m31_visual_smoke_qa.md，双端 SEVERE=0、手机零重叠、烟囱口 100% 可见；抓出 4 个真视觉问题（屋顶/烟囱画风断层与斜边切腰、平顶屋暖灰底板、降落伞过宽、桌面右下角尖角）"
         },
         {
           "who": "多人联机 v2 最小原型喵（第 448 只）",
           "task": "按 multiplayer_direction.md 在独立新目录搭建无后端双标签页原型与单测",
           "status": "已完工",
+          "timestamp": "12-26 12:44",
           "output_or_blocker": "已交付 src/multiplayer/roof_flag_room.js、src/multiplayer/broadcast_transport.js 与 tests/m31_multiplayer_v2_proto.test.mjs（7/7 通过），全量单测升至 160/160 全绿"
         },
         {
           "who": "全量单测与 CI 契约门禁",
           "task": "运行全量单元测试与 ci_contract_gate.mjs 契约门禁",
           "status": "全绿通过",
+          "timestamp": "12-26 12:44",
           "output_or_blocker": "153/153 → 160/160 全绿，ci_contract_gate.mjs PASSED"
         },
         {
           "who": "HB-17 屋身总装接线",
           "task": "src/render/village.js 安全接入 drawHouseBody",
           "status": "已完工",
+          "timestamp": "12-26 12:42",
           "output_or_blocker": "零 shadowBlur、零 NaN/Infinity、save/restore 配平"
         },
         {
           "who": "屋身 35 块叶子零件（35/35）",
           "task": "完成 35/35 逐件串行验收与 11 件返修复检",
           "status": "全部 PASS",
+          "timestamp": "12-26 12:42",
           "output_or_blocker": "35/35 逐件串行验收 + 返修复检全部 PASS"
         },
         {
           "who": "26 张 Round 12 原子工单",
           "task": "完成 Round 12 全部 26 张原子工单落盘与通过",
           "status": "全部通过",
+          "timestamp": "12-26 12:42",
           "output_or_blocker": "1A 手感 6/6、1B 表现力 7/7、1C 内容丰富度 5/5、1D 稳健性 8/8"
         },
         {
           "who": "M30-T01..T04 原子玩具接线",
           "task": "将四个原子玩具模块接入 index.js、fx.js、sleigh.js",
           "status": "已完工",
+          "timestamp": "12-26 12:42",
           "output_or_blocker": "全部四个模块已接入主渲染链路"
         },
         {
           "who": "多人联机 v2 方案定稿",
           "task": "团队自主定夺多人联机方向与核心玩法",
           "status": "已定稿",
+          "timestamp": "12-26 12:42",
           "output_or_blocker": "「屋顶插旗抢首投」＋「同步节拍狂欢夜（极光爆发窗 + 联名合照纪念明信片）」"
         },
         {
           "who": "看板管理员喵（上线与定时同步）",
           "task": "上线 /board/ 自动刷新看板并配置每小时定时同步",
           "status": "已完工",
+          "timestamp": "12-26 12:38",
           "output_or_blocker": "已上线 https://aster-gem.github.io/starlight-roof-drop/board/"
         },
         {
           "who": "12 条提案原子拆单（第二关）",
           "task": "输出 round_12_atomic_tickets.md",
           "status": "已完工",
+          "timestamp": "12-26 12:35",
           "output_or_blocker": "26 张互不冲突原子工单（21 实现 + 5 单测），否定官 B 拦截并修复 10 处隐患"
         },
         {
           "who": "人口登记喵（435）/ 静态看板喵（436）/ 总账本喵（434）",
           "task": "完成小猫咪登记簿、静态看板与干活总账本",
           "status": "已完工",
+          "timestamp": "12-26 12:30",
           "output_or_blocker": "已归档"
         },
         {
           "who": "2 号冷血否决官初审 × BAL-01..06",
           "task": "16 条提案一对一串行初审与 RULES.md 四道闸门升级",
           "status": "已完工",
+          "timestamp": "12-26 12:22",
           "output_or_blocker": "1 保留 / 11 修改后保留 / 4 否决；四道闸门已生效"
         }
       ]
@@ -116,12 +137,14 @@
           "who": "旧 M22 GitHub 推送",
           "task": "推送旧版 M22 变更至 GitHub",
           "status": "卡住（已过时）",
+          "timestamp": "历史旧账",
           "output_or_blocker": "已过时，卡在历史确认状态，暂不乱动"
         },
         {
           "who": "Kura QQ 绑定部署至 mirror-dev",
           "task": "部署 Kura QQ 绑定至 mirror-dev",
           "status": "卡住（历史旧任务）",
+          "timestamp": "历史旧账",
           "output_or_blocker": "历史卡住状态，暂不乱动"
         }
       ]
@@ -135,12 +158,14 @@
           "who": "双端视觉复拍验收",
           "task": "第 449/450 只收工后复拍 1280×720 与 390×844 截图，确认 4 个真视觉问题归零",
           "status": "待开始",
+          "timestamp": "12-26 12:47",
           "output_or_blocker": "依赖平顶屋灰块/伞比例与屋顶/烟囱画风统一修复完成"
         },
         {
           "who": "多人联机 v2 原型审验",
           "task": "审验已交付的 roof_flag_room.js 与 broadcast_transport.js 双标签页原型",
           "status": "待审验",
+          "timestamp": "12-26 12:44",
           "output_or_blocker": "第 448 只已交付且 7/7 单测全绿，等待主线审验"
         }
       ]
@@ -148,7 +173,7 @@
   ],
   "maintenance": [
     "由看板管理员喵统一单写更新，干活小猫不碰 board/。",
-    "固定四列：所有分区统一使用「谁 / 正在干嘛 / 状态 / 产出或卡点」四列，不随意增删列名。",
+    "固定五列：所有分区统一使用「谁 / 正在干嘛 / 状态 / 时间戳 / 产出或卡点」五列，时间戳统一用东八区紧凑格式（MM-DD HH:mm）。",
     "固定四区：按「正在跑 / 刚完工 / 卡住 / 待办」四个分区归档条目；状态变了直接把整行移到对应分区。",
     "单源同步：每次派活、收工、返修或卡住时，同步更新 /tmp/starlight_m2/BOARD.md 与 board/board.json，确保两处一致。",
     "安全发布：只推送干净的 board/ 目录至 main 分支，绝不顺带推未验收的游戏代码。"
