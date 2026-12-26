@@ -244,6 +244,7 @@ export function createFxController(seed = 9001) {
       const weatherId = state.weatherEvent ? state.weatherEvent.id : null;
       const isStarfall = weatherId === 'SILVER_STARFALL';
       const isSquall = weatherId === 'POLAR_SQUALL';
+      const isRush = weatherId === 'CHIMNEY_RUSH';
 
       // Periodic graceful wish-bearing shooting stars (cascading silver-gold in SILVER_STARFALL!)
       nextShootingStarTimer -= safeDt;
@@ -280,22 +281,36 @@ export function createFxController(seed = 9001) {
       smokeAcc += safeDt;
       if (smokeAcc >= 0.16) {
         smokeAcc = 0;
+        const smokeTime = Number.isFinite(state.elapsedSec) ? state.elapsedSec : fxClock;
+        const useStagger = !reducedMotion;
+        const driftScale = (useStagger && isSquall) ? 1.18 : 0.9;
+        const vyMin = (useStagger && isSquall) ? 20 : 28;
+        const vyMax = (useStagger && isSquall) ? 34 : 46;
         for (let i = 0; i < state.chimneys.length; i++) {
           const c = state.chimneys[i];
           if (c.type === 'CLOSED_LID' && !c.lidBroken) continue;
           const sx = c.cx - state.camX;
           if (sx < -60 || sx > state.viewW + 60) continue;
-          if (rng.next() < 0.75) {
+          const phase = Number.isFinite(c.urgencyPhase) ? c.urgencyPhase : 0;
+          const smokeProb = useStagger
+            ? (0.58 + 0.15 * Math.sin(smokeTime * 2.2 + phase))
+            : 0.75;
+          if (rng.next() < smokeProb) {
+            const isGold = c.type === 'GOLDEN_WISH'
+              || state.feverActive
+              || (useStagger && isRush && rng.next() < 0.25);
+            const isSilver = useStagger && isStarfall && !isGold && rng.next() < 0.18;
             smoke.push({
               x: c.cx + rng.range(-c.openW * 0.22, c.openW * 0.22),
               y: c.topY - 2,
-              vx: state.windAccel * 0.9 + rng.range(-8, 8),
-              vy: -rng.range(28, 46),
+              vx: state.windAccel * driftScale + rng.range(-8, 8),
+              vy: -rng.range(vyMin, vyMax),
               r: rng.range(7, 13),
               grow: rng.range(12, 20),
               life: rng.range(1.6, 2.5),
               maxLife: 2.5,
-              gold: c.type === 'GOLDEN_WISH' || state.feverActive,
+              gold: isGold,
+              silver: isSilver,
             });
           }
         }
@@ -1224,7 +1239,7 @@ export function createFxController(seed = 9001) {
         const sm = smoke[i];
         const a = clamp(sm.life / sm.maxLife, 0, 1);
         const fade = Math.sin(Math.min(1, a) * Math.PI * 0.5);
-        const maxAlpha = sm.gold ? 0.16 : 0.13;
+        const maxAlpha = sm.gold ? 0.16 : (sm.silver ? 0.15 : 0.13);
         const rad = sm.r * 1.9;
         const img = sprites ? (sm.gold ? sprites.gold : sprites.cool) : null;
         if (!img) continue;
