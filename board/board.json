@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T18:03:00+08:00",
-  "updated_label": "2026-12-26 18:03（东八区）",
+  "updated_at": "2026-12-26T18:10:00+08:00",
+  "updated_label": "2026-12-26 18:10（东八区）",
   "kitty_totals": {
-    "workers": 522,
-    "workers_note": "由看板管理员喵统一维护（含 r1-1/r1-2 性能止血与 r2-1..r2-3c）",
+    "workers": 523,
+    "workers_note": "由看板管理员喵统一维护（#523 r2-4 独立总验收 PASS，r2-5 推送中）",
     "images": 1
   },
   "sections": [
@@ -15,18 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "r2-3c（动效 Wave 1）",
-          "task": "并行执行 r2 动效线第一波原子工单",
-          "status": "正在跑",
-          "timestamp": "12-26 18:03",
-          "output_or_blocker": "与背景 Wave 2 并行推进中"
-        },
-        {
-          "who": "r2 背景 Wave 2",
-          "task": "并行执行 r2 背景线第二波原子工单",
-          "status": "正在跑",
-          "timestamp": "12-26 18:03",
-          "output_or_blocker": "紧接 r2-3a（5/5 PASS）继续推进"
+          "who": "r2-5 合并推送喵（复用 #502 发布喵）",
+          "task": "合并推送已通过独立验收的 r1 + r2 至 main",
+          "status": "推送中",
+          "timestamp": "12-26 18:10",
+          "output_or_blocker": "复用确认有 GitHub MCP 权限的 #502 发布喵推进上线"
         }
       ]
     },
@@ -35,6 +28,48 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r2-4 独立总验收喵（第 523 只）",
+          "task": "对 r2 全部改动执行独立总验收与全仓回归",
+          "status": "PASS（通过）",
+          "timestamp": "12-26 18:09",
+          "output_or_blocker": "PASS！231/232 全绿、CI PASSED（报告 /tmp/starlight_m2/qa/r2_4_independent_qa.md）"
+        },
+        {
+          "who": "r2-3e（fx.js 清脏碎纸 + sleigh.js 车头圆铃）",
+          "task": "完成 fx.js 清脏碎纸与 sleigh.js 车头圆铃改造及验收",
+          "status": "24/24 PASS",
+          "timestamp": "12-26 18:08",
+          "output_or_blocker": "24/24 全部 PASS"
+        },
+        {
+          "who": "main.js 音频生命周期接线",
+          "task": "完成 main.js 音频生命周期接线与验收",
+          "status": "4/4 PASS",
+          "timestamp": "12-26 18:07",
+          "output_or_blocker": "4/4 全部 PASS"
+        },
+        {
+          "who": "r2-3d（音频/音乐总装）",
+          "task": "完成 r2 音频/音乐总装与验收",
+          "status": "18/18 PASS",
+          "timestamp": "12-26 18:07",
+          "output_or_blocker": "18/18 全部 PASS"
+        },
+        {
+          "who": "r2 背景 Wave 2",
+          "task": "完成 r2 背景线第二波原子工单与验收",
+          "status": "9/9 PASS",
+          "timestamp": "12-26 18:06",
+          "output_or_blocker": "9/9 全部 PASS"
+        },
+        {
+          "who": "r2-3c（动效 Wave 1）",
+          "task": "完成 r2 动效线 Wave 1 原子工单与验收",
+          "status": "21/21 PASS",
+          "timestamp": "12-26 18:06",
+          "output_or_blocker": "21/21 全部 PASS"
+        },
         {
           "who": "r2-3b（音轨底座）",
           "task": "完成 r2 音轨底座原子工单与验收",
