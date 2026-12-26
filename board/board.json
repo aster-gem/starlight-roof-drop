@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:15:00+08:00",
-  "updated_label": "2026-12-26 14:15（东八区）",
+  "updated_at": "2026-12-26T14:16:00+08:00",
+  "updated_label": "2026-12-26 14:16（东八区）",
   "kitty_totals": {
-    "workers": 470,
+    "workers": 472,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -15,11 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Round 13 第一关 · 2 号冷血否决官审 1C（第 470 只）",
-          "task": "一对一串行反驳 4 条 1C 内容丰富度提案",
+          "who": "Round 13 第一关 · 2 号冷血否决官审 1D（第 472 只）",
+          "task": "一对一串行反驳 4 条 1D 前后端稳健性提案",
           "status": "进行中",
-          "timestamp": "12-26 14:15",
-          "output_or_blocker": "审查 /tmp/starlight_m2/tickets/round_13_gate1_1c_content.md"
+          "timestamp": "12-26 14:16",
+          "output_or_blocker": "审查 /tmp/starlight_m2/tickets/round_13_gate1_1d_robust.md"
         }
       ]
     },
@@ -28,6 +28,20 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "Round 13 第一关 · 1D 前后端稳健性（第 471 只）",
+          "task": "输出 4 条防作弊/幂等/解耦/重连提案",
+          "status": "已完工",
+          "timestamp": "12-26 14:16",
+          "output_or_blocker": "4 条提案落盘 /tmp/starlight_m2/tickets/round_13_gate1_1d_robust.md"
+        },
+        {
+          "who": "Round 13 第一关 · 2 号冷血否决官审 1C（第 470 只）",
+          "task": "一对一串行反驳 4 条 1C 内容丰富度提案",
+          "status": "已完工",
+          "timestamp": "12-26 14:16",
+          "output_or_blocker": "原样保留 0 / 修改后保留 2 / 否决 2（砍单窗规则切换与伪留存收集册，锁死唯一 1 座核心钟楼 + 同镇复仇）"
+        },
         {
           "who": "Round 13 第一关 · 1C 内容丰富度（第 469 只）",
           "task": "输出 4 条多人联机 v2 内容丰富度提案",
@@ -316,11 +330,11 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "Round 13 收尾 + 边推边改推送 162/162 → 第二至四关",
-          "task": "Round 13 第一关收尾（1D→2号否决）→ 边推边改：先把已独立验收的 162/162 游戏改动推上 main → 第二关双人原子拆单 → 第三关并行实现 → 第四关独立验收",
+          "who": "Round 13 第二关 + 边推边改推送 162/162 → 第三至四关",
+          "task": "Round 13 第二关双人原子拆单（A/B）→ 边推边改：先把已独立验收的 162/162 游戏改动推上 main → 第三关并行实现 → 第四关独立验收",
           "status": "待推进",
-          "timestamp": "12-26 14:15",
-          "output_or_blocker": "当前 2 号冷血否决官（第 470 只）正在审 1C"
+          "timestamp": "12-26 14:16",
+          "output_or_blocker": "当前 2 号冷血否决官（第 472 只）正在审 1D"
         }
       ]
     }
