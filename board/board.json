@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T21:25:49+08:00",
-  "updated_label": "2026-12-26 21:25（东八区）",
+  "updated_at": "2026-12-27T00:03:00+08:00",
+  "updated_label": "2026-12-27 00:03（东八区）",
   "kitty_totals": {
-    "workers": 582,
-    "workers_note": "由看板管理员喵统一维护（r7-5 细节抛光轮已全量上线 main，累计 582 只干活分身 / 1 张猫猫图）",
+    "workers": 592,
+    "workers_note": "由看板管理员喵统一维护（r8-4 R2 独立复检 PASS，r8-5 6 批次代码已上线 main，累计 592 只干活分身 / 1 张猫猫图）",
     "images": 1
   },
   "sections": [
@@ -20,6 +20,34 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r8-5 发布上线喵（#592，复用 #502）",
+          "task": "分批推送 r8 已验收代码（6 个安全批次 r8-A..r8-F）至 main",
+          "status": "DONE（已上线）",
+          "timestamp": "12-26 22:19",
+          "output_or_blocker": "r8-A d2d6c04d / r8-B 03888725 / r8-C 7de16a7e / r8-D f478bce3 / r8-E 74e80b91 / r8-F 81ddf578，代码最新 commit SHA 81ddf578c70dded21cb2d5ef47d2291136e9253a"
+        },
+        {
+          "who": "r8-4 R2 独立复检喵",
+          "task": "独立只读复检 R8-4-DEF-01..05 闭环、全量单测、CI 与 9 图探针",
+          "status": "PASS（准予放行）",
+          "timestamp": "12-26 22:09",
+          "output_or_blocker": "324/324 全绿、CI PASSED、audio_offline_probe 15/15 PASS（globalPeak 0.1989、clipped 0、bgmVsSfxDeltaDb 5.14 dB、peakActiveVoices 16）、DEF-04 硬边琥珀矩形光晕框彻底消失；DEF-05 冷启动帧率波动降级为 r9 候选（报告 /tmp/starlight_m2/qa/r8_4_r2_independent_qa.md）"
+        },
+        {
+          "who": "r8-4 独立总验收喵",
+          "task": "执行 r8 首轮独立只读总验收（单测、CI、探针与视觉检查）",
+          "status": "REVISE（5 项缺陷）",
+          "timestamp": "12-26 22:03",
+          "output_or_blocker": "抓出 DEF-01..03 三处旧断言未同步、DEF-04 硬边琥珀矩形框、DEF-05 冷启动帧率波动（报告 /tmp/starlight_m2/qa/r8_4_independent_qa.md）"
+        },
+        {
+          "who": "r8-2 冷血否决官 + 零冲突拆单喵（第 587 只）",
+          "task": "汇总 r8-1 四柱提案并裁决拆分零冲突原子工单",
+          "status": "PASS（已定稿）",
+          "timestamp": "12-26 21:53",
+          "output_or_blocker": "产出 /tmp/starlight_m2/tickets/r8_2_veto_and_split.md（输入 r8_1a..r8_1d 四份提案）"
+        },
         {
           "who": "r7-5 发布上线喵（复用 #502）",
           "task": "r7-5 细节抛光轮上线推送 + 看板同步（9 白名单文件分批 push_files → main）",
