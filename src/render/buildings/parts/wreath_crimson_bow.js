@@ -10,8 +10,8 @@
 
 const VELVET_PALETTES = {
   crimson: {
-    rimDark: '#1c0610',
-    occlusionDeep: '#240715',
+    rimDark: '#521B2C',
+    occlusionDeep: '#3E1526',
     shadowCool: '#3a0d22',
     shadowCoolSoft: '#59132b',
     midDark: '#7a1226',
@@ -23,11 +23,11 @@ const VELVET_PALETTES = {
     innerCavity: '#2a0918',
     innerBackEdge: '#4c1125',
     foldCreaseCool: '#320a1d',
-    castShadow: '#080e1d',
+    castShadow: '#1b243b',
   },
   ruby: {
-    rimDark: '#1f050d',
-    occlusionDeep: '#290612',
+    rimDark: '#521B2C',
+    occlusionDeep: '#401524',
     shadowCool: '#420d20',
     shadowCoolSoft: '#63142a',
     midDark: '#871426',
@@ -39,11 +39,11 @@ const VELVET_PALETTES = {
     innerCavity: '#2f0916',
     innerBackEdge: '#551226',
     foldCreaseCool: '#380b1c',
-    castShadow: '#080e1d',
+    castShadow: '#1b243b',
   },
   wine: {
-    rimDark: '#16050e',
-    occlusionDeep: '#1f0714',
+    rimDark: '#4E1928',
+    occlusionDeep: '#3B1424',
     shadowCool: '#310c21',
     shadowCoolSoft: '#4c132d',
     midDark: '#681126',
@@ -55,7 +55,7 @@ const VELVET_PALETTES = {
     innerCavity: '#230817',
     innerBackEdge: '#401024',
     foldCreaseCool: '#28091b',
-    castShadow: '#070c1a',
+    castShadow: '#1b243b',
   },
 };
 

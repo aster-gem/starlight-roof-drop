@@ -8,7 +8,7 @@
 
 const PALETTE_PRESETS = {
   timber: {
-    outerLine: '#150C08',
+    outerLine: '#3B2834',
     outerAo: 'rgba(8, 10, 20, 0.56)',
     outerAoSoft: 'rgba(12, 16, 30, 0.24)',
     topLit: '#8B6244',
@@ -28,7 +28,7 @@ const PALETTE_PRESETS = {
     grainDark: 'rgba(24, 13, 7, 0.30)',
     grainLight: 'rgba(212, 184, 154, 0.17)',
     recessOuter: '#22150E',
-    recessDeep: '#0D090B',
+    recessDeep: '#271A24',
     recessRimCool: 'rgba(154, 188, 232, 0.34)',
     recessBounceBottom: 'rgba(104, 128, 166, 0.24)',
     recessBounceRight: 'rgba(92, 114, 148, 0.18)',
@@ -37,11 +37,11 @@ const PALETTE_PRESETS = {
     moonWhite: '#F2F8FF',
     moonIce: '#C7DDFB',
     moonGlow: 'rgba(168, 204, 250, 0.34)',
-    pegDark: '#1E1109',
+    pegDark: '#322129',
     pegLight: '#B89068',
   },
   walnut: {
-    outerLine: '#120A07',
+    outerLine: '#3B2834',
     outerAo: 'rgba(8, 10, 20, 0.60)',
     outerAoSoft: 'rgba(12, 16, 30, 0.26)',
     topLit: '#734F36',
@@ -61,7 +61,7 @@ const PALETTE_PRESETS = {
     grainDark: 'rgba(20, 11, 6, 0.34)',
     grainLight: 'rgba(196, 168, 140, 0.14)',
     recessOuter: '#1C110B',
-    recessDeep: '#0B080A',
+    recessDeep: '#261923',
     recessRimCool: 'rgba(148, 182, 228, 0.32)',
     recessBounceBottom: 'rgba(96, 120, 158, 0.22)',
     recessBounceRight: 'rgba(86, 106, 140, 0.16)',
@@ -70,11 +70,11 @@ const PALETTE_PRESETS = {
     moonWhite: '#EEF6FF',
     moonIce: '#BFD8FA',
     moonGlow: 'rgba(158, 196, 248, 0.32)',
-    pegDark: '#180D07',
+    pegDark: '#301F27',
     pegLight: '#A47E5A',
   },
   slate: {
-    outerLine: '#10141D',
+    outerLine: '#2E3C56',
     outerAo: 'rgba(6, 8, 18, 0.62)',
     outerAoSoft: 'rgba(10, 14, 28, 0.28)',
     topLit: '#6E7D96',
@@ -94,7 +94,7 @@ const PALETTE_PRESETS = {
     grainDark: 'rgba(16, 20, 32, 0.28)',
     grainLight: 'rgba(206, 224, 250, 0.18)',
     recessOuter: '#1A202D',
-    recessDeep: '#090C14',
+    recessDeep: '#202A3E',
     recessRimCool: 'rgba(166, 200, 244, 0.38)',
     recessBounceBottom: 'rgba(116, 142, 184, 0.26)',
     recessBounceRight: 'rgba(100, 124, 162, 0.20)',
@@ -103,7 +103,7 @@ const PALETTE_PRESETS = {
     moonWhite: '#F5FAFF',
     moonIce: '#CFE4FF',
     moonGlow: 'rgba(176, 212, 255, 0.38)',
-    pegDark: '#151A24',
+    pegDark: '#2A354C',
     pegLight: '#9FB2CE',
   },
 };
@@ -176,7 +176,7 @@ export function drawWindowOuterFrame(ctx, anchor, opts = {}) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w < 6 || h < 6) return;
 
   const isMobile = Boolean(opts.isMobile || opts.mobile || opts.device === 'mobile');
-  const mainLw = isMobile ? 1.25 : 1.5;
+  const mainLw = isMobile ? 1.2 : 1.4;
 
   const basePreset = PALETTE_PRESETS[opts.tone] || PALETTE_PRESETS.timber;
   const pal = opts.palette ? { ...basePreset, ...opts.palette } : basePreset;
@@ -483,7 +483,7 @@ export function drawWindowOuterFrame(ctx, anchor, opts = {}) {
 
   // Crisp rabbet step edge line (reads strongly at 1x and 4x).
   ctx.strokeStyle = pal.outerLine;
-  ctx.lineWidth = clamp(thickness * 0.13, mainLw, 1.8);
+  ctx.lineWidth = clamp(thickness * 0.13, mainLw, 1.4);
   ctx.beginPath();
   ctx.rect(mx, my, mw, mh);
   ctx.stroke();
@@ -534,13 +534,13 @@ export function drawWindowOuterFrame(ctx, anchor, opts = {}) {
 
   // 5. Crisp dark outer contour & innermost dark opening contour.
   ctx.strokeStyle = pal.outerLine;
-  ctx.lineWidth = clamp(thickness * 0.12, mainLw, 1.75);
+  ctx.lineWidth = clamp(thickness * 0.12, mainLw, 1.4);
   ctx.beginPath();
   traceRoundedRect(ctx, x, y, w, h, outerRadius);
   ctx.stroke();
 
   ctx.strokeStyle = pal.recessDeep;
-  ctx.lineWidth = clamp(rabbet * 0.32, mainLw, 1.6);
+  ctx.lineWidth = clamp(rabbet * 0.32, mainLw, 1.4);
   ctx.beginPath();
   ctx.rect(ix, iy, iw, ih);
   ctx.stroke();
