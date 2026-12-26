@@ -187,6 +187,8 @@ let _lastHudSparks = -1;
 let _lastHudMissKey = '';
 let _lastWindArrowKey = '';
 let _lastWindBarsKey = '';
+let _lastWindTelegraphActive = false;
+let _lastWindDir = 0;
 let _lastFeverBarScale = '';
 let _lastFeverActive = null;
 let _lastVersusVisible = null;
@@ -653,6 +655,8 @@ let activeDailyErrand = null;
 let dailyErrandRemark = null;
 let perfectStreak = 0;
 
+let _cachedSafeAreaBottom = 0;
+
 function readCurrentSafeAreaBottom() {
   return readSafeAreaInsetBottom();
 }
@@ -677,6 +681,7 @@ let railStartX = 0;
 let railMoveX = 0;
 
 function computeViewport() {
+  _cachedSafeAreaBottom = readCurrentSafeAreaBottom();
   const cssW = Math.max(320, window.innerWidth || 1280);
   const cssH = Math.max(320, window.innerHeight || 720);
   const dpr = Math.min(1.5, window.devicePixelRatio || 1);
@@ -816,6 +821,18 @@ function startRun() {
     : (dailyMode ? getDailySeed(getTodayUtcKey()) : ((Date.now() ^ 0x5A5A5A) >>> 0));
   resetRunState(state, seed);
   state.mode = 'PLAYING';
+  keyDropHeld = false;
+  pointerDropHeld = false;
+  input.dropPressed = false;
+  input.dropReleased = false;
+  input.heavyInstant = false;
+  railPointerId = null;
+  railMoveX = 0;
+  if (dropBtn && dropBtn.classList) dropBtn.classList.remove('pressed');
+  if (steerKnob && steerKnob.style) steerKnob.style.transform = 'translateX(0px)';
+  _lastWindTelegraphActive = false;
+  _lastWindDir = 0;
+  if (hudWindArrow && hudWindArrow.classList) hudWindArrow.classList.remove('wind-pulse');
   resetRatchetCharge(ratchetState);
   clearBuffer(inputBuffer);
   resetKittyQuipTracker(kittyQuipTracker);
@@ -931,6 +948,16 @@ function updateHud() {
   const isWindTelegraph = state.windTelegraphTimer > 0;
   const windVal = isWindTelegraph ? state.windTarget : state.windAccel;
   const absWind = Math.abs(windVal);
+  const windDirSign = absWind < 8 ? 0 : (windVal > 0 ? 1 : -1);
+  const telegraphEdge = isWindTelegraph && !_lastWindTelegraphActive;
+  const windDirFlipped = windDirSign !== 0 && _lastWindDir !== 0 && windDirSign !== _lastWindDir;
+  if ((telegraphEdge || windDirFlipped) && hudWindArrow && hudWindArrow.classList) {
+    hudWindArrow.classList.remove('wind-pulse');
+    void hudWindArrow.offsetWidth;
+    hudWindArrow.classList.add('wind-pulse');
+  }
+  _lastWindTelegraphActive = isWindTelegraph;
+  if (windDirSign !== 0) _lastWindDir = windDirSign;
   const arrowOpacity = absWind < 8 ? '0.35' : (isWindTelegraph ? '1' : '0.88');
   const arrowTransform = (absWind < 8 || windVal > 0) ? 'rotate(0deg)' : 'rotate(180deg)';
   const windArrowKey = `${arrowOpacity}:${arrowTransform}`;
@@ -1200,7 +1227,7 @@ steerRail.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const safeCheck = filterTouchPoint(
     { x: e.clientX, y: e.clientY },
-    { isTouch: e.pointerType === 'touch', viewportHeight: viewport.cssH, safeAreaBottom: readCurrentSafeAreaBottom() },
+    { isTouch: e.pointerType === 'touch', viewportHeight: viewport.cssH, safeAreaBottom: _cachedSafeAreaBottom },
   );
   if (!safeCheck.allowed) return;
   audio.unlock();
@@ -1233,7 +1260,7 @@ dropBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const safeCheck = filterTouchPoint(
     { x: e.clientX, y: e.clientY },
-    { isTouch: e.pointerType === 'touch', viewportHeight: viewport.cssH, safeAreaBottom: readCurrentSafeAreaBottom() },
+    { isTouch: e.pointerType === 'touch', viewportHeight: viewport.cssH, safeAreaBottom: _cachedSafeAreaBottom },
   );
   if (!safeCheck.allowed) return;
   // Micro deadzone never blocks fast tap/click start
@@ -1305,6 +1332,12 @@ if (btnPostcardSave) {
 }
 
 window.addEventListener('resize', computeViewport);
+window.addEventListener('orientationchange', computeViewport);
+if (hudWindArrow && hudWindArrow.addEventListener) {
+  hudWindArrow.addEventListener('animationend', () => {
+    if (hudWindArrow.classList) hudWindArrow.classList.remove('wind-pulse');
+  });
+}
 
 computeViewport();
 ensureWorldAhead(state);
