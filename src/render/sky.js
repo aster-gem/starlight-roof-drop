@@ -3,7 +3,17 @@
  * smooth multi-curtain Aurora Borealis, periodic shooting stars, mountain ridges, and layered snowy pines.
  */
 
-import { CONSTANTS, PALETTE, clamp } from '../core.js';
+import { CONSTANTS, PALETTE, clamp, lerp } from '../core.js';
+
+function lerpHexColor(hexA, hexB, t) {
+  const k = clamp(t, 0, 1);
+  const a = parseInt(hexA.slice(1), 16);
+  const b = parseInt(hexB.slice(1), 16);
+  const r = Math.round(lerp((a >> 16) & 255, (b >> 16) & 255, k));
+  const g = Math.round(lerp((a >> 8) & 255, (b >> 8) & 255, k));
+  const bl = Math.round(lerp(a & 255, b & 255, k));
+  return `rgb(${r}, ${g}, ${bl})`;
+}
 
 let moonCanvas = null;
 
@@ -137,17 +147,34 @@ function drawPineLayer(ctx, scrollX, viewW, baseY, spacing, height, color, snowC
 export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   const { viewW, worldTopY, worldBottomY } = viewport;
   const isDawn = state.waveId === 'DAWN_BREATHER';
+  const dawnP = clamp(state.dawnProgress || 0, 0, 1);
   const fever = state.feverActive;
   const t = state.mode === 'TITLE' ? state.titleTime : state.elapsedSec;
 
-  // Deep twilight sky gradient
+  // Deep twilight sky smoothly blending into golden-rose Nordic sunrise at dawnP -> 1
   const grad = ctx.createLinearGradient(0, worldTopY, 0, CONSTANTS.SNOWBANK_Y);
-  grad.addColorStop(0, '#070C1E');
-  grad.addColorStop(0.35, fever ? '#0E2440' : '#0E1734');
-  grad.addColorStop(0.75, fever ? '#1B445E' : '#1C2E56');
-  grad.addColorStop(1, isDawn ? '#463352' : '#263961');
+  grad.addColorStop(0, lerpHexColor('#070C1E', '#2A234E', dawnP));
+  grad.addColorStop(0.35, lerpHexColor(fever ? '#0E2440' : '#0E1734', '#6E3E66', dawnP));
+  grad.addColorStop(0.72, lerpHexColor(fever ? '#1B445E' : '#1C2E56', '#DF8368', dawnP));
+  grad.addColorStop(1, lerpHexColor(isDawn ? '#463352' : '#263961', '#FFD28A', dawnP));
   ctx.fillStyle = grad;
   ctx.fillRect(-40, worldTopY - 20, viewW + 80, (worldBottomY - worldTopY) + 40);
+
+  // Golden-rose sunrise solar bloom rising behind the distant ridges
+  if (dawnP > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = clamp(dawnP * 0.92, 0, 0.95);
+    const sunX = viewW * 0.56;
+    const sunY = lerp(CONSTANTS.SNOWBANK_Y + 40, CONSTANTS.GROUND_Y - 120, dawnP);
+    const sg = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, viewW * 0.52);
+    sg.addColorStop(0, 'rgba(255, 245, 200, 0.88)');
+    sg.addColorStop(0.28, 'rgba(255, 198, 128, 0.52)');
+    sg.addColorStop(0.62, 'rgba(229, 126, 138, 0.22)');
+    sg.addColorStop(1, 'rgba(229, 126, 138, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(-40, worldTopY - 20, viewW + 80, (worldBottomY - worldTopY) + 40);
+    ctx.restore();
+  }
 
   // Soft Fever radial sky glow
   const auroraBoost = fx.getAuroraFlash();

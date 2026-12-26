@@ -19,6 +19,7 @@ export function buildPostcardData(state, options = {}) {
   const dailyDate = typeof options.dailyDate === 'string' ? options.dailyDate.replace(/[^0-9]/g, '').slice(0, 8) : '';
   const roomCode = typeof options.roomCode === 'string' ? options.roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '';
   const partnerScore = Number.isFinite(options.partnerScore) ? Math.max(0, Math.floor(options.partnerScore)) : null;
+  const dawnComplete = Boolean(options.dawnComplete ?? st.dawnComplete);
 
   let badgeText = '';
   if (isDaily && dailyDate.length === 8) {
@@ -45,6 +46,7 @@ export function buildPostcardData(state, options = {}) {
     isDaily,
     dailyDate,
     roomCode,
+    dawnComplete,
   };
 }
 
@@ -288,14 +290,30 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-  // 1. Warm golden dawn aurora blush sky
+  // 1. Warm golden dawn aurora blush sky (richer golden-rose sunrise on DAWN COMPLETE!)
   const sky = ctx.createLinearGradient(0, 0, 0, H - 108);
-  sky.addColorStop(0, '#0E1530');
-  sky.addColorStop(0.45, '#203252');
-  sky.addColorStop(0.76, '#5A3A58');
-  sky.addColorStop(1, '#D88D68');
+  if (d.dawnComplete) {
+    sky.addColorStop(0, '#2B2352');
+    sky.addColorStop(0.38, '#7A426A');
+    sky.addColorStop(0.72, '#E48A6B');
+    sky.addColorStop(1, '#FFD98E');
+  } else {
+    sky.addColorStop(0, '#0E1530');
+    sky.addColorStop(0.45, '#203252');
+    sky.addColorStop(0.76, '#5A3A58');
+    sky.addColorStop(1, '#D88D68');
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
+
+  if (d.dawnComplete) {
+    const sunGrad = ctx.createRadialGradient(W * 0.56, H - 148, 16, W * 0.56, H - 148, 320);
+    sunGrad.addColorStop(0, 'rgba(255, 248, 210, 0.82)');
+    sunGrad.addColorStop(0.38, 'rgba(255, 200, 128, 0.38)');
+    sunGrad.addColorStop(1, 'rgba(255, 200, 128, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, W, H - 108);
+  }
 
   // Soft aurora mint & gold ribbons
   ctx.save();
@@ -418,6 +436,24 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
   ctx.fillStyle = '#FFE066';
   ctx.textBaseline = 'middle';
   ctx.fillText(d.badgeText, 66, 138.5);
+
+  if (d.dawnComplete) {
+    const dawnLabel = 'DAWN COMPLETE';
+    const dawnX = 54 + badgeW + 10;
+    const dawnW = ctx.measureText(dawnLabel).width + 24;
+    const dg = ctx.createLinearGradient(dawnX, 126, dawnX + dawnW, 150);
+    dg.addColorStop(0, 'rgba(255, 212, 112, 0.92)');
+    dg.addColorStop(1, 'rgba(232, 118, 128, 0.92)');
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = '#FFF3C4';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(dawnX, 126, dawnW, 24, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#24142E';
+    ctx.fillText(dawnLabel, dawnX + 12, 138.5);
+  }
   ctx.restore();
 
   // 5. Crisp bottom snowbank stat strip (dark ink on bright snow — ultra-readable!)
