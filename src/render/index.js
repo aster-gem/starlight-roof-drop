@@ -135,6 +135,59 @@ function drawGiftsAndDebris(ctx, state, camX, alpha) {
   }
 }
 
+// R5-T06: Full-screen gradient caches keyed by (ctx, dims) — zero new offscreen canvases
+const fullscreenGradCache = new WeakMap();
+
+function getContextGradStore(ctx) {
+  let store = fullscreenGradCache.get(ctx);
+  if (!store) {
+    store = {};
+    fullscreenGradCache.set(ctx, store);
+  }
+  return store;
+}
+
+function getDawnGradient(ctx, viewH) {
+  const store = getContextGradStore(ctx);
+  const key = Math.round(viewH);
+  if (store.dawn && store.dawnKey === key) return store.dawn;
+  const rg = ctx.createLinearGradient(0, viewH * 0.35, 0, viewH * 0.85);
+  rg.addColorStop(0, 'rgba(232, 155, 150, 0)');
+  rg.addColorStop(0.65, 'rgba(232, 155, 150, 0.28)');
+  rg.addColorStop(1, 'rgba(255, 209, 169, 0.36)');
+  store.dawn = rg;
+  store.dawnKey = key;
+  return rg;
+}
+
+function getBellhouseGradients(ctx, bx, by, viewW, viewH) {
+  const store = getContextGradStore(ctx);
+  const key = `${Math.round(bx)}:${Math.round(by)}:${Math.round(viewW)}x${Math.round(viewH)}`;
+  if (store.bell && store.bellKey === key) return store.bell;
+  const vig = ctx.createRadialGradient(bx, by + 110, 90, bx, by + 110, Math.max(viewW, viewH) * 0.72);
+  vig.addColorStop(0, 'rgba(13, 24, 46, 0)');
+  vig.addColorStop(1, 'rgba(7, 12, 26, 0.42)');
+  const beam = ctx.createLinearGradient(bx, 0, bx, by + 320);
+  beam.addColorStop(0, 'rgba(255, 234, 178, 0.14)');
+  beam.addColorStop(0.65, 'rgba(255, 230, 167, 0.06)');
+  beam.addColorStop(1, 'rgba(255, 230, 167, 0)');
+  store.bell = { vig, beam };
+  store.bellKey = key;
+  return store.bell;
+}
+
+function getFeverVignetteGradient(ctx, viewW, spanH) {
+  const store = getContextGradStore(ctx);
+  const key = `${Math.round(viewW)}x${Math.round(spanH)}`;
+  if (store.fever && store.feverKey === key) return store.fever;
+  const vig = ctx.createRadialGradient(viewW * 0.5, 360, viewW * 0.25, viewW * 0.5, 360, Math.max(viewW, spanH) * 0.72);
+  vig.addColorStop(0, 'rgba(92, 230, 192, 0)');
+  vig.addColorStop(1, 'rgba(255, 224, 102, 1)');
+  store.fever = vig;
+  store.feverKey = key;
+  return vig;
+}
+
 export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = null, cameraArc = null, ghosts = null) {
   const { dpr, scale, worldTopY, worldBottomY, viewW, cssW, cssH } = viewport;
   ctx.save();
@@ -158,13 +211,25 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   if (state.mode === 'PLAYING' && cameraArc && cameraArc.length >= 2 && cameraArc.hitKind) {
     const endPt = cameraArc[cameraArc.length - 1];
     const isCharging = Boolean(state.inputState && state.inputState.holding);
+    const reticleR = isCharging ? 4.5 : 3.5;
+    const reticleColor = cameraArc.hitKind === 'CHIMNEY' ? '#6BCFC4' : '#F3EDE2';
     ctx.save();
-    ctx.globalAlpha = 0.75;
-    ctx.strokeStyle = cameraArc.hitKind === 'CHIMNEY' ? '#6BCFC4' : '#F3EDE2';
+    ctx.globalAlpha = 0.85;
+    // R5-T06: Deep indigo backing ring + crisp outer ring + r=1.6px solid anchor core
+    ctx.strokeStyle = 'rgba(18, 24, 40, 0.72)';
+    ctx.lineWidth = isCharging ? 3.8 : 3.2;
+    ctx.beginPath();
+    ctx.arc(endPt.x, endPt.y, reticleR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = reticleColor;
     ctx.lineWidth = isCharging ? 1.8 : 1.4;
     ctx.beginPath();
-    ctx.arc(endPt.x, endPt.y, isCharging ? 4.5 : 3.5, 0, Math.PI * 2);
+    ctx.arc(endPt.x, endPt.y, reticleR, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = reticleColor;
+    ctx.beginPath();
+    ctx.arc(endPt.x, endPt.y, 1.6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -210,11 +275,8 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   const dawnWarmth = computeDawnWarmth(state);
   if (dawnWarmth > 0.04) {
     ctx.save();
-    const rg = ctx.createLinearGradient(0, viewport.viewH * 0.35, 0, viewport.viewH * 0.85);
-    rg.addColorStop(0, `rgba(232, 155, 150, 0)`);
-    rg.addColorStop(0.65, `rgba(232, 155, 150, ${(dawnWarmth * 0.28).toFixed(3)})`);
-    rg.addColorStop(1, `rgba(255, 209, 169, ${(dawnWarmth * 0.36).toFixed(3)})`);
-    ctx.fillStyle = rg;
+    ctx.globalAlpha = Math.min(1, dawnWarmth);
+    ctx.fillStyle = getDawnGradient(ctx, viewport.viewH);
     ctx.fillRect(0, viewport.viewH * 0.35, viewport.viewW, viewport.viewH * 0.55);
     ctx.restore();
   }
@@ -446,15 +508,9 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
 
     // Breathing midnight-blue vignette + pale-gold overhead spotlight shaft
     ctx.save();
-    const vig = ctx.createRadialGradient(bx, by + 110, 90, bx, by + 110, Math.max(viewport.viewW, viewport.viewH) * 0.72);
-    vig.addColorStop(0, 'rgba(13, 24, 46, 0)');
-    vig.addColorStop(1, 'rgba(7, 12, 26, 0.42)');
+    const { vig, beam } = getBellhouseGradients(ctx, bx, by, viewport.viewW, viewport.viewH);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, viewport.viewW, viewport.viewH);
-    const beam = ctx.createLinearGradient(bx, 0, bx, by + 320);
-    beam.addColorStop(0, 'rgba(255, 234, 178, 0.14)');
-    beam.addColorStop(0.65, 'rgba(255, 230, 167, 0.06)');
-    beam.addColorStop(1, 'rgba(255, 230, 167, 0)');
     ctx.fillStyle = beam;
     ctx.beginPath();
     ctx.moveTo(bx - 42, 0);
@@ -875,10 +931,8 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   // Fever soft radiant vignette glow
   if (state.feverActive) {
     ctx.save();
-    const vig = ctx.createRadialGradient(viewW * 0.5, 360, viewW * 0.25, viewW * 0.5, 360, Math.max(viewW, worldBottomY - worldTopY) * 0.72);
-    vig.addColorStop(0, 'rgba(92, 230, 192, 0)');
-    vig.addColorStop(1, `rgba(255, 224, 102, ${(0.16 + fx.getFeverPulse() * 0.12).toFixed(3)})`);
-    ctx.fillStyle = vig;
+    ctx.globalAlpha = Math.min(1, 0.16 + fx.getFeverPulse() * 0.12);
+    ctx.fillStyle = getFeverVignetteGradient(ctx, viewW, worldBottomY - worldTopY);
     ctx.fillRect(-40, worldTopY - 20, viewW + 80, (worldBottomY - worldTopY) + 40);
     ctx.restore();
   }

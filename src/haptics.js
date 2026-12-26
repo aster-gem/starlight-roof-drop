@@ -10,6 +10,7 @@ export const HAPTIC_PATTERNS = {
   BELL_RING: [14, 18, 16],
   CELEBRATE: [24, 30, 36, 30, 44],
   ECHO_CATCH: [16, 20, 26],
+  PERFECT_DROP: 14,
 };
 
 export function createHaptics({ isMuted = () => false, getNavigator = () => (typeof navigator !== 'undefined' ? navigator : null) } = {}) {
@@ -45,6 +46,9 @@ export function createHaptics({ isMuted = () => false, getNavigator = () => (typ
         case 'FEVER_START':
         case 'AURORA_NOVA':
           vibrate(HAPTIC_PATTERNS.CELEBRATE);
+          break;
+        case 'PERFECT_DROP':
+          vibrate(HAPTIC_PATTERNS.PERFECT_DROP);
           break;
         case 'ECHO_CATCH':
           vibrate(HAPTIC_PATTERNS.ECHO_CATCH);

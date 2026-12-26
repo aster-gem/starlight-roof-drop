@@ -446,6 +446,39 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
  * Luminous translucent mint/cyan-tinted partner Ghost Sleigh
  * with subtle mini scarf trail and compact floating score badge.
  */
+// R5-T06: Bounded (<= 64 entries per ctx) LRU measureText width cache
+export const MEASURE_TEXT_CACHE_MAX = 64;
+const measureTextCacheByCtx = new WeakMap();
+
+export function measureCachedTextWidth(ctx, text) {
+  const keyText = String(text ?? '');
+  let cache = measureTextCacheByCtx.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    measureTextCacheByCtx.set(ctx, cache);
+  }
+  const fontKey = typeof ctx.font === 'string' ? ctx.font : '';
+  const key = `${fontKey}|${keyText}`;
+  if (cache.has(key)) {
+    const w = cache.get(key);
+    cache.delete(key);
+    cache.set(key, w);
+    return w;
+  }
+  const w = ctx.measureText(keyText).width;
+  if (cache.size >= MEASURE_TEXT_CACHE_MAX) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, w);
+  return w;
+}
+
+export function getMeasureTextCacheSize(ctx) {
+  const cache = measureTextCacheByCtx.get(ctx);
+  return cache ? cache.size : 0;
+}
+
 export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, viewW = 1280) {
   if (!ghost || ghost.alpha <= 0.02) return;
   const sx = ghost.screenX;
@@ -466,7 +499,7 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
     const scoreText = String(ghost.score ?? 0);
     ctx.save();
     ctx.font = '800 12px system-ui, -apple-system, sans-serif';
-    const textW = ctx.measureText(scoreText).width;
+    const textW = measureCachedTextWidth(ctx, scoreText);
     const crownOffset = isLeading ? 13 : 0;
     const pillW = textW + 28 + crownOffset;
     const pillH = 22;
@@ -649,7 +682,7 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   const badgeY = sy < 155 ? sy + 34 : sy - 46;
   const scoreText = ghost.isPB ? `PB ${ghost.score ?? 0}` : String(ghost.score ?? 0);
   ctx.font = '800 12px system-ui, -apple-system, sans-serif';
-  const textW = ctx.measureText(scoreText).width;
+  const textW = measureCachedTextWidth(ctx, scoreText);
   const padX = 8;
   const crownOffset = isLeading ? 13 : 0;
   const pillW = textW + padX * 2 + crownOffset + 10;
@@ -868,7 +901,7 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     ctx.beginPath();
     ctx.moveTo(1.5, -15.5);
     ctx.quadraticCurveTo(5.8, -25.5, 2.8, -26.5);
-    ctx.quadraticCurveTo(-0.5, -23.5, -1.5, -18.5);
+    ctx.quadraticCurveTo(-0.5, -22.5, -1.5, -18.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
