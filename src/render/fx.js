@@ -18,6 +18,8 @@ export function createFxController(seed = 9001) {
   const rings = [];
   const snow = [];
   const shootingStars = [];
+  const starBridges = [];
+  const ghostGifts = [];
 
   for (let i = 0; i < 64; i++) {
     const depth = rng.range(0.35, 1.0);
@@ -119,6 +121,8 @@ export function createFxController(seed = 9001) {
       embers.length = 0;
       rings.length = 0;
       shootingStars.length = 0;
+      starBridges.length = 0;
+      ghostGifts.length = 0;
       nextShootingStarTimer = 3.2;
       shakeAmp = 0;
       shakeTime = 0;
@@ -299,6 +303,38 @@ export function createFxController(seed = 9001) {
               auroraFlash = 0.6;
               spawnBurst(ev.x, ev.y, 18, PALETTE.auroraMint, 60, 185, 2.5, 5.5, 0.4, 0.8);
               break;
+            case 'AURORA_NOVA': {
+              auroraFlash = 1.0;
+              shakeAmp = 8;
+              shakeTime = 0.32;
+              hitFlash = Math.max(hitFlash, 0.42);
+              const maxSpan = Math.max(760, (state.viewW || 1280) * 1.15);
+              rings.push({ x: state.sleigh.screenX, y: state.sleigh.y, r: 28, maxR: maxSpan, life: 1.25, maxLife: 1.25, color: PALETTE.starGold });
+              rings.push({ x: state.sleigh.screenX, y: state.sleigh.y, r: 16, maxR: maxSpan * 0.86, life: 1.08, maxLife: 1.08, color: PALETTE.auroraMint });
+              spawnBurst(state.camX + state.sleigh.screenX, state.sleigh.y, 28, PALETTE.starGold, 90, 290, 2.8, 6.2, 0.5, 1.0);
+              spawnBurst(state.camX + state.sleigh.screenX, state.sleigh.y, 24, PALETTE.auroraMint, 80, 260, 2.5, 5.5, 0.45, 0.95);
+              addFloater(state.camX + state.sleigh.screenX, state.sleigh.y - 36, '✦ AURORA NOVA', PALETTE.starGold, 1.38);
+              break;
+            }
+            case 'DAWN_COMPLETE': {
+              auroraFlash = 1.0;
+              const vw = state.viewW || 1280;
+              for (let k = 0; k < 42; k++) {
+                confetti.push({
+                  x: rng.range(0, vw),
+                  y: rng.range(-120, 140),
+                  vx: rng.range(-48, 48),
+                  vy: rng.range(60, 165),
+                  rot: rng.range(0, Math.PI * 2),
+                  vRot: rng.range(-7, 7),
+                  w: rng.range(6, 11),
+                  h: rng.range(3, 5.5),
+                  color: k % 3 === 0 ? PALETTE.starGold : (k % 3 === 1 ? '#FF9EB0' : PALETTE.auroraMint),
+                  life: 4.5,
+                });
+              }
+              break;
+            }
             default:
               break;
           }
@@ -392,6 +428,31 @@ export function createFxController(seed = 9001) {
         if (rg.life > 0) rings[w++] = rg;
       }
       rings.length = w;
+
+      w = 0;
+      for (let i = 0; i < starBridges.length; i++) {
+        const b = starBridges[i];
+        b.life -= safeDt;
+        b.phase += safeDt * 5.2;
+        if (b.life > 0) starBridges[w++] = b;
+      }
+      starBridges.length = w;
+
+      w = 0;
+      for (let i = 0; i < ghostGifts.length; i++) {
+        const gg = ghostGifts[i];
+        gg.vy += gg.gravity * safeDt;
+        gg.vx += state.windAccel * gg.windSens * safeDt;
+        gg.vx *= Math.exp(-CONSTANTS.AIR_DRAG * safeDt);
+        gg.x += gg.vx * safeDt;
+        gg.y += gg.vy * safeDt;
+        gg.rot += gg.vRot * safeDt;
+        gg.life -= safeDt;
+        if (gg.life > 0 && gg.y < CONSTANTS.GROUND_Y + 24) {
+          ghostGifts[w++] = gg;
+        }
+      }
+      ghostGifts.length = w;
     },
 
     getShakeOffset() {
@@ -416,6 +477,149 @@ export function createFxController(seed = 9001) {
       spawnSnowCapPuff(x, y, count);
     },
 
+    spawnStarBridge(x1, y1, x2, y2, life = 1.15, peerId = null) {
+      starBridges.push({
+        x1, y1, x2, y2,
+        life,
+        maxLife: life,
+        phase: 0,
+        peerId,
+      });
+      auroraFlash = Math.max(auroraFlash, 0.35);
+    },
+
+    spawnGhostGift(sx, sy, giftType = 'STANDARD_RED', vxRel = 0) {
+      const isHeavy = giftType === 'HEAVY_GOLD';
+      const isStar = giftType === 'STAR_ORNAMENT';
+      ghostGifts.push({
+        x: sx,
+        y: sy + 18,
+        vx: vxRel * CONSTANTS.K_INHERIT,
+        vy: CONSTANTS.VY0,
+        gravity: isHeavy ? 1350 : (isStar ? 580 : 820),
+        windSens: isHeavy ? 0.22 : (isStar ? 1.55 : 1.0),
+        radius: isHeavy ? 15 : (isStar ? 11 : 13),
+        type: giftType,
+        rot: 0,
+        vRot: isHeavy ? 1.0 : -0.5,
+        life: 1.8,
+        maxLife: 1.8,
+      });
+    },
+
+    drawStarBridges(ctx, state = null, ghosts = null) {
+      for (let i = 0; i < starBridges.length; i++) {
+        const b = starBridges[i];
+        if (state && state.sleigh && b.peerId) {
+          b.x1 = state.sleigh.screenX;
+          b.y1 = state.sleigh.y;
+          if (ghosts && ghosts.length > 0) {
+            const partner = ghosts.find((g) => g.id === b.peerId) || ghosts[0];
+            if (partner) {
+              b.x2 = partner.screenX;
+              b.y2 = partner.y;
+            }
+          }
+        }
+        const frac = clamp(b.life / b.maxLife, 0, 1);
+        const alpha = Math.sin(clamp(frac, 0, 1) * Math.PI);
+        const mx = (b.x1 + b.x2) * 0.5;
+        const midY = (b.y1 + b.y2) * 0.5;
+        const span = Math.abs(b.x2 - b.x1);
+        // Gentle downward suspension ribbon so the arc sits cleanly in open sky below #hud-versus
+        const arcSag = Math.min(46, Math.max(22, span * 0.08));
+        const my = midY + arcSag;
+
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha * 0.96, 0, 1);
+        const grad = ctx.createLinearGradient(b.x1, b.y1, b.x2, b.y2);
+        grad.addColorStop(0, PALETTE.starGold);
+        grad.addColorStop(0.35, PALETTE.auroraMint);
+        grad.addColorStop(0.65, '#FFF6C8');
+        grad.addColorStop(1, PALETTE.auroraCyan);
+
+        // Soft outer luminous halo beam
+        ctx.shadowColor = PALETTE.auroraMint;
+        ctx.shadowBlur = 22;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 7.5 * (0.55 + 0.45 * alpha);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.quadraticCurveTo(mx, my, b.x2, b.y2);
+        ctx.stroke();
+
+        // Crisp bright starlight filament core
+        ctx.shadowBlur = 8;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.6 * (0.55 + 0.45 * alpha);
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.quadraticCurveTo(mx, my, b.x2, b.y2);
+        ctx.stroke();
+
+        // Traveling radiant motes along the Star-Bridge curve
+        for (let m = 0; m < 5; m++) {
+          const u = ((b.phase * 0.16 + m / 5) % 1);
+          const inv = 1 - u;
+          const px = inv * inv * b.x1 + 2 * inv * u * mx + u * u * b.x2;
+          const py = inv * inv * b.y1 + 2 * inv * u * my + u * u * b.y2;
+          ctx.fillStyle = m % 2 === 0 ? '#FFF6C8' : PALETTE.auroraMint;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2 + Math.sin(b.phase + m) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Endpoint star flares
+        for (const [ex, ey, clr] of [[b.x1, b.y1, PALETTE.starGold], [b.x2, b.y2, PALETTE.auroraMint]]) {
+          ctx.fillStyle = clr;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 6.5 * alpha + 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    },
+
+    drawGhostGifts(ctx) {
+      for (let i = 0; i < ghostGifts.length; i++) {
+        const g = ghostGifts[i];
+        const a = clamp(g.life / g.maxLife, 0, 1);
+        const s = g.radius * 1.42;
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.rotate(g.rot);
+        ctx.globalAlpha = clamp(a * 0.56, 0, 0.62);
+        ctx.shadowColor = PALETTE.auroraCyan;
+        ctx.shadowBlur = 10;
+
+        if (g.type === 'STAR_ORNAMENT') {
+          ctx.fillStyle = 'rgba(127, 200, 248, 0.42)';
+          ctx.strokeStyle = PALETTE.auroraCyan;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = g.type === 'HEAVY_GOLD'
+            ? 'rgba(255, 224, 102, 0.30)'
+            : 'rgba(127, 200, 248, 0.34)';
+          ctx.strokeStyle = g.type === 'HEAVY_GOLD' ? PALETTE.starGold : PALETTE.auroraCyan;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-s * 0.5, -s * 0.5, s, s, 4);
+          ctx.fill();
+          ctx.stroke();
+          // Translucent ribbon cross
+          ctx.fillStyle = 'rgba(238, 244, 250, 0.55)';
+          ctx.fillRect(-s * 0.5, -1.8, s, 3.6);
+          ctx.fillRect(-1.8, -s * 0.5, 3.6, s);
+        }
+        ctx.restore();
+      }
+    },
+
     triggerGhostEvent(pkt) {
       if (!pkt) return;
       const sx = pkt.x || 260;
@@ -425,6 +629,8 @@ export function createFxController(seed = 9001) {
         rings.push({ x: sx, y: sy, r: 10, maxR: 84, life: 0.55, maxLife: 0.55, color: tint });
       } else if (pkt.eventType === 'FEVER_START') {
         rings.push({ x: sx, y: sy, r: 14, maxR: 130, life: 0.72, maxLife: 0.72, color: PALETTE.starGold });
+      } else if (pkt.eventType === 'AURORA_NOVA') {
+        rings.push({ x: sx, y: sy, r: 24, maxR: 920, life: 1.15, maxLife: 1.15, color: PALETTE.auroraMint });
       }
     },
 

@@ -44,16 +44,37 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.fillStyle = PALETTE.starGold;
     ctx.fillRect(cx - c.outerW * 0.5 - 4, topY + 3, c.outerW + 8, 5);
     if (!c.resolved) {
-      const pulse = 0.5 + 0.5 * Math.sin(c.urgencyPhase);
-      ctx.save();
-      ctx.strokeStyle = PALETTE.starGold;
-      ctx.globalAlpha = 0.35 + pulse * 0.5;
-      ctx.lineWidth = 2.5;
-      const rr = c.openW * (0.48 + (1 - pulse) * 0.30);
-      ctx.beginPath();
-      ctx.ellipse(cx, topY + 1, rr, 9 + (1 - pulse) * 5, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      const isClosingSoon = Boolean(c.auroraOpened && c.auroraTimer > 0 && c.auroraTimer <= 1.0);
+      if (isClosingSoon) {
+        const blink = Math.sin(c.urgencyPhase * 5.2) > 0;
+        const rimWarn = blink ? PALETTE.closedLidRim : PALETTE.starGold;
+        const frac = clamp(c.auroraTimer, 0, 1);
+        ctx.fillStyle = rimWarn;
+        ctx.fillRect(cx - c.outerW * 0.5 - 4, topY + 3, c.outerW + 8, 5);
+        ctx.save();
+        ctx.strokeStyle = rimWarn;
+        ctx.shadowColor = rimWarn;
+        ctx.shadowBlur = 12;
+        ctx.globalAlpha = 0.88;
+        ctx.lineWidth = 2.8;
+        const rr = c.openW * (0.34 + frac * 0.42);
+        const ry = 5 + frac * 8;
+        ctx.beginPath();
+        ctx.ellipse(cx, topY + 1, rr, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const pulse = 0.5 + 0.5 * Math.sin(c.urgencyPhase);
+        ctx.save();
+        ctx.strokeStyle = PALETTE.starGold;
+        ctx.globalAlpha = 0.35 + pulse * 0.5;
+        ctx.lineWidth = 2.5;
+        const rr = c.openW * (0.48 + (1 - pulse) * 0.30);
+        ctx.beginPath();
+        ctx.ellipse(cx, topY + 1, rr, 9 + (1 - pulse) * 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   } else if (c.type === 'WIDE') {
     ctx.fillStyle = '#2B4E5C';
