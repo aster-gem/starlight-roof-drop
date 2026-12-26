@@ -913,11 +913,23 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.quadraticCurveTo(cx, domeCtrlY + 2.5, cx + lidHalf - 5, domeBaseY - 1.5);
     ctx.stroke();
 
-    // 2 subtle warm-gold rivets anchoring the dome
-    ctx.fillStyle = '#E8C67A';
-    for (const rx of [cx - lidHalf * 0.54, cx + lidHalf * 0.54]) {
+    // 2 three-layer warm-gold rivets anchoring the dome (seat ring -> body -> highlight)
+    const rivetY = domeBaseY - 1.4;
+    const rivetXs = [cx - lidHalf * 0.54, cx + lidHalf * 0.54];
+    for (const rx of rivetXs) {
+      ctx.fillStyle = isChargingHeavy ? '#6E4612' : '#232B3D';
       ctx.beginPath();
-      ctx.arc(rx, domeBaseY - 0.6, 1.6, 0, Math.PI * 2);
+      ctx.arc(rx, rivetY, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#E8C67A';
+      ctx.beginPath();
+      ctx.arc(rx, rivetY, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFF3C4';
+      ctx.beginPath();
+      ctx.arc(rx - 0.5, rivetY - 0.5, 0.9, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1036,20 +1048,24 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.restore();
   }
 
-  // Targeted lock-on bracket
+  // Targeted lock-on bracket with deep indigo backing for crisp contrast over bright rims
   if (isTargeted) {
     const glowColor = c.type === 'CLOSED_LID' && !c.lidBroken
       ? (isChargingHeavy ? PALETTE.starGold : PALETTE.closedLidRim)
       : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
     const halfW = safeNum(c.openW, 48) * 0.5 + safeNum(c.rimForgiveness, 6) + 4;
+    const bracketW = isPerfectAim ? 4.2 : 3.2;
+    const cornerW = 2.6;
     ctx.save();
-    ctx.strokeStyle = glowColor;
-    ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
     ctx.beginPath();
     ctx.roundRect(cx - halfW, topY - 5, halfW * 2, 16, 6);
+    ctx.strokeStyle = 'rgba(18, 24, 40, 0.68)';
+    ctx.lineWidth = bracketW + 2.0;
+    ctx.stroke();
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = bracketW;
     ctx.stroke();
 
-    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(cx - halfW - 6, topY + 4);
     ctx.lineTo(cx - halfW - 6, topY - 11);
@@ -1057,6 +1073,11 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.moveTo(cx + halfW + 6, topY + 4);
     ctx.lineTo(cx + halfW + 6, topY - 11);
     ctx.lineTo(cx + halfW - 5, topY - 11);
+    ctx.strokeStyle = 'rgba(18, 24, 40, 0.68)';
+    ctx.lineWidth = cornerW + 2.0;
+    ctx.stroke();
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = cornerW;
     ctx.stroke();
     ctx.restore();
   }
