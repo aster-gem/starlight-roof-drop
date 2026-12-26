@@ -126,7 +126,7 @@ export function spawnNextChimney(state, forceExpress = false) {
     houseW = Math.max(spec.outerW + 154, state.rng.range(248, 304));
     chimneyOffset = state.rng.range(-houseW * 0.24, houseW * 0.24);
   } else if (style === 'bellhouse') {
-    houseW = Math.max(spec.outerW + 124, state.rng.range(204, 248));
+    houseW = Math.max(spec.outerW + 148, state.rng.range(232, 268));
     // Place chimney cleanly off-center so the tall steeple rises unobstructed beside it
     const side = state.rng.next() < 0.5 ? -1 : 1;
     chimneyOffset = side * state.rng.range(houseW * 0.22, houseW * 0.30);
@@ -184,7 +184,7 @@ export function spawnNextChimney(state, forceExpress = false) {
   const chimneyRelX = adjustedBaseX - houseX;
   const towerSide = chimneyRelX < houseW * 0.5 ? 1 : -1;
   const towerX = style === 'bellhouse'
-    ? clamp(houseX + houseW * 0.5 + towerSide * houseW * 0.20, houseX + 34, houseX + houseW - 34)
+    ? clamp(houseX + houseW * 0.5 + towerSide * houseW * 0.29, houseX + 30, houseX + houseW - 30)
     : houseX + houseW * 0.5;
   const spirePeakY = style === 'bellhouse' ? Math.max(330, peakY - towerRise) : peakY;
 
@@ -236,6 +236,7 @@ export function spawnNextChimney(state, forceExpress = false) {
     icicles,
     chimneyRelX,
     towerX,
+    towerW: style === 'bellhouse' ? 36 : 0,
     towerRise,
     spirePeakY,
     lanternSide,

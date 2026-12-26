@@ -6,6 +6,7 @@
  */
 
 import { createRng } from '../core.js';
+import { drawGlowSprite } from './textures/glow_atlas.js';
 
 let paperCanvas = null;
 let paperPattern = null;
@@ -129,20 +130,22 @@ export function getGlowSprites() {
   return glowSprites;
 }
 
+const GLOW_KIND_MAP = {
+  ice: 'ice_cyan',
+  amber: 'amber',
+  crimson: 'crimson',
+};
+
 /**
- * Draw a pre-rendered radial glow sprite with additive ('lighter') blending.
- * Zero ctx.shadowBlur cost and soft hand-painted gouache falloff.
+ * Draw a pre-rendered radial glow sprite by thinly proxying to glow_atlas.js.
+ * Uses 'source-over' blending (zero ctx.shadowBlur, zero 'soft-light').
  */
 export function drawGlow(ctx, kind, x, y, radius, alpha = 1) {
   if (!ctx || !Number.isFinite(radius) || radius <= 0 || alpha <= 0.01) return;
-  const sprites = getGlowSprites();
-  const img = (sprites && sprites[kind]) || (sprites && sprites.amber);
-  if (!img) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  ctx.drawImage(img, x - radius, y - radius, radius * 2, radius * 2);
-  ctx.restore();
+  const mappedKind = GLOW_KIND_MAP[kind] || 'amber';
+  drawGlowSprite(ctx, mappedKind, x, y, radius, Math.max(0, Math.min(1, alpha)), {
+    compositeOperation: 'source-over',
+  });
 }
 
 /**

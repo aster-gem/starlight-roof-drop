@@ -7,6 +7,8 @@
  * 2. Scan src/ hot-path files (excluding src/render/postcard.js) for real non-zero ctx.shadowBlur assignments.
  * 3. Verify src/core.js BAL-01..06 guard constants stay within safe bounds.
  * 4. R14-T02: Scan assets/santa_kitty_chibi_svg/parts/*.svg with 5 deterministic hard rules.
+ * 5. R3-T02: Scan src/render/ (excluding src/render/postcard.js) to ban globalCompositeOperation = 'soft-light'.
+ * 6. R3-T02: Lock src/main.js devicePixelRatio cap to <= 1.5 (fail-closed).
  */
 
 import fs from 'node:fs';
@@ -21,7 +23,12 @@ const EXCLUDED_SHADOW_BLUR_FILES = new Set([
   path.normalize('src/render/postcard.js'),
 ]);
 
+const EXCLUDED_COMPOSITE_MODE_FILES = new Set([
+  path.normalize('src/render/postcard.js'),
+]);
+
 const DEFAULT_MAX_FALLBACK_RATE = 0.05;
+const DEFAULT_MAX_DPR_CAP = 1.5;
 
 const SVG_PARTS_REL_DIR = path.join('assets', 'santa_kitty_chibi_svg', 'parts');
 const SVG_EXPECTED_COUNT = 19;
@@ -155,6 +162,104 @@ export function scanShadowBlur(rootDir = DEFAULT_ROOT) {
   }
 
   return { ok: violations.length === 0, violations };
+}
+
+/**
+ * R3-T02: Scan src/render/ hot-path files (excluding src/render/postcard.js) for banned
+ * globalCompositeOperation = 'soft-light' assignments.
+ * @param {string} rootDir
+ * @returns {{ ok: boolean, violations: Array<{ file: string, line: number, text: string }> }}
+ */
+export function scanCompositeModes(rootDir = DEFAULT_ROOT) {
+  const renderDir = path.join(rootDir, 'src', 'render');
+  const files = collectJsFiles(renderDir);
+  const violations = [];
+  const softLightPattern = /\bglobalCompositeOperation\s*=\s*(['"`])soft-light\1/;
+
+  for (const file of files) {
+    const rel = path.normalize(path.relative(rootDir, file));
+    if (EXCLUDED_COMPOSITE_MODE_FILES.has(rel)) continue;
+
+    const raw = fs.readFileSync(file, 'utf8');
+    const clean = stripComments(raw);
+    const lines = clean.split('\n');
+    const rawLines = raw.split('\n');
+
+    for (let i = 0; i < lines.length; i++) {
+      if (softLightPattern.test(lines[i])) {
+        violations.push({
+          file: rel,
+          line: i + 1,
+          text: rawLines[i].trim(),
+        });
+      }
+    }
+  }
+
+  return { ok: violations.length === 0, violations };
+}
+
+/**
+ * R3-T02: Verify src/main.js caps devicePixelRatio at <= 1.5 (fail-closed).
+ * @param {string} rootDir
+ * @param {number} [maxCap=1.5]
+ * @returns {{ ok: boolean, violations: Array<{ file: string, line: number, text: string }>, caps: number[] }}
+ */
+export function scanDprCap(rootDir = DEFAULT_ROOT, maxCap = DEFAULT_MAX_DPR_CAP) {
+  const rel = path.normalize(path.join('src', 'main.js'));
+  const mainPath = path.join(rootDir, rel);
+  const violations = [];
+  const caps = [];
+
+  if (!fs.existsSync(mainPath)) {
+    violations.push({
+      file: rel,
+      line: 0,
+      text: `Missing ${rel} (fail-closed: cannot verify DPR cap)`,
+    });
+    return { ok: false, violations, caps };
+  }
+
+  const raw = fs.readFileSync(mainPath, 'utf8');
+  const clean = stripComments(raw);
+  const lines = clean.split('\n');
+  const rawLines = raw.split('\n');
+
+  const dprMinFirst = /Math\.min\(\s*([0-9]*\.?[0-9]+)\s*,\s*[^)]*\bdevicePixelRatio\b/;
+  const dprMinSecond = /Math\.min\(\s*[^,)]*\bdevicePixelRatio\b[^,)]*,\s*([0-9]*\.?[0-9]+)\s*\)/;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.includes('devicePixelRatio')) continue;
+    const m = dprMinFirst.exec(line) || dprMinSecond.exec(line);
+    if (!m) {
+      violations.push({
+        file: rel,
+        line: i + 1,
+        text: `Uncapped or unrecognized devicePixelRatio usage: ${rawLines[i].trim()}`,
+      });
+      continue;
+    }
+    const cap = Number(m[1]);
+    caps.push(cap);
+    if (!Number.isFinite(cap) || cap <= 0 || cap > maxCap) {
+      violations.push({
+        file: rel,
+        line: i + 1,
+        text: `DPR cap ${m[1]} exceeds allowed maximum ${maxCap}: ${rawLines[i].trim()}`,
+      });
+    }
+  }
+
+  if (caps.length === 0 && violations.length === 0) {
+    violations.push({
+      file: rel,
+      line: 0,
+      text: 'No Math.min(..., devicePixelRatio) cap found in src/main.js (fail-closed)',
+    });
+  }
+
+  return { ok: violations.length === 0, violations, caps };
 }
 
 /**
@@ -430,6 +535,22 @@ export async function runContractGate(opts = {}) {
   if (!svgRes.ok) {
     for (const v of svgRes.violations) {
       errors.push(`[svgParts] ${v}`);
+    }
+  }
+
+  // 5) R3-T02: Hot-path composite mode check (ban 'soft-light' in src/render/ excluding postcard.js)
+  const compRes = scanCompositeModes(rootDir);
+  if (!compRes.ok) {
+    for (const v of compRes.violations) {
+      errors.push(`[compositeMode] ${v.file}:${v.line} -> ${v.text}`);
+    }
+  }
+
+  // 6) R3-T02: src/main.js DPR cap check (<= 1.5, fail-closed)
+  const dprRes = scanDprCap(rootDir);
+  if (!dprRes.ok) {
+    for (const v of dprRes.violations) {
+      errors.push(`[dprCap] ${v.file}:${v.line} -> ${v.text}`);
     }
   }
 
