@@ -9,6 +9,9 @@ import {
   clamp,
   createInitialState,
   resetRunState,
+  TOY_WHEEL_ORDER,
+  selectToyGift,
+  cycleToyGift,
   transitionMode,
   createLoop,
   WEATHER_META,
@@ -25,6 +28,8 @@ import {
   checkEmoteDuet,
   canEmitEmote,
   sanitizeEmoteId,
+  activateAuroraNova,
+  stepAuroraNovaState,
 } from './core.js';
 import {
   stepSimulation,
@@ -38,6 +43,25 @@ import {
   rollWeatherEvent,
   spawnEchoGift,
   spawnWishStar,
+  spawnSkyFirework,
+  startBlessingDraft,
+  startBelltowerBoss,
+  hitBelltower,
+  startExpressMode,
+  loadPuzzleLevel,
+  rewindPuzzleLevel,
+  predictSlingshotArc,
+  MAPS,
+  MAP_ORDER,
+  DEFAULT_MAP_ID,
+  getMapSpec,
+  applyMapRules,
+  spawnCrownChimney,
+  handleCrownHit,
+  triggerRelaySaveBell,
+  ringRelaySaveBell,
+  pickBlessingByIndex,
+  stepBlessingDraft,
 } from './world/index.js';
 import {
   createFxController,
@@ -69,6 +93,35 @@ import {
   normalizeRoomCode,
   hashRoomCode,
 } from './net/room.js';
+import {
+  createRatchetChargeState,
+  resetRatchetCharge,
+  stepRatchetCharge,
+} from './world/feel/ratchet_charge.js';
+import {
+  createInputBuffer,
+  clearBuffer,
+  queueInput,
+  queueHeavyInput,
+  stepInputBuffer,
+} from './world/feel/input_buffer.js';
+import {
+  readSafeAreaInsetBottom,
+  filterTouchPoint,
+  applyMicroDeadzone,
+} from './input/mobile_blind_zone.js';
+import {
+  createKittyQuipTracker,
+  resetKittyQuipTracker,
+  tryTriggerKittyQuip,
+  stepKittyQuip,
+} from './world/kitty_quip.js';
+import {
+  createDailyErrandForRun,
+  isDailyErrandIntroVisible,
+  evaluateDailyErrand,
+  consumeDailyErrandRemark,
+} from './world/daily_errand.js';
 
 const BEST_SCORE_KEY = 'starlight_roof_drop_best_v2';
 const DAILY_HISTORY_KEY = 'starlight_roof_drop_daily_v1';
@@ -206,6 +259,9 @@ const haptics = createHaptics({ isMuted: () => audio.isMuted() });
 let pbGhostData = loadPbGhost();
 const pbRecorder = createPbGhostRecorder();
 const emoteBar = document.getElementById('emote-bar');
+const toyDial = document.getElementById('toy-dial');
+const btnEmoteToggle = document.getElementById('btn-emote-toggle');
+let emoteDrawerOpen = false;
 let lastLocalEmoteAt = -Infinity;
 let lastRemoteEmoteAt = -Infinity;
 const rematchCtrl = createRematchController({
@@ -265,12 +321,29 @@ function emitLocalEmote(rawId) {
   return true;
 }
 
+if (btnEmoteToggle) {
+  btnEmoteToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    emoteDrawerOpen = !emoteDrawerOpen;
+    btnEmoteToggle.setAttribute('aria-expanded', emoteDrawerOpen ? 'true' : 'false');
+    btnEmoteToggle.classList.toggle('open', emoteDrawerOpen);
+    syncOverlays();
+  });
+}
 if (emoteBar) {
   emoteBar.querySelectorAll('.emote-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       audio.unlock();
       emitLocalEmote(btn.dataset.emote);
+      if (viewport.mode === 'portrait' && emoteDrawerOpen && btn.id !== 'btn-nova') {
+        emoteDrawerOpen = false;
+        if (btnEmoteToggle) {
+          btnEmoteToggle.setAttribute('aria-expanded', 'false');
+          btnEmoteToggle.classList.remove('open');
+        }
+        syncOverlays();
+      }
     });
   });
 }
@@ -360,7 +433,6 @@ function makeClient(code) {
         audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
         const res = chargeStarBridge(state, 1);
         if (res.novaTriggered) {
-          state.auroraWaveTimer = 2.6;
           audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
           fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
         }
@@ -425,6 +497,11 @@ function updatePostcardPreview() {
     partnerScore = Math.max(...ghosts.map((g) => g.score || 0));
   }
   const data = buildPostcardData(state, {
+    mapId: state.mapId || selectedMapId,
+    blessings: state.blessings || [],
+    dawnBellringer: Boolean(state.dawnBellringer),
+    activePact: state.activePact || null,
+    puzzleMaster: Boolean(state.puzzleMaster),
     isDaily: dailyMode && !activeRoomCode,
     dailyDate: today,
     roomCode: activeRoomCode,
@@ -542,6 +619,29 @@ const input = {
   heavyInstant: false,
 };
 
+const ratchetState = createRatchetChargeState();
+const inputBuffer = createInputBuffer({ preBufferSec: CONSTANTS.INPUT_BUFFER_SEC });
+const kittyQuipTracker = createKittyQuipTracker();
+let activeDailyErrand = null;
+let dailyErrandRemark = null;
+let perfectStreak = 0;
+
+function readCurrentSafeAreaBottom() {
+  return readSafeAreaInsetBottom();
+}
+
+function getHudBusyFlags() {
+  const weatherBadgeActive = Boolean(hudWeatherBadge && !hudWeatherBadge.classList.contains('hidden'));
+  const versusActive = Boolean(hudVersus && !hudVersus.classList.contains('hidden'));
+  const puzzleHudActive = Boolean(puzzleHudEl && !puzzleHudEl.classList.contains('hidden'));
+  return {
+    weatherBadgeActive,
+    versusActive,
+    puzzleHudActive,
+    isMultiplayer: Boolean(activeRoomCode),
+  };
+}
+
 const keys = new Set();
 let keyDropHeld = false;
 let pointerDropHeld = false;
@@ -582,10 +682,11 @@ function computeViewport() {
   canvas.style.height = `${cssH}px`;
 
   if (isPortrait) {
-    touchDock.classList.add('active');
     touchDock.style.height = `${Math.round(dockCssH)}px`;
+    touchDock.classList.toggle('active', state.mode === 'PLAYING');
   } else {
     touchDock.classList.remove('active');
+    touchDock.style.height = '';
   }
 
   state.viewportMode = viewport.mode;
@@ -598,7 +699,35 @@ function computeViewport() {
 function syncOverlays() {
   hudEl.classList.toggle('hidden', state.mode === 'TITLE');
   titleOverlay.classList.toggle('hidden', state.mode !== 'TITLE');
-  if (emoteBar) emoteBar.classList.toggle('hidden', state.mode !== 'PLAYING');
+  const isPlaying = state.mode === 'PLAYING';
+  const isPortraitMode = viewport.mode === 'portrait';
+  if (!isPlaying && emoteDrawerOpen) {
+    emoteDrawerOpen = false;
+    if (btnEmoteToggle) {
+      btnEmoteToggle.setAttribute('aria-expanded', 'false');
+      btnEmoteToggle.classList.remove('open');
+    }
+  }
+  if (touchDock) touchDock.classList.toggle('active', isPortraitMode && isPlaying);
+  if (toyDial) toyDial.classList.toggle('hidden', !isPlaying);
+  if (btnEmoteToggle) btnEmoteToggle.classList.toggle('hidden', !(isPortraitMode && isPlaying));
+  if (emoteBar) emoteBar.classList.toggle('hidden', !isPlaying || (isPortraitMode && !emoteDrawerOpen));
+  const _pHud = document.getElementById('puzzle-hud');
+  if (_pHud) {
+    const showPuzzle = state.mode === 'PLAYING' && Boolean(state.puzzle && state.puzzle.active);
+    _pHud.classList.toggle('hidden', !showPuzzle);
+  }
+  const _eConv = document.getElementById('express-conveyor');
+  if (_eConv) {
+    const showExpress = state.mode === 'PLAYING' && Boolean(state.expressMode && state.expressMode.active);
+    _eConv.classList.toggle('hidden', !showExpress);
+  }
+  document.querySelectorAll('#toy-dial .toy-btn').forEach((b, i) => {
+    const activeToy = state.selectedToy || state.nextGiftType;
+    const byType = TOY_WHEEL_ORDER.indexOf(activeToy);
+    const idx = byType >= 0 ? byType : (Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0);
+    b.classList.toggle('active', i === idx);
+  });
   pauseOverlay.classList.toggle('hidden', state.mode !== 'PAUSED');
   gameoverOverlay.classList.toggle('hidden', state.mode !== 'GAME_OVER');
   roomWidget.classList.toggle('hidden', state.mode !== 'TITLE');
@@ -617,7 +746,8 @@ function syncOverlays() {
   if (state.mode === 'GAME_OVER') {
     const isDawnComplete = Boolean(state.dawnComplete);
     if (goHeading) {
-      goHeading.textContent = isDawnComplete ? 'DAWN COMPLETE' : 'NIGHT COMPLETE';
+      const baseHeading = isDawnComplete ? 'DAWN COMPLETE' : 'NIGHT COMPLETE';
+      goHeading.textContent = dailyErrandRemark ? `${baseHeading} · ${dailyErrandRemark}` : baseHeading;
       goHeading.classList.toggle('dawn-complete', isDawnComplete);
     }
     if (btnEndless) {
@@ -639,11 +769,25 @@ function startRun() {
     : (dailyMode ? getDailySeed(getTodayUtcKey()) : ((Date.now() ^ 0x5A5A5A) >>> 0));
   resetRunState(state, seed);
   state.mode = 'PLAYING';
+  resetRatchetCharge(ratchetState);
+  clearBuffer(inputBuffer);
+  resetKittyQuipTracker(kittyQuipTracker);
+  perfectStreak = 0;
+  dailyErrandRemark = null;
+  activeDailyErrand = createDailyErrandForRun({
+    mode: 'classic',
+    mapId: state.mapId || selectedMapId,
+    isMultiplayer: Boolean(activeRoomCode),
+    expressActive: Boolean(expressModeSelected || (state.expressMode && state.expressMode.active)),
+    puzzleActive: Boolean(state.puzzle && state.puzzle.active),
+    coopActive: Boolean(coopMode && activeRoomCode),
+    versusActive: Boolean(activeRoomCode && !coopMode),
+    startedAtMs: (state.elapsedSec || 0) * 1000,
+    seed,
+  });
   rematchCtrl.reset();
   pondSkim = { lastSec: -999, timer: 0, hitX: 0, sparkles: [] };
   state.pondSkim = pondSkim;
-  state.auroraWaveTimer = 0;
-  state.bellSwayTimer = 0;
   syncRematchButton();
   pbRecorder.reset();
   fx.reset();
@@ -843,11 +987,13 @@ window.addEventListener('keydown', (e) => {
       audio.unlock();
       if (!keyDropHeld) {
         keyDropHeld = true;
+        queueInput(inputBuffer, 'press');
         input.dropPressed = true;
       }
     } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       e.preventDefault();
       audio.unlock();
+      queueHeavyInput(inputBuffer, { explicitHeavyButton: true });
       input.heavyInstant = true; // Zero-latency instant HEAVY_GOLD!
     }
   }
@@ -858,6 +1004,7 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' || e.code === 'KeyS' || e.code === 'ArrowDown') {
     if (keyDropHeld) {
       keyDropHeld = false;
+      queueInput(inputBuffer, 'release');
       input.dropReleased = true;
     }
   }
@@ -869,11 +1016,13 @@ canvas.addEventListener('pointerdown', (e) => {
   if (state.mode !== 'PLAYING' || viewport.mode === 'portrait') return;
   audio.unlock();
   if (e.button === 2) {
+    queueHeavyInput(inputBuffer, { explicitHeavyButton: true });
     input.heavyInstant = true;
     return;
   }
   if (e.button === 0) {
     pointerDropHeld = true;
+    queueInput(inputBuffer, 'press');
     input.dropPressed = true;
   }
 });
@@ -881,6 +1030,7 @@ canvas.addEventListener('pointerdown', (e) => {
 window.addEventListener('pointerup', (e) => {
   if (pointerDropHeld && e.button === 0) {
     pointerDropHeld = false;
+    queueInput(inputBuffer, 'release');
     input.dropReleased = true;
   }
 });
@@ -888,6 +1038,11 @@ window.addEventListener('pointerup', (e) => {
 // Mobile touch steering rail (horizontal drag, 6 px deadzone)
 steerRail.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  const safeCheck = filterTouchPoint(
+    { x: e.clientX, y: e.clientY },
+    { isTouch: e.pointerType === 'touch', viewportHeight: viewport.cssH, safeAreaBottom: readCurrentSafeAreaBottom() },
+  );
+  if (!safeCheck.allowed) return;
   audio.unlock();
   railPointerId = e.pointerId;
   railStartX = e.clientX;
@@ -896,12 +1051,11 @@ steerRail.addEventListener('pointerdown', (e) => {
 
 steerRail.addEventListener('pointermove', (e) => {
   if (e.pointerId !== railPointerId) return;
-  const dx = e.clientX - railStartX;
-  if (Math.abs(dx) < 6) {
-    railMoveX = 0;
-  } else {
-    railMoveX = clamp((dx - Math.sign(dx) * 6) / 62, -1, 1);
-  }
+  const dz = applyMicroDeadzone(e.clientX - railStartX, 0, {
+    isTouch: e.pointerType === 'touch',
+    isDrag: true,
+  });
+  railMoveX = dz.active ? clamp(dz.dx / 62, -1, 1) : 0;
   steerKnob.style.transform = `translateX(${Math.round(railMoveX * 42)}px)`;
 });
 
@@ -917,9 +1071,17 @@ steerRail.addEventListener('pointercancel', releaseRail);
 // Mobile Drop/Hold button
 dropBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  const safeCheck = filterTouchPoint(
+    { x: e.clientX, y: e.clientY },
+    { isTouch: e.pointerType === 'touch', viewportHeight: viewport.cssH, safeAreaBottom: readCurrentSafeAreaBottom() },
+  );
+  if (!safeCheck.allowed) return;
+  // Micro deadzone never blocks fast tap/click start
+  applyMicroDeadzone(0, 0, { isTouch: e.pointerType === 'touch', eventType: 'tap' });
   audio.unlock();
   if (state.mode !== 'PLAYING') return;
   pointerDropHeld = true;
+  queueInput(inputBuffer, 'press');
   input.dropPressed = true;
   dropBtn.classList.add('pressed');
   dropBtn.setPointerCapture(e.pointerId);
@@ -928,6 +1090,7 @@ dropBtn.addEventListener('pointerdown', (e) => {
 function releaseDropBtn(e) {
   if (pointerDropHeld) {
     pointerDropHeld = false;
+    queueInput(inputBuffer, 'release');
     input.dropReleased = true;
   }
   dropBtn.classList.remove('pressed');
@@ -990,6 +1153,135 @@ renderLiveryStrips();
 syncOverlays();
 updateHud();
 
+
+const btnNova = document.getElementById('btn-nova');
+const novaFillEl = document.getElementById('nova-fill');
+const blessingOverlay = document.getElementById('blessing-overlay');
+const blessingCardsEl = document.getElementById('blessing-cards');
+const blessingTimerBar = document.getElementById('blessing-timer-bar');
+let renderedDraftRef = null;
+
+function syncNovaButton() {
+  if (!btnNova) return;
+  const pct = Math.max(0, Math.min(100, Math.round(state.novaCharge || 0)));
+  if (novaFillEl) novaFillEl.style.height = `${pct}%`;
+  const active = Boolean(state.novaState && state.novaState.phase !== 'IDLE');
+  btnNova.classList.toggle('active', active);
+  btnNova.classList.toggle('ready', !active && pct >= 100);
+  if (btnEmoteToggle) {
+    btnEmoteToggle.classList.toggle('active', active);
+    btnEmoteToggle.classList.toggle('ready', !active && pct >= 100);
+  }
+}
+
+function tryActivateNova() {
+  if (state.mode !== 'PLAYING') return false;
+  if (activateAuroraNova(state)) {
+    audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
+    fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
+    syncNovaButton();
+    return true;
+  }
+  return false;
+}
+
+if (btnNova) {
+  btnNova.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tryActivateNova();
+  });
+}
+
+function syncBlessingOverlay(dt) {
+  if (!blessingOverlay || !blessingCardsEl) return;
+  const draft = state.blessingDraft;
+  if (!draft || !draft.active || state.mode !== 'PLAYING') {
+    blessingOverlay.classList.add('hidden');
+    renderedDraftRef = null;
+    return;
+  }
+  blessingOverlay.classList.remove('hidden');
+  if (renderedDraftRef !== draft) {
+    renderedDraftRef = draft;
+    blessingCardsEl.innerHTML = '';
+    draft.choices.forEach((b, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'blessing-card';
+      btn.innerHTML = `<span class="blessing-key">${idx + 1}</span><span class="blessing-glyph" style="border-color:${b.accent}">${b.glyph}</span><span class="blessing-name">${b.name}</span><span class="blessing-tag">${b.tag}</span>`;
+      btn.addEventListener('click', () => {
+        if (pickBlessingByIndex(state, idx)) {
+          audio.handleEvents([{ type: 'BLESSING_PICKED', id: b.id }], state);
+          syncBlessingOverlay(0);
+        }
+      });
+      blessingCardsEl.appendChild(btn);
+    });
+  }
+  if (dt > 0) {
+    const picked = stepBlessingDraft(state, dt);
+    if (picked) {
+      audio.handleEvents([{ type: 'BLESSING_PICKED' }], state);
+      blessingOverlay.classList.add('hidden');
+      renderedDraftRef = null;
+      return;
+    }
+  }
+  if (blessingTimerBar) {
+    const frac = Math.max(0, Math.min(1, draft.timer / (draft.duration || 6)));
+    blessingTimerBar.style.transform = `scaleX(${frac.toFixed(3)})`;
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' || e.code === 'KeyQ') {
+    tryActivateNova();
+    return;
+  }
+  if (state.blessingDraft && state.blessingDraft.active) {
+    if (e.code === 'Digit1') { pickBlessingByIndex(state, 0); audio.handleEvents([{ type: 'BLESSING_PICKED' }], state); syncBlessingOverlay(0); return; }
+    if (e.code === 'Digit2') { pickBlessingByIndex(state, 1); audio.handleEvents([{ type: 'BLESSING_PICKED' }], state); syncBlessingOverlay(0); return; }
+    if (e.code === 'Digit3') { pickBlessingByIndex(state, 2); audio.handleEvents([{ type: 'BLESSING_PICKED' }], state); syncBlessingOverlay(0); return; }
+  }
+  if (state.diveIntroTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {
+    state.diveIntroTimer = 0;
+  }
+});
+
+// Expose lightweight deterministic visual verification hooks
+window.__STARLIGHT_TEST__ = window.__STARLIGHT_TEST__ || {};
+Object.assign(window.__STARLIGHT_TEST__, {
+  getState: () => state,
+  triggerChargeSlamForTest() {
+    state.diveIntroTimer = 0;
+    const ev = { type: 'CHARGE_SLAM', x: state.sleigh.worldX, y: CONSTANTS.GROUND_Y - 130, points: 240 };
+    fx.stepFx([ev], state, 0.016);
+  },
+  triggerIceAndFireworkForTest() {
+    state.diveIntroTimer = 0;
+    if (state.chimneys && state.chimneys.length > 0) {
+      const c = state.chimneys.find((x) => x.cx > state.camX + 120 && x.cx < state.camX + state.viewW - 120) || state.chimneys[0];
+      c.type = 'ICE_SEALED';
+      c.lidBroken = false;
+      c.resolved = false;
+      fx.stepFx([{ type: 'ICE_SHATTER', x: c.cx, y: c.topY, points: 120 }], state, 0.016);
+    }
+    spawnSkyFirework(state, { screenX: (state.viewW || 1280) * 0.62, y: 420, warnTimer: 1.0 });
+  },
+  triggerBlessingDraftForTest() {
+    state.diveIntroTimer = 0;
+    startBlessingDraft(state);
+    syncBlessingOverlay(0);
+  },
+  triggerNovaActiveForTest() {
+    state.diveIntroTimer = 0;
+    state.novaCharge = 100;
+    tryActivateNova();
+    stepAuroraNovaState(state, 0.3);
+    syncNovaButton();
+  },
+});
+
 const loop = createLoop({
   fixedDt: CONSTANTS.FIXED_DT,
   maxFrameDt: CONSTANTS.MAX_FRAME_DT,
@@ -997,7 +1289,36 @@ const loop = createLoop({
     input.moveX = readMoveInput();
     input.dropHeld = keyDropHeld || pointerDropHeld;
 
-    const events = stepSimulation(state, input, dt);
+    const novaStep = stepAuroraNovaState(state, dt);
+    if (novaStep.ended) {
+      audio.handleEvents([{ type: 'AURORA_NOVA_END', burstBonus: novaStep.burstBonus }], state);
+      fx.stepFx([{ type: 'AURORA_NOVA_END', burstBonus: novaStep.burstBonus }], state, dt);
+    }
+    syncNovaButton();
+    syncBlessingOverlay(dt);
+    const simDt = state.blessingDraft && state.blessingDraft.active ? 0 : dt * (novaStep.timeScale || 1.0);
+    const ratchetStep = stepRatchetCharge(
+      ratchetState,
+      keyDropHeld || pointerDropHeld,
+      simDt,
+      state.inputState ? state.inputState.heavyCooldown : 0,
+    );
+    if (state.inputState) {
+      state.inputState.forgeWarn = Boolean(ratchetStep.forgeWarn);
+      state.inputState.ratchetTick = Boolean(ratchetStep.ratchetTick);
+      state.inputState.tuckPulse = ratchetStep.tuckPulse;
+    }
+    const bufferedEdge = stepInputBuffer(
+      inputBuffer,
+      simDt,
+      state.inputState ? state.inputState.dropCooldown : 0,
+      { x: state.sleigh.screenX, y: state.sleigh.y },
+    );
+    if (bufferedEdge.consumed && bufferedEdge.kind === 'press' && !input.dropPressed) {
+      input.dropPressed = true;
+    }
+    const events = stepSimulation(state, input, simDt);
+    stepKittyQuip(kittyQuipTracker, (state.elapsedSec || 0) * 1000);
     input.dropPressed = false;
     input.dropReleased = false;
     input.heavyInstant = false;
@@ -1008,12 +1329,6 @@ const loop = createLoop({
     }
     if (state.mode === 'PLAYING') {
       pbRecorder.record(state.elapsedSec, state.sleigh.screenX, state.sleigh.y, state.score, dt);
-      if (state.auroraWaveTimer > 0) {
-        state.auroraWaveTimer = Math.max(0, state.auroraWaveTimer - dt);
-      }
-      if (state.bellSwayTimer > 0) {
-        state.bellSwayTimer = Math.max(0, state.bellSwayTimer - dt);
-      }
       if (pondSkim.timer > 0) {
         pondSkim.timer = Math.max(0, pondSkim.timer - dt);
       }
@@ -1055,7 +1370,38 @@ const loop = createLoop({
       fx.stepFx(events, state, dt);
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
+        const quipNowMs = (state.elapsedSec || 0) * 1000;
+        if (ev.type === 'PERFECT_DROP') {
+          perfectStreak += 1;
+          if (perfectStreak >= 3) {
+            tryTriggerKittyQuip(kittyQuipTracker, 'PERFECT_STREAK', quipNowMs, getHudBusyFlags());
+          }
+        } else if (ev.type === 'LIFE_LOST' || ev.type === 'MISS') {
+          perfectStreak = 0;
+        } else if (ev.type === 'BELL_FIRST_CAPTURE' || ev.type === 'FINAL_LEAD_FLIP') {
+          tryTriggerKittyQuip(kittyQuipTracker, ev.type, quipNowMs, getHudBusyFlags());
+        } else if (ev.type === 'DAWN_COMPLETE') {
+          tryTriggerKittyQuip(kittyQuipTracker, 'DAWN_CLEAR', quipNowMs, getHudBusyFlags());
+        }
+        if (activeDailyErrand && !activeDailyErrand.consumed) {
+          evaluateDailyErrand(activeDailyErrand, {
+            bankShots: state.stats?.bankShots || 0,
+            maxCombo: state.stats?.maxCombo || state.combo || 0,
+            pondSkips: state.stats?.pondSkips || 0,
+            perfectDrops: state.perfectCount || 0,
+            bellsRung: state.stats?.bellsRung || 0,
+          });
+        }
         if (ev.type === 'GAME_OVER' || ev.type === 'DAWN_COMPLETE') {
+          if (activeDailyErrand) {
+            dailyErrandRemark = consumeDailyErrandRemark(activeDailyErrand, {
+              bankShots: state.stats?.bankShots || 0,
+              maxCombo: state.stats?.maxCombo || state.combo || 0,
+              pondSkips: state.stats?.pondSkips || 0,
+              perfectDrops: state.perfectCount || 0,
+              bellsRung: state.stats?.bellsRung || 0,
+            });
+          }
           saveBestScore(state.bestScore);
           if (dailyMode && !activeRoomCode) {
             saveDailyScore(getTodayUtcKey(), state.score);
@@ -1092,16 +1438,12 @@ const loop = createLoop({
           audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
           const res = chargeStarBridge(state, 1);
           if (res.novaTriggered) {
-            state.auroraWaveTimer = 2.6;
             audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
             fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
             roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
           }
         }
         // Co-op Gift-Echo rebound bounce & catch broadcast
-        if (ev.type === 'BELL_RING' || ev.type === 'BELL_BOUNCE' || ev.type === 'BELL_SHATTER') {
-          state.bellSwayTimer = 1.8;
-        }
         if (ev.type === 'ROOF_THUD' && ev.giftType === 'STANDARD_RED' && coopMode && activeRoomCode) {
           roomClient.sendEvent('ECHO_BOUNCE', ev.screenX, ev.y, 0, {
             screenX: ev.screenX,
@@ -1113,7 +1455,6 @@ const loop = createLoop({
         if (ev.type === 'ECHO_CATCH' && coopMode && activeRoomCode) {
           roomClient.sendEvent('ECHO_CATCH', ev.screenX, ev.y, ev.points || CONSTANTS.ECHO_CATCH_SCORE);
           if (ev.novaTriggered) {
-            state.auroraWaveTimer = 2.6;
             audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
             fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
             roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
@@ -1181,6 +1522,47 @@ const loop = createLoop({
       if (pbSample) ghostsToDraw = [pbSample];
     }
     renderFrame(ctx, state, fx, viewport, alpha, prediction, cameraArc, ghostsToDraw);
+    const renderNowMs = (state.elapsedSec || 0) * 1000;
+    if (state.mode === 'PLAYING' && isDailyErrandIntroVisible(activeDailyErrand, renderNowMs)) {
+      const rem = Math.max(0, activeDailyErrand.expiresAtMs - renderNowMs);
+      const fade = rem < 450 ? rem / 450 : 1;
+      const tx = (viewport.cssW || 1280) * 0.5;
+      const ty = 78;
+      ctx.save();
+      ctx.globalAlpha = fade * 0.92;
+      ctx.font = '600 15px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(20, 28, 48, 0.55)';
+      ctx.fillText(activeDailyErrand.goalText, tx + 1, ty + 1);
+      ctx.fillStyle = '#FFF3D1';
+      ctx.fillText(activeDailyErrand.goalText, tx, ty);
+      ctx.restore();
+    }
+    const hudFlags = getHudBusyFlags();
+    if (
+      state.mode === 'PLAYING'
+      && kittyQuipTracker.active
+      && !hudFlags.weatherBadgeActive
+      && !hudFlags.versusActive
+      && !hudFlags.puzzleHudActive
+    ) {
+      const q = kittyQuipTracker.active;
+      const rem = Math.max(0, q.expiresAtMs - renderNowMs);
+      const fade = rem < 300 ? rem / 300 : 1;
+      const sx = clamp((state.sleigh.screenX || 260) * (viewport.scale || 1), 64, (viewport.cssW || 1280) - 64);
+      const sy = Math.max(46, ((state.sleigh.y || 112) - (viewport.worldTopY || 0) - 34) * (viewport.scale || 1));
+      ctx.save();
+      ctx.globalAlpha = fade * 0.95;
+      ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(20, 28, 48, 0.65)';
+      ctx.fillText(q.text, sx + 1, sy + 1);
+      ctx.fillStyle = '#FFE8A3';
+      ctx.fillText(q.text, sx, sy);
+      ctx.restore();
+    }
   },
 });
 
@@ -1351,10 +1733,8 @@ window.__starlight = {
     state.pondSkim = pondSkim;
     return { hitX: px, timer: pondSkim.timer, sparkleCount: pondSkim.sparkles.length };
   },
-  triggerAuroraNovaForTest: (waveTimer = 1.65) => {
+  triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);
-    state.auroraWaveTimer = waveTimer;
-    state.bellSwayTimer = 1.4;
     audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
     fx.stepFx([{ type: 'AURORA_NOVA' }], state, 0.016);
     return opened;
@@ -1408,3 +1788,350 @@ window.__starlight = {
     updateHud();
   },
 };
+
+/* M25 Postcard Map Selector & Test Hooks */
+let selectedMapId = DEFAULT_MAP_ID;
+const mapSelectorEl = document.getElementById('map-selector');
+
+function renderMapSelector() {
+  if (!mapSelectorEl || !Array.isArray(MAP_ORDER)) return;
+  mapSelectorEl.innerHTML = '';
+  MAP_ORDER.forEach((id) => {
+    const spec = getMapSpec(id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'map-card' + (selectedMapId === id ? ' active' : '');
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', selectedMapId === id ? 'true' : 'false');
+    btn.innerHTML = `<span class="map-card-head"><span class="map-stamp-dot" style="background:${spec.accent}">${spec.stampChar}</span><span class="map-card-name">${spec.name}</span></span><span class="map-card-tag">${spec.tag}</span>`;
+    btn.addEventListener('click', () => {
+      selectedMapId = id;
+      applyMapRules(state, id);
+      renderMapSelector();
+    });
+    mapSelectorEl.appendChild(btn);
+  });
+}
+renderMapSelector();
+
+if (typeof window !== 'undefined') {
+  window.__STARLIGHT_M25__ = {
+    selectMap(id) {
+      selectedMapId = id;
+      applyMapRules(state, id);
+      renderMapSelector();
+      return state.mapId;
+    },
+    startPlaying() {
+      applyMapRules(state, selectedMapId);
+      const startBtn = document.getElementById('btn-start');
+      if (startBtn) startBtn.click();
+      applyMapRules(state, selectedMapId);
+      return state.mode;
+    },
+    spawnCrown() {
+      return spawnCrownChimney(state);
+    },
+    hitCrown(by = 'self', opts = { coopMode: true, isVersus: false }) {
+      return handleCrownHit(state, by, opts);
+    },
+    triggerRelayBell() {
+      return triggerRelaySaveBell(state);
+    },
+    ringRelayBell() {
+      return ringRelaySaveBell(state);
+    },
+    showPostcardWith({ mapId = 'LIGHTHOUSE_BAY', blessings = ['TWIN_BOUNCE', 'ICE_HAMMER', 'AURORA_BATTERY'], score = 2480 } = {}) {
+      selectedMapId = mapId;
+      state.mapId = mapId;
+      state.blessings = [...blessings];
+      state.score = score;
+      state.bestScore = Math.max(state.bestScore || 0, score);
+      state.dawnComplete = true;
+      state.mode = 'GAME_OVER';
+      if (typeof titleOverlay !== 'undefined' && titleOverlay) titleOverlay.classList.add('hidden');
+      if (typeof gameoverOverlay !== 'undefined' && gameoverOverlay) gameoverOverlay.classList.remove('hidden');
+      if (typeof refreshPostcardPreview === 'function') refreshPostcardPreview();
+      else if (typeof updatePostcardPreview === 'function') updatePostcardPreview();
+      return buildPostcardData(state, { mapId, blessings, dawnComplete: true });
+    },
+    getStateSummary() {
+      return {
+        mode: state.mode,
+        mapId: state.mapId,
+        weather: state.weatherEvent ? state.weatherEvent.id : null,
+        crownSharedMultTimer: state.crownSharedMultTimer || 0,
+        starBridgeArcTimer: state.starBridgeArcTimer || 0,
+      };
+    },
+  };
+}
+
+/* M26 Toy Gift Dial & Belltower Boss Hooks */
+const toyBtns = Array.from(document.querySelectorAll('#toy-dial .toy-btn'));
+function syncToyDialUI() {
+  const activeToy = state.selectedToy || state.nextGiftType;
+  const byType = TOY_WHEEL_ORDER.indexOf(activeToy);
+  const idx = byType >= 0 ? byType : (Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0);
+  state.toyWheelIndex = idx;
+  toyBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+}
+toyBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.getAttribute('data-toy') || 0);
+    selectToyGift(state, idx);
+    syncToyDialUI();
+  });
+});
+window.addEventListener('keydown', (e) => {
+  if (state.mode !== 'PLAYING') return;
+  if (state.blessingDraft && state.blessingDraft.active) return; // never conflict with blessing draft!
+  if (e.key === 'Shift' || e.key === 'Tab') {
+    if (e.key === 'Tab') e.preventDefault();
+    cycleToyGift(state, 1);
+    syncToyDialUI();
+  } else if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+    selectToyGift(state, Number(e.key) - 1);
+    syncToyDialUI();
+  }
+});
+syncToyDialUI();
+
+if (typeof window !== 'undefined') {
+  window.__STARLIGHT_M26__ = {
+    selectToy(idx) {
+      const t = selectToyGift(state, idx);
+      syncToyDialUI();
+      return t;
+    },
+    startBelltower(phase = 'SHIELD') {
+      const bt = startBelltowerBoss(state);
+      if (bt && phase === 'PENDULUM') {
+        bt.shieldsLeft = 0;
+        bt.phase = 'PENDULUM';
+        bt.pendulumAngle = 0.08;
+        bt.chimesRung = 1;
+      }
+      return state.belltower;
+    },
+    triggerHousePop() {
+      if (Array.isArray(state.houses)) {
+        state.houses.forEach((h) => { if (h) h.hearthPopTimer = 0.88; });
+      }
+      state.grazeFlashTimer = 0.30;
+    },
+    showBellringerPostcard() {
+      state.mapId = 'ALPINE_VALLEY';
+      state.blessings = ['TWIN_BOUNCE', 'ICE_HAMMER', 'AURORA_BATTERY'];
+      state.score = 4680;
+      state.bestScore = Math.max(state.bestScore || 0, 4680);
+      state.dawnComplete = true;
+      state.dawnBellringer = true;
+      state.mode = 'GAME_OVER';
+      if (typeof titleOverlay !== 'undefined' && titleOverlay) titleOverlay.classList.add('hidden');
+      if (typeof gameoverOverlay !== 'undefined' && gameoverOverlay) gameoverOverlay.classList.remove('hidden');
+      if (typeof refreshPostcardPreview === 'function') refreshPostcardPreview();
+      else if (typeof updatePostcardPreview === 'function') updatePostcardPreview();
+      return { dawnBellringer: state.dawnBellringer, score: state.score };
+    },
+  };
+}
+
+/* M27 Express Mail Rush Toggle & Conveyor Sync */
+let expressModeSelected = false;
+const btnExpressMode = document.getElementById('btn-express-mode');
+const expressModeLabel = document.getElementById('express-mode-label');
+const expressConveyorEl = document.getElementById('express-conveyor');
+const expressOrdersEl = document.getElementById('express-orders');
+const expressTimerEl = document.getElementById('express-timer');
+const expressMultEl = document.getElementById('express-mult');
+
+function renderExpressConveyor() {
+  if (!expressConveyorEl || !expressOrdersEl) return;
+  const em = state.expressMode;
+  if (state.mode !== 'PLAYING' || !em || !em.active) {
+    expressConveyorEl.classList.add('hidden');
+    return;
+  }
+  expressConveyorEl.classList.remove('hidden');
+  if (expressTimerEl) expressTimerEl.textContent = `${Math.ceil(em.timer)}s`;
+  if (expressMultEl) expressMultEl.textContent = `×${em.mult || 1}`;
+  expressOrdersEl.innerHTML = '';
+  (em.orders || []).forEach((o, i) => {
+    const sp = document.createElement('span');
+    sp.className = 'express-stamp' + (i === 0 ? ' front' : '');
+    sp.innerHTML = `<span>${o.glyph}</span><span>${o.label}</span>`;
+    expressOrdersEl.appendChild(sp);
+  });
+}
+
+if (btnExpressMode) {
+  btnExpressMode.addEventListener('click', () => {
+    expressModeSelected = !expressModeSelected;
+    btnExpressMode.setAttribute('aria-pressed', expressModeSelected ? 'true' : 'false');
+    if (expressModeLabel) expressModeLabel.textContent = expressModeSelected ? '急单' : '经典';
+  });
+}
+
+setInterval(renderExpressConveyor, 120);
+
+if (typeof window !== 'undefined') {
+  window.__STARLIGHT_M27__ = {
+    startExpress() {
+      expressModeSelected = true;
+      startExpressMode(state);
+      selectToyGift(state, 2); // PARACHUTE live preview!
+      syncToyDialUI();
+      renderExpressConveyor();
+      return state.expressMode;
+    },
+    zoomHit() {
+      state.camZoomTimer = 0.28;
+      if (state.belltower) state.belltower.ringFlash = 0.35;
+    },
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.__STARLIGHT_M28__ = {
+    spawnUpdraftWithParachute() {
+      selectToyGift(state, 2);
+      syncToyDialUI();
+      if (Array.isArray(state.chimneys) && state.chimneys[0]) {
+        const ch = state.chimneys.find((c) => c && !c.resolved && c.cx > state.camX + 120) || state.chimneys[0];
+        ch.isUpdraft = true;
+        ch.updraftPopped = false;
+      }
+      state.gifts.push({
+        id: 9991,
+        type: 'PARACHUTE',
+        x: state.camX + 340,
+        y: 260,
+        prevX: state.camX + 340,
+        prevY: 256,
+        vx: state.scrollSpeed,
+        vy: -80,
+        radius: 14,
+        alive: true,
+        rot: 0,
+      });
+    },
+    spawnRollingSnowball() {
+      selectToyGift(state, 3);
+      syncToyDialUI();
+      state.gifts.push({
+        id: 9992,
+        type: 'SNOWBALL',
+        x: state.camX + 520,
+        y: 470,
+        prevX: state.camX + 510,
+        prevY: 470,
+        vx: state.scrollSpeed + 220,
+        vy: 0,
+        radius: 28,
+        rolling: true,
+        alive: true,
+        rot: 0,
+      });
+    },
+    setRoseGoldDawnAndReindeer() {
+      state.dawnWarmthOverride = 0.92;
+      state.reindeerEchoTimer = 2.1;
+      state.combo = 7;
+    },
+    showPactPostcard() {
+      state.activePact = 'GALE_COURIER';
+      state.dawnBellringer = true;
+      state.dawnComplete = true;
+      state.mapId = 'LIGHTHOUSE_BAY';
+      state.blessings = ['TWIN_BOUNCE', 'ICE_HAMMER', 'AURORA_BATTERY'];
+      state.score = 6120;
+      state.bestScore = Math.max(state.bestScore || 0, 6120);
+      state.mode = 'GAME_OVER';
+      syncOverlays();
+      renderPuzzleHud();
+      if (typeof refreshPostcardPreview === 'function') refreshPostcardPreview();
+      else if (typeof updatePostcardPreview === 'function') updatePostcardPreview();
+    },
+  };
+}
+
+/* M29 Puzzle Drop HUD & Slingshot Hooks */
+const btnPuzzleMode = document.getElementById('btn-puzzle-mode');
+const puzzleHudEl = document.getElementById('puzzle-hud');
+const puzzleLevelEl = document.getElementById('puzzle-level');
+const puzzleNameEl = document.getElementById('puzzle-name');
+const puzzleAmmoEl = document.getElementById('puzzle-ammo');
+const btnPuzzleRewind = document.getElementById('btn-puzzle-rewind');
+const PUZZLE_GLYPHS = { STANDARD_RED: '◆', CANDY_BOUNCE: '↺', PARACHUTE: '☂', SNOWBALL: '❄' };
+
+function renderPuzzleHud() {
+  if (!puzzleHudEl) return;
+  const p = state.puzzle;
+  if (state.mode !== 'PLAYING' || !p || !p.active) {
+    puzzleHudEl.classList.add('hidden');
+    return;
+  }
+  puzzleHudEl.classList.remove('hidden');
+  if (puzzleLevelEl) puzzleLevelEl.textContent = `${p.levelId}/6`;
+  if (puzzleNameEl) puzzleNameEl.textContent = p.name;
+  if (puzzleAmmoEl) puzzleAmmoEl.textContent = (p.ammo || []).map((t) => PUZZLE_GLYPHS[t] || '◆').join(' ');
+  syncToyDialUI();
+}
+
+if (btnPuzzleMode) {
+  btnPuzzleMode.addEventListener('click', () => {
+    loadPuzzleLevel(state, 0);
+    syncOverlays();
+    renderPuzzleHud();
+    syncToyDialUI();
+  });
+}
+if (btnPuzzleRewind) {
+  btnPuzzleRewind.addEventListener('click', () => {
+    rewindPuzzleLevel(state);
+    syncOverlays();
+    renderPuzzleHud();
+    syncToyDialUI();
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.__STARLIGHT_M29__ = {
+    showSlingshotAim() {
+      selectToyGift(state, 1); // CANDY_BOUNCE
+      syncToyDialUI();
+      const pred = predictSlingshotArc(state, 'CANDY_BOUNCE', 270, -140, 48);
+      state.slingshotAim = {
+        active: true,
+        pullDx: -72,
+        pullDy: 46,
+        points: pred.points,
+        impactX: pred.impactX,
+        impactY: pred.impactY,
+      };
+    },
+    startPuzzle(idx = 0) {
+      loadPuzzleLevel(state, idx);
+      syncOverlays();
+      renderPuzzleHud();
+      syncToyDialUI();
+      return state.puzzle;
+    },
+    showCollectorPostcard() {
+      state.activePact = 'GALE_COURIER';
+      state.dawnBellringer = true;
+      state.puzzleMaster = true;
+      state.dawnComplete = true;
+      state.mapId = 'ALPINE_VALLEY';
+      state.blessings = ['TWIN_BOUNCE', 'ICE_HAMMER', 'AURORA_BATTERY'];
+      state.score = 7420;
+      state.bestScore = Math.max(state.bestScore || 0, 7420);
+      state.mode = 'GAME_OVER';
+      syncOverlays();
+      renderPuzzleHud();
+      if (typeof refreshPostcardPreview === 'function') refreshPostcardPreview();
+      else if (typeof updatePostcardPreview === 'function') updatePostcardPreview();
+    },
+  };
+}

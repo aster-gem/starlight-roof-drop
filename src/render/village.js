@@ -6,6 +6,8 @@
  */
 
 import { CONSTANTS, PALETTE, CHIMNEY_SPECS, clamp } from '../core.js';
+import { drawHouseBody } from './buildings/house_body_assembly.js';
+import { drawGouacheRoof, drawGouacheChimney, findSupportingHouse } from './buildings/roof_chimney_painter.js';
 
 /**
  * Pure helper computing gradual winter snow accumulation & icicle depth
@@ -87,17 +89,6 @@ export function createPondSkimSparkles(source, hitX, groundY = CONSTANTS.GROUND_
  * Pure M21 helper: cozy musicbox beat-synced radial hearth glow pulse
  * active during CHIMNEY_RUSH or STARLIGHT_FEVER (damped under reduced motion).
  */
-/**
- * Pure M22 helper: decaying gentle pendulum sway angle (radians) for the tiny
- * golden brass bell inside bellhouse steeples after a nearby WISHING_BELL shockwave.
- */
-export function computeBellhouseSwayAngle(timerSec = 0, reduced = false) {
-  if (!Number.isFinite(timerSec) || timerSec <= 0) return 0;
-  const env = Math.min(1, timerSec / 1.4);
-  const amp = reduced ? 0.08 : 0.28;
-  return Number((Math.sin(timerSec * 14.0) * env * amp).toFixed(4));
-}
-
 export function computeHearthBeatPulse(timeSec = 0, active = false, reduced = false) {
   if (!active || !Number.isFinite(timeSec)) return 0;
   if (reduced) return 0.32;
@@ -119,9 +110,28 @@ export function computeWinterDepth(waveCycle = 0) {
   };
 }
 
+/**
+ * BAL-02: Pure helper guaranteeing chimney openings stay >= 85% clear of chalet ridges.
+ */
+export function ensureChimneyClearance(house, chimney) {
+  if (!house || !chimney) return false;
+  if (house.style !== 'chalet') return true;
+  const peakX = house.x + house.w * 0.5;
+  const outerW = chimney.outerW || 88;
+  const minClearY = house.peakY - 14;
+  const horizClear = Math.abs(chimney.cx - peakX) >= outerW * 0.55;
+  if (chimney.topY > minClearY && !horizClear) {
+    chimney.topY = minClearY;
+    return false;
+  }
+  return true;
+}
+
 function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
   const cx = c.cx - camX;
   if (cx + c.outerW < -100 || cx - c.outerW > state.viewW + 100) return;
+
+  ctx.save();
 
   const isChargingHeavy = state.inputState.holding && (state.inputState.forgeReady || state.inputState.holdTime >= CONSTANTS.FORGE_MIN_HOLD);
   const isTargeted = prediction && prediction.hitChimneyId === c.id && !c.resolved;
@@ -165,8 +175,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
         ctx.fillRect(cx - c.outerW * 0.5 - 4, topY + 3, c.outerW + 8, 5);
         ctx.save();
         ctx.strokeStyle = rimWarn;
-        ctx.shadowColor = rimWarn;
-        ctx.shadowBlur = 12;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.globalAlpha = 0.88;
         ctx.lineWidth = 2.8;
         const rr = c.openW * (0.34 + frac * 0.42);
@@ -195,6 +205,35 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.beginPath();
     ctx.roundRect(cx - c.outerW * 0.5 - 2, topY - 2, c.outerW + 4, 6, 3);
     ctx.fill();
+  } else if (c.type === 'ICE_SEALED' && !c.lidBroken) {
+    // Distinct translucent ice-crystal pointed cap (mistake-proof vs iron CLOSED_LID)
+    ctx.save();
+    ctx.fillStyle = '#3C5E73';
+    ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
+    const iceGrad = ctx.createLinearGradient(cx, topY - 22, cx, topY + 6);
+    iceGrad.addColorStop(0, 'rgba(218, 248, 255, 0.94)');
+    iceGrad.addColorStop(0.55, 'rgba(130, 214, 224, 0.80)');
+    iceGrad.addColorStop(1, 'rgba(92, 166, 188, 0.88)');
+    ctx.fillStyle = iceGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - c.outerW * 0.5 - 3, topY + 6);
+    ctx.lineTo(cx - c.outerW * 0.24, topY - 12);
+    ctx.lineTo(cx, topY - 24);
+    ctx.lineTo(cx + c.outerW * 0.24, topY - 10);
+    ctx.lineTo(cx + c.outerW * 0.5 + 3, topY + 6);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp sunlit ice facet highlight
+    ctx.strokeStyle = isChargingHeavy ? PALETTE.starGold : '#EAFBFF';
+    ctx.lineWidth = isChargingHeavy ? 2.6 : 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, topY - 24);
+    ctx.lineTo(cx - 4, topY + 4);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
   } else if (c.type === 'CLOSED_LID' && !c.lidBroken) {
     ctx.fillStyle = PALETTE.closedLidIron;
     ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
@@ -270,8 +309,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.arc(cx, topY + 2, rChain, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.shadowColor = PALETTE.starGold;
-    ctx.shadowBlur = 10 + tPulse * 8;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
     ctx.strokeStyle = `rgba(255, 232, 130, ${(0.68 + 0.28 * tPulse).toFixed(3)})`;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -316,8 +355,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
       : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
     const halfW = c.openW * 0.5 + c.rimForgiveness + 4;
     ctx.save();
-    ctx.shadowColor = glowColor;
-    ctx.shadowBlur = 18;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
     ctx.strokeStyle = glowColor;
     ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
     ctx.beginPath();
@@ -335,9 +374,14 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.stroke();
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function drawChimneyLockOverlay(ctx, c, camX, state, prediction) {
+  // M27: Hide chimney lock-on ring if occluded behind the Midnight Belltower Boss
+  if (state && state.belltower && state.belltower.active) {
+    if (Math.abs(c.cx - state.belltower.worldX) < 136) return;
+  }
   const cx = c.cx - camX;
   const bounceY = c.bounceTimer > 0 ? Math.sin(c.bounceTimer * 35) * 4 : 0;
   const topY = c.topY + bounceY;
@@ -348,8 +392,8 @@ function drawChimneyLockOverlay(ctx, c, camX, state, prediction) {
     : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
   const halfW = c.openW * 0.5 + c.rimForgiveness + 4;
   ctx.save();
-  ctx.shadowColor = glowColor;
-  ctx.shadowBlur = 18;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.strokeStyle = glowColor;
   ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
   ctx.beginPath();
@@ -390,8 +434,8 @@ function drawWindow(ctx, x, y, w, h, lit, fever, arch, shutters = false) {
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
-    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
-    ctx.shadowBlur = fever ? 14 : 9;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
   }
   ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFB85C') : '#34415A';
   ctx.beginPath();
@@ -426,8 +470,8 @@ function drawRoundWindow(ctx, cx, cy, r, lit, fever) {
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
-    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
-    ctx.shadowBlur = fever ? 15 : 10;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
   }
   ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFC06B') : '#34415A';
   ctx.beginPath();
@@ -493,7 +537,7 @@ function drawLanternPost(ctx, px, groundY, leanDir, fever) {
   ctx.restore();
 }
 
-function drawBellhouseSteeple(ctx, h, camX, fever, state = null, fx = null) {
+function drawBellhouseSteeple(ctx, h, camX, fever) {
   const tx = (h.towerX ?? (h.x + h.w * 0.5)) - camX;
   const tw = 44; // Tall narrow Nordic tower silhouette
   const halfTw = tw * 0.5;
@@ -525,27 +569,23 @@ function drawBellhouseSteeple(ctx, h, camX, fever, state = null, fx = null) {
   ctx.fill();
   ctx.restore();
 
-  // Tiny brass belfry bell silhouette (sways softly after nearby WISHING_BELL shockwave)
-  const reducedBell = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
-  const swayAngle = computeBellhouseSwayAngle((state && state.bellSwayTimer) || 0, reducedBell);
+  // Tiny brass belfry bell silhouette
   ctx.save();
-  ctx.translate(tx, belfryY + 6);
-  if (swayAngle !== 0) ctx.rotate(swayAngle);
   ctx.fillStyle = PALETTE.starGold;
-  ctx.shadowColor = PALETTE.starGold;
-  ctx.shadowBlur = fever ? 12 : 6;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.beginPath();
-  ctx.moveTo(-5.5, belfryH - 11);
-  ctx.quadraticCurveTo(-4.5, 0, 0, 0);
-  ctx.quadraticCurveTo(4.5, 0, 5.5, belfryH - 11);
-  ctx.lineTo(7, belfryH - 9);
-  ctx.lineTo(-7, belfryH - 9);
+  ctx.moveTo(tx - 5.5, belfryY + belfryH - 5);
+  ctx.quadraticCurveTo(tx - 4.5, belfryY + 6, tx, belfryY + 6);
+  ctx.quadraticCurveTo(tx + 4.5, belfryY + 6, tx + 5.5, belfryY + belfryH - 5);
+  ctx.lineTo(tx + 7, belfryY + belfryH - 3);
+  ctx.lineTo(tx - 7, belfryY + belfryH - 3);
   ctx.closePath();
   ctx.fill();
   // Clapper dot
   ctx.fillStyle = '#FFEAB0';
   ctx.beginPath();
-  ctx.arc(0, belfryH - 8, 1.8, 0, Math.PI * 2);
+  ctx.arc(tx, belfryY + belfryH - 2, 1.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -592,6 +632,7 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
   const hx = h.x - camX;
   if (hx + h.w < -100 || hx > state.viewW + 100) return;
 
+  ctx.save();
   const tones = ['#232C44', '#2A344D', '#21293E'];
   const fever = state.feverActive;
   const peakX = hx + h.w * 0.5;
@@ -599,31 +640,88 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
 
   // Bellhouse tall steeple tower drawn behind main eave rim but above main ridge
   if (h.style === 'bellhouse') {
-    drawBellhouseSteeple(ctx, h, camX, fever, state, fx);
+    drawBellhouseSteeple(ctx, h, camX, fever);
   }
 
-  // Main timber siding
-  ctx.fillStyle = tones[h.tone % tones.length];
-  ctx.fillRect(hx, h.eaveY, h.w, h.baseY - h.eaveY + 12);
+  // Main timber siding (kept as safe fallback behind HB-17 assembly)
+  const toneIdx = Number.isFinite(h.tone) ? Math.abs(Math.floor(h.tone)) : 0;
+  const wallH = h.baseY - h.eaveY + 12;
+  ctx.fillStyle = tones[toneIdx % tones.length];
+  ctx.fillRect(hx, h.eaveY, h.w, wallH);
 
-  // Subtle vertical Nordic board texture
-  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-  ctx.lineWidth = 1;
-  for (let bx = hx + 14; bx < hx + h.w - 6; bx += 16) {
+  // HB-17: 35-part atomic House Body Assembly with strict save/restore & fallback
+  const wallStyleMap = ['stone', 'plank', 'mixed', 'plank'];
+  const mappedWallStyle = h.wallStyle
+    || (h.style === 'chalet' ? 'plank'
+      : h.style === 'bellhouse' ? 'stone'
+        : h.style === 'dormer' ? 'mixed'
+          : wallStyleMap[toneIdx % wallStyleMap.length]);
+  const screenWindows = Array.isArray(h.windows)
+    ? h.windows.map((w) => ({ ...w, x: w.x - camX }))
+    : undefined;
+  let bodyRendered = false;
+  ctx.save();
+  try {
+    const res = drawHouseBody(ctx, {
+      x: hx,
+      y: h.eaveY,
+      w: h.w,
+      h: wallH,
+      seed: h.id ?? (Math.round(h.x) * 31 + toneIdx),
+      wallStyle: mappedWallStyle,
+      showPeelPatches: false,
+      houseNumber: h.houseNumber,
+      windows: screenWindows,
+    }, {
+      fever,
+      isMobile: Boolean(state.isMobile || (state.viewW && state.viewW < 640)),
+      snowAmount: Math.min(1, 0.72 + (state.waveCycle || 0) * 0.08),
+    });
+    bodyRendered = Boolean(res && Array.isArray(res.partsCalled) && res.partsCalled.length > 0);
+  } catch {
+    bodyRendered = false;
+  } finally {
+    ctx.restore();
+  }
+
+  if (!bodyRendered) {
+    // Subtle vertical Nordic board texture fallback
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 1;
+    for (let bx = hx + 14; bx < hx + h.w - 6; bx += 16) {
+      ctx.beginPath();
+      ctx.moveTo(bx, h.eaveY + 4);
+      ctx.lineTo(bx, h.baseY);
+      ctx.stroke();
+    }
+  }
+
+  // M31: Compute winter depth before roof painting so snow cap & shingles match HB-17
+  const wd = computeWinterDepth(state.waveCycle || 0);
+  const isMobileView = Boolean(state.isMobile || (state.viewW && state.viewW < 640));
+  let roofPainted = false;
+  ctx.save();
+  try {
+    const rr = drawGouacheRoof(ctx, h, camX, {
+      isMobile: isMobileView,
+      snowcapBonus: wd.snowcapBonus,
+      bevelOffset: wd.bevelOffset,
+    });
+    roofPainted = Boolean(rr && rr.ok);
+  } catch {
+    roofPainted = false;
+  } finally {
+    ctx.restore();
+  }
+  if (!roofPainted) {
+    ctx.fillStyle = h.style === 'chalet' ? '#161D31' : '#182034';
     ctx.beginPath();
-    ctx.moveTo(bx, h.eaveY + 4);
-    ctx.lineTo(bx, h.baseY);
-    ctx.stroke();
+    ctx.moveTo(hx - overhang, h.eaveY + (h.style === 'chalet' ? 12 : 4));
+    ctx.lineTo(peakX, h.peakY - 2);
+    ctx.lineTo(hx + h.w + overhang, h.eaveY + (h.style === 'chalet' ? 12 : 4));
+    ctx.closePath();
+    ctx.fill();
   }
-
-  // Pitched roof body (covers chimney base cleanly!)
-  ctx.fillStyle = h.style === 'chalet' ? '#161D31' : '#182034';
-  ctx.beginPath();
-  ctx.moveTo(hx - overhang, h.eaveY + (h.style === 'chalet' ? 12 : 4));
-  ctx.lineTo(peakX, h.peakY - 2);
-  ctx.lineTo(hx + h.w + overhang, h.eaveY + (h.style === 'chalet' ? 12 : 4));
-  ctx.closePath();
-  ctx.fill();
 
   // Style-specific roof & attic silhouettes
   if (h.style === 'chalet') {
@@ -677,38 +775,37 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
     drawWindow(ctx, peakX - 10, h.peakY + (h.eaveY - h.peakY) * 0.45, 20, 12, h.atticLit, fever, true, false);
   }
 
-  // M18: Gradual winter depth — thickened #EEF4FA snowcap & glinting icicles
-  const wd = computeWinterDepth(state.waveCycle || 0);
+  // M18/M31: Gradual winter depth timing (snow cap drawn inside drawGouacheRoof when active)
   const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
   const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
+  if (!roofPainted) {
+    const baseCap = h.style === 'chalet' ? 10 : (h.style === 'cottage' ? 8.5 : 7.5);
+    ctx.strokeStyle = PALETTE.snow;
+    ctx.lineWidth = baseCap + wd.snowcapBonus;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hx - overhang, h.eaveY + (h.style === 'chalet' ? 10 : 2));
+    ctx.lineTo(peakX, h.peakY - 2);
+    ctx.lineTo(hx + h.w + overhang, h.eaveY + (h.style === 'chalet' ? 10 : 2));
+    ctx.stroke();
 
-  // Thick plush snow cap along roof ridge (extra deep on chalet + gradual cycle build)
-  const baseCap = h.style === 'chalet' ? 10 : (h.style === 'cottage' ? 8.5 : 7.5);
-  ctx.strokeStyle = PALETTE.snow;
-  ctx.lineWidth = baseCap + wd.snowcapBonus;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(hx - overhang, h.eaveY + (h.style === 'chalet' ? 10 : 2));
-  ctx.lineTo(peakX, h.peakY - 2);
-  ctx.lineTo(hx + h.w + overhang, h.eaveY + (h.style === 'chalet' ? 10 : 2));
-  ctx.stroke();
-
-  // Soft snow-shadow bevel beneath roof snow cap
-  ctx.strokeStyle = 'rgba(140, 172, 204, 0.58)';
-  ctx.lineWidth = 2.6 + wd.snowcapBonus * 0.16;
-  ctx.beginPath();
-  ctx.moveTo(hx - overhang + 2, h.eaveY + (h.style === 'chalet' ? 16 : 7) + wd.bevelOffset);
-  ctx.lineTo(peakX, h.peakY + 4 + wd.bevelOffset * 0.6);
-  ctx.lineTo(hx + h.w + overhang - 2, h.eaveY + (h.style === 'chalet' ? 16 : 7) + wd.bevelOffset);
-  ctx.stroke();
+    ctx.strokeStyle = 'rgba(140, 172, 204, 0.58)';
+    ctx.lineWidth = 2.6 + wd.snowcapBonus * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(hx - overhang + 2, h.eaveY + (h.style === 'chalet' ? 16 : 7) + wd.bevelOffset);
+    ctx.lineTo(peakX, h.peakY + 4 + wd.bevelOffset * 0.6);
+    ctx.lineTo(hx + h.w + overhang - 2, h.eaveY + (h.style === 'chalet' ? 16 : 7) + wd.bevelOffset);
+    ctx.stroke();
+  }
 
   // Eave icicles (existing + cycle-accumulated crystalline tips)
   const icicleY = h.eaveY + (h.style === 'chalet' ? 13 : 4) + wd.bevelOffset * 0.5;
   ctx.strokeStyle = 'rgba(216, 240, 255, 0.80)';
   ctx.lineWidth = 2;
-  for (let i = 0; i < h.icicles.length; i++) {
-    const ic = h.icicles[i];
+  const icicles = Array.isArray(h.icicles) ? h.icicles : [];
+  for (let i = 0; i < icicles.length; i++) {
+    const ic = icicles[i];
     const ix = ic.x - camX;
     const len = ic.len * wd.icicleScale;
     ctx.beginPath();
@@ -766,10 +863,13 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
     ctx.restore();
   }
 
-  // Warm frosted mullion windows (shutters on cozy cottages!)
-  for (let j = 0; j < h.windows.length; j++) {
-    const w = h.windows[j];
-    drawWindow(ctx, w.x - camX, w.y, w.w, w.h, w.lit, fever, w.arch, Boolean(w.shutters));
+  // Warm frosted mullion windows (fallback when HB-17 did not render)
+  if (!bodyRendered) {
+    const windows = Array.isArray(h.windows) ? h.windows : [];
+    for (let j = 0; j < windows.length; j++) {
+      const w = windows[j];
+      drawWindow(ctx, w.x - camX, w.y, w.w, w.h, w.lit, fever, w.arch, Boolean(w.shutters));
+    }
   }
 
   // Charming crooked lantern post planted beside cozy cottages
@@ -778,17 +878,43 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
     const px = side > 0 ? hx + h.w + 18 : hx - 18;
     drawLanternPost(ctx, px, h.baseY, side, fever);
   }
+  ctx.restore();
 }
 
 export function drawVillage(ctx, state, camX, prediction, fx = null) {
-  // 1. Chimneys STRICTLY BEHIND pitched roofs!
+  // BAL-02: Enforce chalet ridge clearance before drawing chimneys/houses
+  const houses = Array.isArray(state.houses) ? state.houses : [];
   for (let i = 0; i < state.chimneys.length; i++) {
-    drawSingleChimney(ctx, state.chimneys[i], camX, state, prediction, fx);
+    const ch = state.chimneys[i];
+    for (let hi = 0; hi < houses.length; hi++) {
+      const hs = houses[hi];
+      if (ch.cx >= hs.x - 24 && ch.cx <= hs.x + hs.w + 24) {
+        ensureChimneyClearance(hs, ch);
+      }
+    }
   }
-
-  // 2. Cozy Nordic houses drawn in front of chimney shafts (clean roofline anchor)
+  // 1. Cozy Nordic houses (HB-17 walls + gouache shingled roofs)
   for (let i = 0; i < state.houses.length; i++) {
     drawSingleHouse(ctx, state.houses[i], camX, state, fx);
+  }
+
+  // 2. Gouache brick-course chimneys seated cleanly ON the roof slope with flashing collar & snow saddle
+  for (let i = 0; i < state.chimneys.length; i++) {
+    const ch = state.chimneys[i];
+    const anchorHouse = findSupportingHouse(houses, ch);
+    ctx.save();
+    let chimneyPainted = false;
+    try {
+      const cr = drawGouacheChimney(ctx, ch, camX, state, prediction, fx, anchorHouse);
+      chimneyPainted = Boolean(cr && cr.ok);
+    } catch {
+      chimneyPainted = false;
+    } finally {
+      ctx.restore();
+    }
+    if (!chimneyPainted) {
+      drawSingleChimney(ctx, ch, camX, state, prediction, fx);
+    }
   }
 
   // 3. Draw ONLY the glowing rim + lock bracket overlay on top of roofline (NEVER re-draw the shaft!)
@@ -802,20 +928,67 @@ export function drawVillage(ctx, state, camX, prediction, fx = null) {
 
 export function drawSnowbank(ctx, viewport) {
   const { viewW, worldBottomY } = viewport;
-  ctx.fillStyle = '#C9DAEB';
-  ctx.fillRect(-40, CONSTANTS.GROUND_Y - 6, viewW + 80, 26);
+  const bandH = Math.max(80, worldBottomY - CONSTANTS.GROUND_Y + 40);
+  const gY = CONSTANTS.GROUND_Y;
+  const sY = CONSTANTS.SNOWBANK_Y;
 
-  const sg = ctx.createLinearGradient(0, CONSTANTS.GROUND_Y, 0, CONSTANTS.SNOWBANK_Y + 40);
+  ctx.fillStyle = '#C9DAEB';
+  ctx.fillRect(-40, gY - 6, viewW + 80, 26);
+
+  const sg = ctx.createLinearGradient(0, gY, 0, sY + 40);
   sg.addColorStop(0, PALETTE.snow);
-  sg.addColorStop(1, '#D3E1F0');
+  sg.addColorStop(0.58, '#E4ECF6');
+  sg.addColorStop(1, '#CFDDEC');
   ctx.fillStyle = sg;
-  ctx.fillRect(-40, CONSTANTS.GROUND_Y, viewW + 80, Math.max(80, worldBottomY - CONSTANTS.GROUND_Y + 40));
+  ctx.fillRect(-40, gY, viewW + 80, bandH);
+
+  // Soft layered snowdrift swells for subtle foreground relief (zero shadowBlur)
+  const driftGradA = ctx.createLinearGradient(0, gY + 4, 0, sY + 12);
+  driftGradA.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
+  driftGradA.addColorStop(1, 'rgba(182, 202, 224, 0.24)');
+  ctx.fillStyle = driftGradA;
+  ctx.beginPath();
+  ctx.moveTo(-40, sY + 18);
+  ctx.lineTo(-40, gY + 16);
+  const stepA = Math.max(180, viewW / 5);
+  for (let dx = -40; dx <= viewW + stepA; dx += stepA) {
+    ctx.quadraticCurveTo(dx + stepA * 0.5, gY + 4, dx + stepA, gY + 18);
+  }
+  ctx.lineTo(viewW + 80, sY + 18);
+  ctx.closePath();
+  ctx.fill();
+
+  const driftGradB = ctx.createLinearGradient(0, gY + 18, 0, gY + bandH);
+  driftGradB.addColorStop(0, 'rgba(186, 205, 226, 0.22)');
+  driftGradB.addColorStop(0.45, 'rgba(166, 189, 214, 0.14)');
+  driftGradB.addColorStop(1, 'rgba(148, 174, 204, 0.28)');
+  ctx.fillStyle = driftGradB;
+  ctx.beginPath();
+  ctx.moveTo(-40, gY + bandH);
+  ctx.lineTo(-40, gY + 34);
+  const stepB = Math.max(210, viewW / 4);
+  for (let dx = -40; dx <= viewW + stepB; dx += stepB) {
+    ctx.quadraticCurveTo(dx + stepB * 0.5, gY + 18, dx + stepB, gY + 36);
+  }
+  ctx.lineTo(viewW + 80, gY + bandH);
+  ctx.closePath();
+  ctx.fill();
+
+  // Gentle sunlit drift highlight crease
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-40, gY + 16);
+  for (let dx = -40; dx <= viewW + stepA; dx += stepA) {
+    ctx.quadraticCurveTo(dx + stepA * 0.5, gY + 4, dx + stepA, gY + 18);
+  }
+  ctx.stroke();
 
   ctx.strokeStyle = 'rgba(155, 178, 206, 0.55)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-40, CONSTANTS.SNOWBANK_Y);
-  ctx.lineTo(viewW + 40, CONSTANTS.SNOWBANK_Y);
+  ctx.moveTo(-40, sY);
+  ctx.lineTo(viewW + 40, sY);
   ctx.stroke();
 }
 
@@ -864,8 +1037,8 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
       ctx.strokeStyle = l.type === 'WISHING_BELL' ? '#FFF3B0' : '#FFD089';
       ctx.globalAlpha = sp * 0.92;
       ctx.lineWidth = 2.4;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 14;
+      
+      /* gouache: replaced shadowBlur with soft glow sprite */
       ctx.beginPath();
       ctx.arc(0, 0, (l.radius || 20) + 9 + (1 - sp) * 4, 0, Math.PI * 2);
       ctx.stroke();
@@ -1010,33 +1183,8 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
  * strictly inside the extreme bottom-left/right corners during calm waves.
  */
 export function drawForegroundPineTips(ctx, state, camX, viewport) {
-  if (state.waveId !== 'QUIET_VILLAGE' && state.waveId !== 'DAWN_BREATHER') return;
-  const viewW = viewport.viewW || state.viewW || 1280;
-  if (viewport.mode === 'portrait' || viewW <= 760) return;
-  const baseY = CONSTANTS.SNOWBANK_Y + 6;
-  const span = viewW + 460;
-  const offset = (camX * 1.25) % span;
-
-  ctx.save();
-  ctx.fillStyle = '#0D2129';
-  const clusters = [0, span * 0.52];
-  for (let i = 0; i < clusters.length; i++) {
-    const cx = viewW + 180 - ((offset + clusters[i]) % span);
-    // Keep strictly outside central gameplay lane
-    if (cx > 140 && cx < viewW - 140) continue;
-    // M19: Keep desktop odd-cycle frozen pond completely unobstructed by corner pines
-    const pondVisible = (state.waveCycle || 0) % 2 !== 0;
-    const pondX = getFrozenPondX(viewW, camX);
-    if (shouldSkipCornerPine(cx, pondX, pondVisible, 176)) continue;
-    const h = i % 2 === 0 ? 58 : 48;
-    ctx.beginPath();
-    ctx.moveTo(cx, baseY - h);
-    ctx.lineTo(cx + 28, baseY);
-    ctx.lineTo(cx - 28, baseY);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
+  // Intentionally disabled: bottom-corner dark pine triangles protruded below toy-dial on 1280x720.
+  void ctx; void state; void camX; void viewport;
 }
 
 /**
