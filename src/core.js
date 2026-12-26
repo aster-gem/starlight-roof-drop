@@ -29,13 +29,14 @@ export const CONSTANTS = {
   VY0: 25,
   AIR_DRAG: 0.12,
 
-  // Input timing (Critic Round 2 crisp fixes)
-  DROP_COOLDOWN: 0.16,
-  FORGE_MIN_HOLD: 0.15,
-  FORGE_FULL_HOLD: 0.24,
-  FORGE_WARN_START: 1.1,
-  FORGE_MAX_HOLD: 1.5,
-  INPUT_BUFFER_SEC: 0.10,
+  // Input timing (BAL-06 charge threshold & cooldown balance)
+  DROP_COOLDOWN: 0.42,
+  HEAVY_COOLDOWN: 2.0,
+  FORGE_MIN_HOLD: 0.62,
+  FORGE_FULL_HOLD: 0.78,
+  FORGE_WARN_START: 1.2,
+  FORGE_MAX_HOLD: 1.6,
+  INPUT_BUFFER_SEC: 0.08, // Round 14: intentionally tightened from 0.10s to 0.08s (80ms)
 
   // Gameplay rules
   MAX_LIVES: 3,
@@ -51,7 +52,7 @@ export const CONSTANTS = {
   CHARGE_DROP_VY0: 320,
   BANK_SHOT_BONUS: 80,
   BANK_SHOT_FLAT_BONUS: 40,
-  BANK_SHOT_MAX_DX: 190,
+  BANK_SHOT_MAX_DX: 160,
   POND_SKIP_BONUS: 45,
   POND_SKIP_MAX: 2,
   NOVA_CHARGE_MAX: 100,
@@ -95,7 +96,7 @@ export const CONSTANTS = {
   SCROLL_TAU: 90,
 
   // Portrait touch dock fraction
-  PORTRAIT_DOCK_FRACTION: 0.26,
+  PORTRAIT_DOCK_FRACTION: 0.17,
 
   // Verlet scarf
   SCARF_NODES: 8,
@@ -150,6 +151,35 @@ export const GIFT_SPECS = {
     color: '#F2B830',
     ribbon: '#FFF3C4',
   },
+  CANDY_BOUNCE: {
+    type: 'CANDY_BOUNCE',
+    radius: 13,
+    gravity: 780,
+    windSens: 0.9,
+    scoreMult: 1.25,
+    maxBounces: 2,
+    color: '#C93B4B',
+    ribbon: '#FFF5DC',
+  },
+  PARACHUTE: {
+    type: 'PARACHUTE',
+    radius: 14,
+    gravity: 275, // ~1/3 normal gravity
+    windSens: 2.15, // double wind drift
+    scoreMult: 1.2,
+    color: '#6BCFC4',
+    ribbon: '#FFE6A7',
+  },
+  SNOWBALL: {
+    type: 'SNOWBALL',
+    radius: 15,
+    gravity: 860,
+    windSens: 0.45,
+    scoreMult: 1.35,
+    maxRadius: 34,
+    color: '#F3EDE2',
+    ribbon: '#9CE3EE',
+  },
   STAR_ORNAMENT: {
     type: 'STAR_ORNAMENT',
     radius: 12,
@@ -160,6 +190,31 @@ export const GIFT_SPECS = {
     ribbon: '#FFE066',
   },
 };
+
+export const TOY_WHEEL_ORDER = ['STANDARD_RED', 'CANDY_BOUNCE', 'PARACHUTE', 'SNOWBALL'];
+export const TOY_WHEEL_META = {
+  STANDARD_RED: { id: 'STANDARD_RED', glyph: '◆', label: '重锤', color: '#FFA947' },
+  CANDY_BOUNCE: { id: 'CANDY_BOUNCE', glyph: '↺', label: '拐杖糖', color: '#C93B4B' },
+  PARACHUTE: { id: 'PARACHUTE', glyph: '☂', label: '降落伞', color: '#6BCFC4' },
+  SNOWBALL: { id: 'SNOWBALL', glyph: '❄', label: '雪球', color: '#F3EDE2' },
+};
+
+export function selectToyGift(state, index = 0) {
+  if (!state) return 'STANDARD_RED';
+  const safe = ((Math.floor(index) % TOY_WHEEL_ORDER.length) + TOY_WHEEL_ORDER.length) % TOY_WHEEL_ORDER.length;
+  const next = TOY_WHEEL_ORDER[safe];
+  state.toyWheelIndex = safe;
+  state.selectedToy = next;
+  if (state.nextGiftType !== 'STAR_ORNAMENT') {
+    state.nextGiftType = next;
+  }
+  return next;
+}
+
+export function cycleToyGift(state, dir = 1) {
+  const cur = Number.isFinite(state && state.toyWheelIndex) ? state.toyWheelIndex : 0;
+  return selectToyGift(state, cur + dir);
+}
 
 export const CHIMNEY_SPECS = {
   STANDARD: {
@@ -684,6 +739,7 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
       forgeReady: false,
       forgeWarn: false,
       cooldown: 0,
+      heavyCooldown: 0,
       bufferTimer: 0,
       bufferHeavy: false,
       autoFiredThisHold: false,
@@ -692,6 +748,8 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
 
     // Equipped next gift
     nextGiftType: 'STANDARD_RED',
+    selectedToy: 'STANDARD_RED',
+    toyWheelIndex: 0,
     starPending: false,
     dropCount: 0,
 
@@ -803,12 +861,15 @@ export function resetRunState(state, seed = null) {
   state.inputState.forgeReady = false;
   state.inputState.forgeWarn = false;
   state.inputState.cooldown = 0;
+  state.inputState.heavyCooldown = 0;
   state.inputState.bufferTimer = 0;
   state.inputState.bufferHeavy = false;
   state.inputState.autoFiredThisHold = false;
   state.inputState.prevDropHeld = false;
 
   state.nextGiftType = 'STANDARD_RED';
+  state.selectedToy = 'STANDARD_RED';
+  state.toyWheelIndex = 0;
   state.starPending = false;
   state.dropCount = 0;
 

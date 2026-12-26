@@ -3,6 +3,7 @@ import { hasBlessing } from './blessings.js';
 import { getMapSpec } from './maps.js';
 import { resolveExpressOrder } from './express_mode.js';
 import { CROWN_SHARED_MULT, handleCrownHit } from './coop_events.js';
+import { applyPhysicsHitstop } from './feel/hitstop_tiers.js';
 /**
  * src/world/physics.js — Exact gift trajectory prediction, camera-space guide arc,
  * gift spawning, collisions, scoring, and flying lid debris.
@@ -384,7 +385,7 @@ export function updateGiftsAndCollisions(state, dt) {
               state.score += pts;
               ensureStats(state).bellsRung += 1;
               if (state.score > state.bestScore) state.bestScore = state.score;
-              state.hitstopTimer = CONSTANTS.HITSTOP_BELL_SHATTER || 0.035;
+              applyPhysicsHitstop(state, 'bell_shatter');
               // CHIMNEY_RUSH: hitting a bell boosts nearby open chimneys into golden chain bonus!
               if (state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH') {
                 const dur = CONSTANTS.CHIMNEY_CHAIN_DURATION || 4.5;
@@ -484,7 +485,7 @@ export function updateGiftsAndCollisions(state, dt) {
               const novaMult = hasBlessing(state, 'AURORA_BATTERY') ? 1.5 : 1.0;
               addNovaCharge(state, Math.round(25 * novaMult));
               const cracked = crackAdjacentLid(state, c, hasBlessing(state, 'ICE_HAMMER') ? 480 : 360);
-              state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_CHARGE_SLAM || 0.045);
+              applyPhysicsHitstop(state, 'heavy');
               pushEvent(state, 'ICE_SHATTER', { x: c.cx, y: c.topY, points: pts, crackedNeighbor: Boolean(cracked) });
               g.alive = false;
               hitSomething = true;
@@ -528,7 +529,7 @@ export function updateGiftsAndCollisions(state, dt) {
               const pts = Math.round(CHIMNEY_SPECS.CLOSED_LID.shatterScore * getScoreMultiplier(state)) + wbLid;
               state.score += pts;
               if (state.score > state.bestScore) state.bestScore = state.score;
-              state.hitstopTimer = CONSTANTS.HITSTOP_SHATTER;
+              applyPhysicsHitstop(state, 'shatter');
 
               if (state.debris.length >= 32) state.debris.shift();
               state.debris.push({
@@ -607,10 +608,10 @@ export function updateGiftsAndCollisions(state, dt) {
           addNovaCharge(state, Math.round((isPerfect ? 20 : (g.bankShot ? 24 : 12)) * nMult));
           if (state.novaState && state.novaState.phase === 'ACTIVE') state.novaState.burstScore += Math.round(pts * 0.5);
           if (g.bankShot) {
-            state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_BANK_SHOT || 0.032);
+            applyPhysicsHitstop(state, 'medium');
             pushEvent(state, 'BANK_SHOT', { x: c.cx, y: c.topY, points: bankBonus, chalet: g.bankRoofStyle === 'chalet' });
           } else if (g.chargeDrop) {
-            state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_CHARGE_SLAM || 0.045);
+            applyPhysicsHitstop(state, 'heavy');
             pushEvent(state, 'CHARGE_SLAM', { x: c.cx, y: c.topY, points: pts });
           }
           state.score += pts;
@@ -759,7 +760,7 @@ export function updateGiftsAndCollisions(state, dt) {
       }
       g.alive = false;
       if (g.chargeDrop) {
-        state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_CHARGE_SLAM || 0.045);
+        applyPhysicsHitstop(state, 'heavy');
         pushEvent(state, 'CHARGE_SLAM', { x: g.x, y: roofY, points: 0 });
       }
       if (g.type === 'STAR_ORNAMENT') {

@@ -9,10 +9,14 @@
  */
 
 import { addNovaCharge } from '../core.js';
+import { HITSTOP_TIERS, FLIPPED_HITSTOP_MAX_MS, triggerAuthoritativeHitstop } from './feel/hitstop_tiers.js';
 
 export const BELLTOWER_DURATION_SEC = 25.0;
 export const BELLTOWER_CHIMES_NEEDED = 3;
 export const BELLTOWER_PENDULUM_HIT_WINDOW = 0.30; // radians from center (0)
+export const BELLTOWER_FLIP_ANIM_MAX_MS = 160; // R13-T09 hard cap for local flip animation
+export const BELLTOWER_LOCAL_BOUNCE_MAX_PX = 4; // R13-T09 strictly local tower bounce cap
+export const BELLTOWER_RING_MAX_PADDING_PX = 18; // R13-T09 compact halo padding around body
 
 export function startBelltowerBoss(state) {
   if (!state) return null;
@@ -188,4 +192,138 @@ export function checkPendulumGraze(state, x, y) {
     return true;
   }
   return false;
+}
+
+/**
+ * R13-T09: Create local-only Belltower FLIPPED feedback state.
+ * Zero defender screen shake, zero global camera drop, zero global clock freeze.
+ */
+export function createBelltowerFlipFeedback() {
+  return {
+    active: false,
+    ownerId: null,
+    ownerColor: null,
+    durationMs: BELLTOWER_FLIP_ANIM_MAX_MS,
+    remainingMs: 0,
+    localOffsetY: 0,
+    ringRadiusPx: 0,
+    ringMaxRadiusPx: 54,
+    ringAlpha: 0,
+    hitstopMs: Math.min(HITSTOP_TIERS.FLIPPED.durationMs, FLIPPED_HITSTOP_MAX_MS),
+    screenShake: 0,
+    cameraDrop: 0,
+    freezesGlobalClock: false,
+    scope: 'local',
+  };
+}
+
+/**
+ * R13-T09: Trigger local-only Belltower flip animation & compact gold ring.
+ * Requires authoritative confirmation (`confirmed === true`).
+ */
+export function triggerBelltowerFlipFeedback(
+  bt,
+  {
+    newOwnerId = null,
+    newOwnerColor = '#E5B243',
+    nowMs = 0,
+    confirmed = true,
+    hitstopState = null,
+    bodyHalfWidth = 36,
+  } = {},
+) {
+  if (!confirmed || !bt || typeof bt !== 'object') {
+    return { triggered: false, reason: !confirmed ? 'unconfirmed' : 'invalid_belltower', scope: 'local' };
+  }
+  const safeBodyHalfW = Number.isFinite(bodyHalfWidth) && bodyHalfWidth > 0 ? bodyHalfWidth : 36;
+  const maxRingR = safeBodyHalfW + BELLTOWER_RING_MAX_PADDING_PX;
+
+  const flip = bt.flipFeedback && typeof bt.flipFeedback === 'object'
+    ? bt.flipFeedback
+    : createBelltowerFlipFeedback();
+
+  flip.active = true;
+  flip.ownerId = newOwnerId;
+  flip.ownerColor = newOwnerColor;
+  flip.durationMs = BELLTOWER_FLIP_ANIM_MAX_MS;
+  flip.remainingMs = BELLTOWER_FLIP_ANIM_MAX_MS;
+  flip.localOffsetY = 0;
+  flip.ringMaxRadiusPx = maxRingR;
+  flip.ringRadiusPx = safeBodyHalfW;
+  flip.ringAlpha = 0.72;
+  flip.hitstopMs = Math.min(HITSTOP_TIERS.FLIPPED.durationMs, FLIPPED_HITSTOP_MAX_MS);
+  flip.screenShake = 0;
+  flip.cameraDrop = 0;
+  flip.freezesGlobalClock = false;
+  flip.scope = 'local';
+  bt.flipFeedback = flip;
+
+  let hitstopResult = null;
+  if (hitstopState && typeof hitstopState === 'object') {
+    hitstopResult = triggerAuthoritativeHitstop(hitstopState, 'FLIPPED', {
+      confirmed: true,
+      nowMs,
+    });
+  }
+
+  return {
+    triggered: true,
+    durationMs: flip.durationMs,
+    hitstopMs: flip.hitstopMs,
+    maxBouncePx: BELLTOWER_LOCAL_BOUNCE_MAX_PX,
+    ringMaxRadiusPx: maxRingR,
+    screenShake: 0,
+    cameraDrop: 0,
+    freezesGlobalClock: false,
+    scope: 'local',
+    hitstopResult,
+  };
+}
+
+/**
+ * R13-T09: Step local-only Belltower flip feedback without touching global camera or clock.
+ */
+export function stepBelltowerFlipFeedback(flip, dtSec) {
+  if (!flip || typeof flip !== 'object' || !flip.active) {
+    return {
+      active: false,
+      progress: 1,
+      localOffsetY: 0,
+      ringRadiusPx: 0,
+      ringAlpha: 0,
+      screenShake: 0,
+      cameraDrop: 0,
+      freezesGlobalClock: false,
+      scope: 'local',
+    };
+  }
+  const stepMs = Number.isFinite(dtSec) && dtSec > 0 ? dtSec * 1000 : 0;
+  flip.remainingMs = Math.max(0, flip.remainingMs - stepMs);
+  const progress = flip.durationMs > 0 ? 1 - flip.remainingMs / flip.durationMs : 1;
+
+  // Single smooth local squash-rebound strictly <= 4px on the tower object only
+  const bounce = Math.sin(progress * Math.PI) * BELLTOWER_LOCAL_BOUNCE_MAX_PX;
+  flip.localOffsetY = Math.max(-BELLTOWER_LOCAL_BOUNCE_MAX_PX, Math.min(BELLTOWER_LOCAL_BOUNCE_MAX_PX, bounce));
+
+  const startR = Math.max(0, flip.ringMaxRadiusPx - BELLTOWER_RING_MAX_PADDING_PX);
+  flip.ringRadiusPx = startR + (flip.ringMaxRadiusPx - startR) * progress;
+  flip.ringAlpha = Math.max(0, (1 - progress) * 0.72);
+
+  if (flip.remainingMs <= 0) {
+    flip.active = false;
+    flip.localOffsetY = 0;
+    flip.ringAlpha = 0;
+  }
+
+  return {
+    active: flip.active,
+    progress,
+    localOffsetY: flip.localOffsetY,
+    ringRadiusPx: flip.ringRadiusPx,
+    ringAlpha: flip.ringAlpha,
+    screenShake: 0,
+    cameraDrop: 0,
+    freezesGlobalClock: false,
+    scope: 'local',
+  };
 }
