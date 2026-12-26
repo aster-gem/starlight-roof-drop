@@ -16,6 +16,32 @@ export const VILLAGE_CACHE_MAX_DPR = 1.5;
 const HOUSE_BODY_CACHE_CAP = 48;
 const ROOF_CACHE_CAP = 48;
 const CHIMNEY_CACHE_CAP = 64;
+const MB_BYTES = 1024 * 1024;
+export const HOUSE_BODY_CACHE_MAX_BYTES = 10 * MB_BYTES;
+export const ROOF_CACHE_MAX_BYTES = 10 * MB_BYTES;
+export const CHIMNEY_CACHE_MAX_BYTES = 6 * MB_BYTES;
+export const VILLAGE_CACHE_TOTAL_MAX_BYTES =
+  HOUSE_BODY_CACHE_MAX_BYTES + ROOF_CACHE_MAX_BYTES + CHIMNEY_CACHE_MAX_BYTES;
+
+function estimateSurfaceBytes(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  const c = entry.canvas;
+  const w = Number.isFinite(c?.width) ? c.width : (Number.isFinite(entry.pxW) ? entry.pxW : 0);
+  const h = Number.isFinite(c?.height) ? c.height : (Number.isFinite(entry.pxH) ? entry.pxH : 0);
+  if (w > 0 && h > 0) return Math.ceil(w) * Math.ceil(h) * 4;
+  return 0;
+}
+
+function releaseOffscreenSurface(entry) {
+  const c = entry && entry.canvas;
+  if (!c) return;
+  try {
+    c.width = 0;
+    c.height = 0;
+  } catch {
+    // Ignore read-only surface mocks
+  }
+}
 
 export function resolveVillageCacheDpr(rawDpr = null) {
   const srcDpr = (Number.isFinite(rawDpr) && rawDpr > 0)
@@ -27,12 +53,42 @@ export function resolveVillageCacheDpr(rawDpr = null) {
   return Math.round(capped * 4) / 4; // Discrete buckets: 1, 1.25, 1.5
 }
 
-export function createOffscreenLruCache(maxEntries = 48) {
-  const cap = Math.max(1, Math.floor(maxEntries));
+export function createOffscreenLruCache(maxEntriesOrOpts = 48) {
+  const isOpts = maxEntriesOrOpts && typeof maxEntriesOrOpts === 'object';
+  const rawMaxEntries = isOpts ? maxEntriesOrOpts.maxEntries : maxEntriesOrOpts;
+  const cap = Math.max(1, Math.floor(Number.isFinite(rawMaxEntries) ? rawMaxEntries : 48));
+  const maxBytes = (isOpts && Number.isFinite(maxEntriesOrOpts.maxBytes) && maxEntriesOrOpts.maxBytes > 0)
+    ? Math.floor(maxEntriesOrOpts.maxBytes)
+    : Infinity;
+  const getBytes = (isOpts && typeof maxEntriesOrOpts.getBytes === 'function')
+    ? maxEntriesOrOpts.getBytes
+    : estimateSurfaceBytes;
+  const onEvict = (isOpts && typeof maxEntriesOrOpts.onEvict === 'function')
+    ? maxEntriesOrOpts.onEvict
+    : null;
+
   const map = new Map();
+  let totalBytes = 0;
   let hits = 0;
   let misses = 0;
   let evictions = 0;
+
+  function safeBytes(val) {
+    const b = Number(getBytes(val));
+    return Number.isFinite(b) && b > 0 ? Math.ceil(b) : 0;
+  }
+
+  function evictOldest() {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) return false;
+    const oldRec = map.get(oldestKey);
+    map.delete(oldestKey);
+    totalBytes = Math.max(0, totalBytes - oldRec.bytes);
+    evictions++;
+    if (onEvict) onEvict(oldRec.val, oldestKey);
+    return true;
+  }
+
   return {
     get(key) {
       if (!map.has(key)) {
@@ -40,37 +96,74 @@ export function createOffscreenLruCache(maxEntries = 48) {
         return null;
       }
       hits++;
-      const val = map.get(key);
+      const rec = map.get(key);
       map.delete(key);
-      map.set(key, val);
-      return val;
+      map.set(key, rec);
+      return rec.val;
     },
     set(key, val) {
+      const nextBytes = safeBytes(val);
       if (map.has(key)) {
+        const prevRec = map.get(key);
         map.delete(key);
-      } else if (map.size >= cap) {
-        const oldestKey = map.keys().next().value;
-        map.delete(oldestKey);
-        evictions++;
+        totalBytes = Math.max(0, totalBytes - prevRec.bytes);
+        if (onEvict && prevRec.val !== val) onEvict(prevRec.val, key);
       }
-      map.set(key, val);
+      if (Number.isFinite(maxBytes) && nextBytes > maxBytes) {
+        if (onEvict) onEvict(val, key);
+        return val;
+      }
+      while (map.size > 0 && (map.size >= cap || (Number.isFinite(maxBytes) && totalBytes + nextBytes > maxBytes))) {
+        if (!evictOldest()) break;
+      }
+      map.set(key, { val, bytes: nextBytes });
+      totalBytes += nextBytes;
       return val;
     },
     clear() {
+      if (onEvict) {
+        for (const [k, rec] of map.entries()) {
+          onEvict(rec.val, k);
+        }
+      }
       map.clear();
+      totalBytes = 0;
       hits = 0;
       misses = 0;
       evictions = 0;
     },
     stats() {
-      return { size: map.size, maxEntries: cap, hits, misses, evictions };
+      return {
+        size: map.size,
+        maxEntries: cap,
+        bytes: totalBytes,
+        maxBytes: Number.isFinite(maxBytes) ? maxBytes : null,
+        hits,
+        misses,
+        evictions,
+      };
     },
   };
 }
 
-const houseBodyCache = createOffscreenLruCache(HOUSE_BODY_CACHE_CAP);
-const roofCache = createOffscreenLruCache(ROOF_CACHE_CAP);
-const chimneyCache = createOffscreenLruCache(CHIMNEY_CACHE_CAP);
+const houseBodyCache = createOffscreenLruCache({
+  maxEntries: HOUSE_BODY_CACHE_CAP,
+  maxBytes: HOUSE_BODY_CACHE_MAX_BYTES,
+  getBytes: estimateSurfaceBytes,
+  onEvict: releaseOffscreenSurface,
+});
+const roofCache = createOffscreenLruCache({
+  maxEntries: ROOF_CACHE_CAP,
+  maxBytes: ROOF_CACHE_MAX_BYTES,
+  getBytes: estimateSurfaceBytes,
+  onEvict: releaseOffscreenSurface,
+});
+const chimneyCache = createOffscreenLruCache({
+  maxEntries: CHIMNEY_CACHE_CAP,
+  maxBytes: CHIMNEY_CACHE_MAX_BYTES,
+  getBytes: estimateSurfaceBytes,
+  onEvict: releaseOffscreenSurface,
+});
 
 export function clearVillageCaches() {
   houseBodyCache.clear();
@@ -124,6 +217,43 @@ function quantizeSnowTier(val) {
   return Math.round(n * 4);
 }
 
+export const FACADE_ARCHETYPES = Object.freeze([
+  Object.freeze({ code: 'a0', wallStyle: 'stucco', doorSide: 'left', showWreath: true, showDownspout: true, showBeltBeam: true, shutters: false }),
+  Object.freeze({ code: 'a1', wallStyle: 'plank', doorSide: 'center', showWreath: false, showDownspout: true, showBeltBeam: true, shutters: true }),
+  Object.freeze({ code: 'a2', wallStyle: 'stone', doorSide: 'right', showWreath: true, showDownspout: false, showBeltBeam: false, shutters: true }),
+  Object.freeze({ code: 'a3', wallStyle: 'mixed', doorSide: 'left', showWreath: true, showDownspout: true, showBeltBeam: false, shutters: false }),
+]);
+
+function hashFacadeSeed(raw) {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.abs(Math.floor(raw));
+  }
+  const str = String(raw ?? '');
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash * 31) + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+const STYLE_ARCHETYPE_OFFSET = {
+  cottage: 0,
+  chalet: 1,
+  bellhouse: 2,
+  dormer: 3,
+};
+
+export function resolveHouseFacadeArchetype(h) {
+  const styleOffset = STYLE_ARCHETYPE_OFFSET[h?.style] ?? 0;
+  const seedBase = (h?.id !== undefined && h?.id !== null && h?.id !== '') ? h.id : (h?.tone ?? 0);
+  const idx = (hashFacadeSeed(seedBase) + styleOffset) % FACADE_ARCHETYPES.length;
+  const preset = FACADE_ARCHETYPES[idx];
+  return {
+    ...preset,
+    wallStyle: h?.wallStyle || preset.wallStyle,
+  };
+}
+
 export function buildHouseBodyCacheKey(h, opts = {}) {
   const id = h?.id ?? Math.round(h?.x || 0);
   const w = Math.round(h?.w || 0);
@@ -135,10 +265,11 @@ export function buildHouseBodyCacheKey(h, opts = {}) {
   const mobileTier = opts.isMobile ? 1 : 0;
   const dprTier = resolveVillageCacheDpr(opts.dpr);
   const num = h?.houseNumber ?? '';
+  const archCode = opts.archetypeCode || resolveHouseFacadeArchetype(h).code;
   const winSig = Array.isArray(h?.windows)
     ? h.windows.map((win) => (win.lit ? '1' : '0')).join('')
     : '';
-  return `hb|${id}|${w}x${wallH}|${wallStyle}|${roofStyle}|s${snowTier}|f${feverTier}|m${mobileTier}|d${dprTier}|${num}|${winSig}`;
+  return `hb|${id}|${w}x${wallH}|${wallStyle}|${roofStyle}|${archCode}|s${snowTier}|f${feverTier}|m${mobileTier}|d${dprTier}|${num}|${winSig}`;
 }
 
 export function buildRoofCacheKey(h, opts = {}) {
@@ -578,7 +709,7 @@ function drawWindow(ctx, x, y, w, h, lit, fever, arch, shutters = false) {
   // Optional warm timber cottage shutters
   if (shutters) {
     const sw = 6;
-    ctx.fillStyle = lit || fever ? '#5B3A32' : '#1E263A';
+    ctx.fillStyle = lit || fever ? '#5B3A32' : '#2E2942';
     ctx.fillRect(x - sw - 2, y + 1, sw, h - 1);
     ctx.fillRect(x + w + 2, y + 1, sw, h - 1);
     ctx.strokeStyle = lit || fever ? 'rgba(255, 198, 122, 0.35)' : 'rgba(238,244,250,0.12)';
@@ -614,7 +745,7 @@ function drawWindow(ctx, x, y, w, h, lit, fever, arch, shutters = false) {
   ctx.restore();
 
   // Mullion crossbars
-  ctx.strokeStyle = 'rgba(28, 36, 56, 0.72)';
+  ctx.strokeStyle = '#3A324C';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(x + w * 0.5, y + 1);
@@ -642,7 +773,7 @@ function drawRoundWindow(ctx, cx, cy, r, lit, fever) {
   ctx.restore();
 
   // Timber frame & cross mullions
-  ctx.strokeStyle = '#182034';
+  ctx.strokeStyle = '#3A324C';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -669,7 +800,7 @@ function drawLanternPost(ctx, px, groundY, leanDir, fever) {
 
   ctx.save();
   // Crooked iron/timber post
-  ctx.strokeStyle = '#1D2538';
+  ctx.strokeStyle = '#3A324C';
   ctx.lineWidth = 3.2;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -694,14 +825,14 @@ function drawLanternPost(ctx, px, groundY, leanDir, fever) {
   ctx.beginPath();
   ctx.roundRect(lanternX - 3.5, lanternY - 4, 7, 9, 1.5);
   ctx.fill();
-  ctx.fillStyle = '#151C2E';
+  ctx.fillStyle = '#3A324C';
   ctx.fillRect(lanternX - 5, lanternY - 6, 10, 2.5);
   ctx.restore();
 }
 
 function drawBellhouseSteeple(ctx, h, camX, fever) {
   const tx = (h.towerX ?? (h.x + h.w * 0.5)) - camX;
-  const tw = 44; // Tall narrow Nordic tower silhouette
+  const tw = Number.isFinite(h.towerW) && h.towerW > 0 ? h.towerW : 36; // Tall narrow Nordic tower silhouette
   const halfTw = tw * 0.5;
   const baseY = h.peakY + 24;
   const eaveY = h.peakY - Math.round((h.towerRise || 52) * 0.36);
@@ -717,11 +848,11 @@ function drawBellhouseSteeple(ctx, h, camX, fever) {
   ctx.strokeRect(tx - halfTw + 1, eaveY, tw - 2, Math.max(12, baseY - eaveY));
 
   // Belfry arched opening
-  const belfryW = 20;
+  const belfryW = Math.round(tw * 0.45);
   const belfryH = 22;
   const belfryY = eaveY + 6;
   ctx.save();
-  ctx.fillStyle = fever ? 'rgba(255, 229, 127, 0.25)' : '#101728';
+  ctx.fillStyle = fever ? 'rgba(255, 229, 127, 0.25)' : '#23203A';
   ctx.beginPath();
   ctx.moveTo(tx - belfryW * 0.5, belfryY + belfryH);
   ctx.lineTo(tx - belfryW * 0.5, belfryY + belfryW * 0.45);
@@ -752,7 +883,7 @@ function drawBellhouseSteeple(ctx, h, camX, fever) {
   ctx.restore();
 
   // Steep narrow spire roof rising high above ridge
-  ctx.fillStyle = '#151D30';
+  ctx.fillStyle = '#25233F';
   ctx.beginPath();
   ctx.moveTo(tx - halfTw - 6, eaveY + 3);
   ctx.lineTo(tx, spireTipY);
@@ -811,21 +942,22 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
   ctx.fillStyle = tones[toneIdx % tones.length];
   ctx.fillRect(hx, h.eaveY, h.w, wallH);
 
-  // HB-17: 35-part atomic House Body Assembly with strict save/restore & fallback
-  const wallStyleMap = ['stone', 'plank', 'mixed', 'plank'];
-  const mappedWallStyle = h.wallStyle
-    || (h.style === 'chalet' ? 'plank'
-      : h.style === 'bellhouse' ? 'stone'
-        : h.style === 'dormer' ? 'mixed'
-          : wallStyleMap[toneIdx % wallStyleMap.length]);
+  // HB-17: 35-part atomic House Body Assembly with 4 deterministic facade archetypes
+  const facadeArch = resolveHouseFacadeArchetype(h);
+  const mappedWallStyle = facadeArch.wallStyle;
   const screenWindows = Array.isArray(h.windows)
-    ? h.windows.map((w) => ({ ...w, x: w.x - camX }))
+    ? h.windows.map((w) => ({
+      ...w,
+      x: w.x - camX,
+      shutters: w.shutters !== undefined ? w.shutters : facadeArch.shutters,
+    }))
     : undefined;
   const isMobileView = Boolean(state.isMobile || (state.viewW && state.viewW < 640));
   const snowAmount = Math.min(1, 0.72 + (state.waveCycle || 0) * 0.08);
   const cacheDpr = resolveVillageCacheDpr(state.dpr);
   const bodyKey = buildHouseBodyCacheKey(h, {
     wallStyle: mappedWallStyle,
+    archetypeCode: facadeArch.code,
     wallH,
     fever,
     isMobile: isMobileView,
@@ -842,7 +974,12 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
     const padTop = 20;
     const padBottom = 24;
     const localWindows = Array.isArray(h.windows)
-      ? h.windows.map((w) => ({ ...w, x: (w.x - h.x) + padX, y: (w.y - h.eaveY) + padTop }))
+      ? h.windows.map((w) => ({
+        ...w,
+        x: (w.x - h.x) + padX,
+        y: (w.y - h.eaveY) + padTop,
+        shutters: w.shutters !== undefined ? w.shutters : facadeArch.shutters,
+      }))
       : undefined;
     const surface = typeof ctx.drawImage === 'function'
       ? createOffscreenSurface(h.w + padX * 2, wallH + padTop + padBottom, cacheDpr)
@@ -856,6 +993,10 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
           h: wallH,
           seed: h.id ?? (Math.round(h.x) * 31 + toneIdx),
           wallStyle: mappedWallStyle,
+          doorSide: facadeArch.doorSide,
+          showWreath: facadeArch.showWreath,
+          showDownspout: facadeArch.showDownspout,
+          showBeltBeam: facadeArch.showBeltBeam,
           showPeelPatches: false,
           houseNumber: h.houseNumber,
           windows: localWindows,
@@ -884,6 +1025,10 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
           h: wallH,
           seed: h.id ?? (Math.round(h.x) * 31 + toneIdx),
           wallStyle: mappedWallStyle,
+          doorSide: facadeArch.doorSide,
+          showWreath: facadeArch.showWreath,
+          showDownspout: facadeArch.showDownspout,
+          showBeltBeam: facadeArch.showBeltBeam,
           showPeelPatches: false,
           houseNumber: h.houseNumber,
           windows: screenWindows,
