@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T18:51:00+08:00",
-  "updated_label": "2026-12-26 18:51（东八区）",
+  "updated_at": "2026-12-26T18:59:47+08:00",
+  "updated_label": "2026-12-26 18:59（东八区）",
   "kitty_totals": {
     "workers": 533,
-    "workers_note": "由看板管理员喵统一维护（#533 r3-4 独立总验收 PASS，r3-5 分批推送中）",
+    "workers_note": "由看板管理员喵统一维护（#533 r3-4 独立总验收 PASS，r3-5 全部 28 文件已推送上线）",
     "images": 1
   },
   "sections": [
@@ -13,15 +13,7 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "r3-5 分批推送喵",
-          "task": "将已通过独立验收的 r3 改动分批推送至 main",
-          "status": "推送中",
-          "timestamp": "12-26 18:50",
-          "output_or_blocker": "已推送 Batch r3-A（22024cb4）与 Batch r3-B（22f2ee23），继续分批推送中"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
@@ -29,11 +21,25 @@
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
         {
+          "who": "r3-5 发布上线喵（复用 #502）",
+          "task": "分批推送 r3 全部已验收改动（28 个文件）至 main 并同步看板",
+          "status": "已上线（HTTP 200）",
+          "timestamp": "12-26 18:59",
+          "output_or_blocker": "28 个文件分 8 安全批次推送完成（r3-A 22024cb4 / r3-B 22f2ee23 / r3-C ae0c7533 / r3-D 1b2fa9a0 / r3-E ad7978e3 / r3-F d4bde1cd / r3-G 1bd24a44 / r3-H fc496398），代码最新 commit SHA fc49639831f0c8c6b9b283f50fa1bee5d9186def；线上游戏页与看板页均核验 HTTP 200（含 title-postman-bust）"
+        },
+        {
           "who": "r3-4 独立总验收喵（第 533 只）",
           "task": "对 r3 全部 12 张工单执行独立总验收、无头探针与肉眼看图审查",
           "status": "PASS（有条件通过）",
           "timestamp": "12-26 18:47",
           "output_or_blocker": "258/258 全绿、CI PASSED（含 scanSvgParts/scanCompositeModes/scanDprCap）、探针 consoleErrors=0、minStd=64.169；附 4 项 Defects 待复核（file:// 小猫 L1 回退、特殊状态帧补拍、R14-T11 断言冲突、轻微美化项），报告 /tmp/starlight_m2/qa/r3_4_independent_qa.md"
+        },
+        {
+          "who": "r3-3 并行施工喵（Wave 1 + Wave 2）",
+          "task": "完成 r3 全部 12 张原子工单（HUD 精简、弧线预演、配色统一、LRU 预算、雪橇驯鹿、烟囱屋顶、村庄立面与贴图）",
+          "status": "12/12 已完工",
+          "timestamp": "12-26 18:45",
+          "output_or_blocker": "Wave 1 + Wave 2 全部落地并交由 r3-4（#533）独立总验收（npm test 258/258 全绿、CI PASSED）"
         },
         {
           "who": "r3-2 冷血否决官 + 原子拆分定稿喵（第 528 只）",
