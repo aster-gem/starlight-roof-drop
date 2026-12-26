@@ -8,6 +8,9 @@
  * Pure M19 helper: select icon-only corner souvenir stamps for the Dawn Postcard
  * based on unlocked keepsake liveries and Wish Star catch status.
  */
+import { getMapSpec } from '../world/maps.js';
+import { BLESSINGS, MISCHIEF_PACTS } from '../world/blessings.js';
+
 export function selectPostcardStamps({ unlockedLiveries = [], wishStarCaught = false } = {}) {
   const list = Array.isArray(unlockedLiveries) ? new Set(unlockedLiveries) : new Set();
   const stamps = [];
@@ -42,6 +45,10 @@ export function buildPostcardData(state, options = {}) {
   const roomCode = typeof options.roomCode === 'string' ? options.roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '';
   const partnerScore = Number.isFinite(options.partnerScore) ? Math.max(0, Math.floor(options.partnerScore)) : null;
   const dawnComplete = Boolean(options.dawnComplete ?? st.dawnComplete);
+  const dawnBellringer = Boolean(options.dawnBellringer ?? st.dawnBellringer);
+  const pactId = options.activePact || st.activePact || null;
+  const pactMeta = pactId && MISCHIEF_PACTS[pactId] ? MISCHIEF_PACTS[pactId] : null;
+  const puzzleMaster = Boolean(options.puzzleMaster ?? st.puzzleMaster);
 
   let badgeText = '';
   if (isDaily && dailyDate.length === 8) {
@@ -52,7 +59,23 @@ export function buildPostcardData(state, options = {}) {
     badgeText = `SEED ${(st.seed >>> 0 || 20261225).toString(16).toUpperCase().slice(0, 6)}`;
   }
 
+  const mapSpec = getMapSpec(options.mapId || st.mapId);
+  const rawBlessings = Array.isArray(options.blessings)
+    ? options.blessings
+    : (Array.isArray(st.blessings) ? st.blessings : []);
+  const blessingBadges = rawBlessings
+    .map((id) => (typeof id === 'string' ? BLESSINGS[id] : id))
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((b) => ({ id: b.id, glyph: b.glyph, name: b.name, accent: b.accent || '#FFE6A7' }));
+
   return {
+    mapId: mapSpec.id,
+    mapName: mapSpec.name,
+    mapPostmark: mapSpec.postmark || mapSpec.name,
+    mapStampChar: mapSpec.stampChar || '雪',
+    mapAccent: mapSpec.accent || '#C93B4B',
+    blessingBadges,
     titleZh: '星芒雪夜',
     titleEn: 'STARLIGHT ROOF DROP',
     badgeText,
@@ -69,6 +92,9 @@ export function buildPostcardData(state, options = {}) {
     dailyDate,
     roomCode,
     dawnComplete,
+    dawnBellringer,
+    pactBadge: pactMeta ? { id: pactMeta.id, name: pactMeta.name, glyph: pactMeta.glyph } : null,
+    puzzleMaster,
     stamps: selectPostcardStamps({
       unlockedLiveries: options.unlockedLiveries || [],
       wishStarCaught: Boolean(options.wishStarCaught || (stats.wishStarsCaught > 0)),
@@ -482,6 +508,75 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
   }
   ctx.restore();
 
+  // 4a. M26: 「黎明敲钟人」 gold wax seal when Belltower Boss defeated
+  if (d.dawnBellringer) {
+    ctx.save();
+    ctx.translate(W - 92, 92);
+    ctx.rotate(0.12);
+    ctx.fillStyle = '#E5B243';
+    ctx.strokeStyle = '#FFF6D6';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(66, 38, 8, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#3B2206';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 10px "Noto Serif SC", Georgia, serif';
+    ctx.fillText('黎明', 0, -6);
+    ctx.fillText('敲钟人', 0, 7);
+    ctx.restore();
+  }
+
+  // 4a-2. M28: Dark-crimson wax-seal Mischief Pact stamp when signed
+  if (d.pactBadge) {
+    ctx.save();
+    ctx.translate(W - 210, 92);
+    ctx.rotate(-0.10);
+    ctx.fillStyle = '#6E1826';
+    ctx.strokeStyle = '#FFE6A7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF3C4';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 14px system-ui, sans-serif';
+    ctx.fillText(d.pactBadge.glyph || '☈', 0, -4);
+    ctx.font = '700 8px "Noto Serif SC", Georgia, serif';
+    ctx.fillText(d.pactBadge.name.slice(0, 2), 0, 10);
+    ctx.restore();
+  }
+
+  // 4a-3. M29: 「星夜解谜家」 gold wax seal when Puzzle Drop level cleared
+  if (d.puzzleMaster) {
+    ctx.save();
+    ctx.translate(W - 266, 92);
+    ctx.rotate(0.08);
+    ctx.fillStyle = '#E5B243';
+    ctx.strokeStyle = '#FFF6D6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#3B2206';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 9px "Noto Serif SC", Georgia, serif';
+    ctx.fillText('星夜', 0, -5);
+    ctx.fillText('解谜家', 0, 7);
+    ctx.restore();
+  }
+
   // 4b. M19: Subtle icon-only keepsake corner stamps (top-right inner frame)
   if (Array.isArray(d.stamps) && d.stamps.length > 0) {
     ctx.save();
@@ -519,7 +614,10 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
     items.push({ label: 'GHOST', value: String(d.partnerScore) });
   }
 
-  const colW = (W - 96) / items.length;
+  // Reserve right portion of the snowbank strip for M25 Postmark + Wax-Seal Blessing Badges
+  const hasCollector = Boolean(d.mapPostmark || (d.blessingBadges && d.blessingBadges.length > 0));
+  const statsSpanW = hasCollector ? (W - 296) : (W - 96);
+  const colW = statsSpanW / items.length;
   for (let i = 0; i < items.length; i++) {
     const cx = 48 + colW * (i + 0.5);
     if (i > 0) {
@@ -538,6 +636,66 @@ export function renderPostcardToCanvas(canvas, data, scale = 2) {
     ctx.fillStyle = '#141D35';
     ctx.font = '800 25px system-ui, -apple-system, sans-serif';
     ctx.fillText(items[i].value, cx, stripY + 22);
+  }
+
+  // 5b. M25 Collector Footer: Town Postmark Stamp + up to 3 Wax-Seal Blessing Badges
+  if (hasCollector) {
+    // Circular ink postmark stamp
+    const pmX = W - 196;
+    const pmY = stripY + 30;
+    ctx.save();
+    ctx.translate(pmX, pmY);
+    ctx.rotate(-0.14);
+    ctx.strokeStyle = d.mapAccent || '#C93B4B';
+    ctx.globalAlpha = 0.88;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, 0, Math.PI * 2);
+    ctx.stroke();
+    // Wavy postal cancel lines
+    ctx.beginPath();
+    for (let wi = -1; wi <= 1; wi++) {
+      const wy = wi * 5;
+      ctx.moveTo(27, wy);
+      ctx.quadraticCurveTo(36, wy - 3, 44, wy);
+      ctx.quadraticCurveTo(52, wy + 3, 60, wy);
+    }
+    ctx.stroke();
+    ctx.fillStyle = d.mapAccent || '#C93B4B';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 18px "Noto Serif SC", Georgia, serif';
+    ctx.fillText(d.mapStampChar || '杉', 0, -4);
+    ctx.font = '700 8px system-ui, -apple-system, sans-serif';
+    ctx.fillText(d.mapPostmark || '雪杉邮局', 0, 12);
+    ctx.restore();
+
+    // Up to 3 picked wax-seal blessing badges
+    const badges = Array.isArray(d.blessingBadges) ? d.blessingBadges : [];
+    for (let bi = 0; bi < badges.length; bi++) {
+      const b = badges[bi];
+      const bx = W - 122 + bi * 38;
+      const by = stripY + 30;
+      ctx.save();
+      // Scalloped crimson wax seal circle
+      ctx.fillStyle = '#B83444';
+      ctx.strokeStyle = b.accent || '#FFE6A7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(bx, by, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFF5DC';
+      ctx.font = '800 14px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.glyph || '✦', bx, by + 0.5);
+      ctx.restore();
+    }
   }
 
   ctx.restore();

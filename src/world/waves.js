@@ -108,7 +108,7 @@ export function updateWindAndWaves(state, dt) {
   }
 
   // M12 Dynamic Micro-Weather timer & per-cycle deterministic trigger (waveCycle >= 1)
-  if (state.weatherEvent) {
+  if (state.weatherEvent && !state.weatherEvent.permanent) {
     state.weatherEvent.timer -= dt;
     if (state.weatherEvent.timer <= 0) {
       const endedId = state.weatherEvent.id;
@@ -171,6 +171,14 @@ export function updateWindAndWaves(state, dt) {
     return;
   }
 
+  // M25 versus mischief squall overrides wind briefly
+  if (state.mischiefSquallTimer > 0) {
+    const dir = state.windDir || 1;
+    state.windTarget = dir * (168 + Math.sin(state.elapsedSec * 5.2) * 32);
+    state.windAccel = lerp(state.windAccel, state.windTarget, clamp(dt * 3.8, 0, 1));
+    return;
+  }
+
   // M12 weather-driven wind overrides
   if (state.weatherEvent) {
     if (state.weatherEvent.id === 'SILVER_STARFALL') {
@@ -229,6 +237,7 @@ export function updateInputAndForge(state, input, dt) {
   const heavyInstant = Boolean(input && input.heavyInstant);
 
   if (ins.cooldown > 0) ins.cooldown = Math.max(0, ins.cooldown - dt);
+  if (ins.heavyCooldown > 0) ins.heavyCooldown = Math.max(0, ins.heavyCooldown - dt);
   if (ins.bufferTimer > 0) ins.bufferTimer = Math.max(0, ins.bufferTimer - dt);
 
   if (dropPressed) {
@@ -242,8 +251,14 @@ export function updateInputAndForge(state, input, dt) {
 
   if (heavyInstant) {
     state.sleigh.tuckPulse = 1.0;
+    const canHeavy = (ins.heavyCooldown || 0) <= 0;
     if (ins.cooldown <= 0) {
-      spawnGift(state, 'HEAVY_GOLD');
+      if (canHeavy) {
+        spawnGift(state, 'HEAVY_GOLD', { chargeDrop: true });
+        ins.heavyCooldown = CONSTANTS.HEAVY_COOLDOWN;
+      } else {
+        spawnGift(state, state.nextGiftType, null);
+      }
       ins.cooldown = CONSTANTS.DROP_COOLDOWN;
       ins.holding = false;
       ins.holdTime = 0;
@@ -253,7 +268,7 @@ export function updateInputAndForge(state, input, dt) {
       ins.bufferTimer = 0;
     } else {
       ins.bufferTimer = CONSTANTS.INPUT_BUFFER_SEC;
-      ins.bufferHeavy = true;
+      ins.bufferHeavy = canHeavy;
     }
     ins.prevDropHeld = dropHeld;
     return;
@@ -261,12 +276,13 @@ export function updateInputAndForge(state, input, dt) {
 
   if (ins.holding && !ins.autoFiredThisHold) {
     ins.holdTime += dt;
+    const canHeavy = (ins.heavyCooldown || 0) <= 0;
     const forgeNeed = hasBlessing(state, 'ICE_HAMMER') ? CONSTANTS.FORGE_MIN_HOLD * 0.65 : CONSTANTS.FORGE_MIN_HOLD;
-    if (!ins.forgeReady && ins.holdTime >= forgeNeed) {
+    if (canHeavy && !ins.forgeReady && ins.holdTime >= forgeNeed) {
       ins.forgeReady = true;
       pushEvent(state, 'FORGE_READY', { x: state.sleigh.worldX, y: state.sleigh.y });
     }
-    if (ins.holdTime >= CONSTANTS.FORGE_WARN_START) {
+    if (canHeavy && ins.holdTime >= CONSTANTS.FORGE_WARN_START) {
       ins.forgeWarn = true;
     }
     if (ins.holdTime >= CONSTANTS.FORGE_MAX_HOLD) {
@@ -276,22 +292,29 @@ export function updateInputAndForge(state, input, dt) {
       ins.forgeWarn = false;
       ins.holdTime = 0;
       if (ins.cooldown <= 0) {
-        spawnGift(state, 'HEAVY_GOLD', { chargeDrop: true });
+        if (canHeavy) {
+          spawnGift(state, 'HEAVY_GOLD', { chargeDrop: true });
+          ins.heavyCooldown = CONSTANTS.HEAVY_COOLDOWN;
+        } else {
+          spawnGift(state, state.nextGiftType, null);
+        }
         ins.cooldown = CONSTANTS.DROP_COOLDOWN;
       } else {
         ins.bufferTimer = CONSTANTS.INPUT_BUFFER_SEC;
-        ins.bufferHeavy = true;
+        ins.bufferHeavy = canHeavy;
       }
     }
   }
 
   if (dropReleased) {
     if (!ins.autoFiredThisHold) {
-      const fireHeavy = ins.forgeReady || ins.holdTime >= CONSTANTS.FORGE_MIN_HOLD;
+      const canHeavy = (ins.heavyCooldown || 0) <= 0;
+      const fireHeavy = canHeavy && (ins.forgeReady || ins.holdTime >= CONSTANTS.FORGE_MIN_HOLD);
       const fireType = fireHeavy ? 'HEAVY_GOLD' : state.nextGiftType;
       if (ins.cooldown <= 0) {
         spawnGift(state, fireType, fireHeavy ? { chargeDrop: true } : null);
         ins.cooldown = CONSTANTS.DROP_COOLDOWN;
+        if (fireHeavy) ins.heavyCooldown = CONSTANTS.HEAVY_COOLDOWN;
       } else {
         ins.bufferTimer = CONSTANTS.INPUT_BUFFER_SEC;
         ins.bufferHeavy = fireHeavy;
@@ -305,9 +328,11 @@ export function updateInputAndForge(state, input, dt) {
   }
 
   if (ins.bufferTimer > 0 && ins.cooldown <= 0) {
-    const fireType = ins.bufferHeavy ? 'HEAVY_GOLD' : state.nextGiftType;
-    spawnGift(state, fireType, ins.bufferHeavy ? { chargeDrop: true } : null);
+    const fireHeavy = Boolean(ins.bufferHeavy) && (ins.heavyCooldown || 0) <= 0;
+    const fireType = fireHeavy ? 'HEAVY_GOLD' : state.nextGiftType;
+    spawnGift(state, fireType, fireHeavy ? { chargeDrop: true } : null);
     ins.cooldown = CONSTANTS.DROP_COOLDOWN;
+    if (fireHeavy) ins.heavyCooldown = CONSTANTS.HEAVY_COOLDOWN;
     ins.bufferTimer = 0;
     ins.bufferHeavy = false;
   }

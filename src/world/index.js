@@ -1,5 +1,11 @@
 import { spawnSkyFirework, updateSkyFireworks } from './hazards.js';
-import { startBlessingDraft, applyBlessing, pickBlessingByIndex, stepBlessingDraft, hasBlessing, BLESSINGS } from './blessings.js';
+import { startBlessingDraft, applyBlessing, pickBlessingByIndex, stepBlessingDraft, hasBlessing, BLESSINGS, MISCHIEF_PACTS, applyMischiefPact } from './blessings.js';
+import { MAPS, MAP_ORDER, DEFAULT_MAP_ID, getMapSpec, applyMapRules } from './maps.js';
+import { startBelltowerBoss, hitBelltower, stepBelltowerBoss, isPendulumInWindow, checkPendulumGraze } from './belltower.js';
+import { startExpressMode, resolveExpressOrder, stepExpressMode, getExpressMultiplier } from './express_mode.js';
+import { AIM_DEADZONE, computeSlingshotLaunch, predictSlingshotArc, triggerBulletCam, stepBulletCam } from './slingshot.js';
+import { PUZZLE_LEVELS, computePuzzleStars, loadPuzzleLevel, rewindPuzzleLevel, consumePuzzleAmmo, checkPuzzleStatus } from './puzzle.js';
+import { spawnCrownChimney, handleCrownHit, stepCrownChimney, triggerRelaySaveBell, ringRelaySaveBell, stepRelaySaveBell, applyMischiefSquall } from './coop_events.js';
 /**
  * src/world/index.js — Pure simulation entry point & re-exports
  * Zero DOM, Canvas, Audio, or Math.random.
@@ -165,10 +171,13 @@ export function stepSimulation(state, input, dt) {
     state.titleTime += safeDt;
     state.scrollSpeed = 115;
     state.camX += state.scrollSpeed * safeDt;
-    const homeX = state.viewportMode === 'portrait' ? CONSTANTS.SLEIGH_HOME_PORTRAIT : CONSTANTS.SLEIGH_HOME_DESKTOP;
+    // M25: Lower desktop title sleigh cruise cleanly below 「星芒雪夜」 and frame right over village
+    const homeX = state.viewportMode === 'portrait'
+      ? CONSTANTS.SLEIGH_HOME_PORTRAIT
+      : Math.max(CONSTANTS.SLEIGH_HOME_DESKTOP, (Number.isFinite(state.viewW) && state.viewW > 0 ? state.viewW : 1280) * 0.66);
     state.sleigh.screenX = homeX + Math.sin(state.titleTime * 0.65) * 38;
     state.sleigh.worldX = state.camX + state.sleigh.screenX;
-    const titleBaseY = state.viewportMode === 'portrait' ? 285 : CONSTANTS.SLEIGH_Y;
+    const titleBaseY = state.viewportMode === 'portrait' ? 285 : 228;
     state.sleigh.y = titleBaseY + Math.sin(state.titleTime * Math.PI * 2 * CONSTANTS.SLEIGH_BOB_HZ) * CONSTANTS.SLEIGH_BOB_AMP;
     state.sleigh.vx = Math.cos(state.titleTime * 0.65) * 24;
     state.sleigh.tilt = clamp(state.sleigh.vx * 0.0014, -0.15, 0.15);
@@ -179,7 +188,7 @@ export function stepSimulation(state, input, dt) {
   }
 
   state.elapsedSec += safeDt;
-  state.scrollSpeed = computeScrollSpeed(state.elapsedSec, state.viewportMode);
+  state.scrollSpeed = computeScrollSpeed(state.elapsedSec, state.viewportMode) * (getMapSpec(state.mapId).scrollSpeedMult || 1);
   state.camX += state.scrollSpeed * safeDt;
 
   const moveX = clamp(input && Number.isFinite(input.moveX) ? input.moveX : 0, -1, 1);
@@ -211,6 +220,25 @@ export function stepSimulation(state, input, dt) {
   if (state.diveIntroTimer > 0) state.diveIntroTimer = Math.max(0, state.diveIntroTimer - safeDt);
   updateWishStar(state, safeDt);
   updateSkyFireworks(state, safeDt);
+  stepCrownChimney(state, safeDt);
+  stepRelaySaveBell(state, safeDt);
+  if (state.grazeFlashTimer > 0) state.grazeFlashTimer = Math.max(0, state.grazeFlashTimer - safeDt);
+  if (Array.isArray(state.houses)) {
+    for (let hi = 0; hi < state.houses.length; hi++) {
+      if (state.houses[hi] && state.houses[hi].hearthPopTimer > 0) {
+        state.houses[hi].hearthPopTimer = Math.max(0, state.houses[hi].hearthPopTimer - safeDt);
+      }
+    }
+  }
+  if ((state.waveCycle || 0) >= 2 && !state.belltower && !state.dawnBellringer && !state.dawnComplete) {
+    startBelltowerBoss(state);
+  }
+  if (state.camZoomTimer > 0) state.camZoomTimer = Math.max(0, state.camZoomTimer - safeDt);
+  if (state.reindeerEchoTimer > 0) state.reindeerEchoTimer = Math.max(0, state.reindeerEchoTimer - safeDt);
+  stepBelltowerBoss(state, safeDt);
+  stepBulletCam(state, safeDt);
+  stepExpressMode(state, safeDt);
+  if (state.puzzle && state.puzzle.rewindFlash > 0) state.puzzle.rewindFlash = Math.max(0, state.puzzle.rewindFlash - safeDt);
   pruneBehind(state);
 
   stepScarf(
@@ -252,3 +280,13 @@ export {
   hasBlessing,
   BLESSINGS,
 };
+
+export { MAPS, MAP_ORDER, DEFAULT_MAP_ID, getMapSpec, applyMapRules, spawnCrownChimney, handleCrownHit, stepCrownChimney, triggerRelaySaveBell, ringRelaySaveBell, stepRelaySaveBell, applyMischiefSquall };
+
+export { startBelltowerBoss, hitBelltower, stepBelltowerBoss, isPendulumInWindow };
+
+export { checkPendulumGraze, startExpressMode, resolveExpressOrder, stepExpressMode, getExpressMultiplier };
+
+export { MISCHIEF_PACTS, applyMischiefPact };
+
+export { AIM_DEADZONE, computeSlingshotLaunch, predictSlingshotArc, triggerBulletCam, stepBulletCam, PUZZLE_LEVELS, computePuzzleStars, loadPuzzleLevel, rewindPuzzleLevel, consumePuzzleAmmo, checkPuzzleStatus };

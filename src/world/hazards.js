@@ -6,6 +6,7 @@
  */
 
 import { CONSTANTS, addNovaCharge } from '../core.js';
+import { getMapSpec } from './maps.js';
 
 export const FIREWORK_WARN_SEC = 1.0;        // >= 0.9s readable fuse spark telegraph
 export const FIREWORK_STARTLE_SEC = 0.6;     // Brief startle jitter on sleigh hit (no life lost)
@@ -60,8 +61,9 @@ export function crackAdjacentLid(state, srcChimney, radiusPx = 360) {
 export function spawnSkyFirework(state, opts = null) {
   if (!state) return null;
   if (!Array.isArray(state.skyFireworks)) state.skyFireworks = [];
-  const isSquall = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
-  const cap = isSquall ? 1 : 2;
+  const mapSpec = getMapSpec(state.mapId);
+  const isSquall = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL' && !state.weatherEvent.permanent);
+  const cap = isSquall ? 1 : (mapSpec.fireworkCap || 2);
   if (state.skyFireworks.length >= cap) return null;
 
   const vw = state.viewW || 1280;
@@ -106,8 +108,10 @@ export function updateSkyFireworks(state, dt) {
   // Periodic fair spawn after opening calm period
   state.fireworkCooldown = (state.fireworkCooldown ?? 14.0) - dt;
   const isSquall = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
-  if (state.fireworkCooldown <= 0 && (state.elapsedSec || 0) >= 16) {
-    state.fireworkCooldown = isSquall ? 16.0 : (state.rng ? state.rng.range(11.0, 17.0) : 14.0);
+  const fwMult = getMapSpec(state.mapId).fireworkCadenceMult || 1.0;
+  if (state.fireworkCooldown <= 0 && (state.elapsedSec || 0) >= (fwMult < 0.8 ? 10 : 16)) {
+    const baseCd = isSquall ? 16.0 : (state.rng ? state.rng.range(11.0, 17.0) : 14.0);
+    state.fireworkCooldown = baseCd * fwMult;
     spawnSkyFirework(state);
   }
 
@@ -173,7 +177,21 @@ export function updateSkyFireworks(state, dt) {
       // Check sleigh graze collision (no life lost; breaks combo unless EMBER_SHIELD + 0.6s startle)
       const sx = state.sleigh.worldX;
       const sy = state.sleigh.y;
-      if (Math.hypot(fw.x - sx, fw.y - sy) <= 34) {
+      const distToSleigh = Math.hypot(fw.x - sx, fw.y - sy);
+      // M26 GRAZE micro-verb: near miss charges Nova + 30ms micro hitstop + startled scarf whip
+      if (!fw.grazed && distToSleigh > 34 && distToSleigh <= 78) {
+        fw.grazed = true;
+        state.grazeFlashTimer = 0.35;
+        state.startleTimer = Math.max(state.startleTimer || 0, 0.28);
+        addNovaCharge(state, 15);
+        state.score = (state.score || 0) + 45;
+        if (state.score > (state.bestScore || 0)) state.bestScore = state.score;
+        state.hitstopTimer = Math.max(state.hitstopTimer || 0, 0.030);
+        if (Array.isArray(state.events)) {
+          state.events.push({ type: 'GRAZE', x: (fw.x + sx) * 0.5, y: (fw.y + sy) * 0.5, novaGain: 15 });
+        }
+      }
+      if (distToSleigh <= 34) {
         fw.alive = false;
         state.startleTimer = FIREWORK_STARTLE_SEC;
         let shielded = false;
@@ -197,4 +215,39 @@ export function updateSkyFireworks(state, dt) {
     state.skyFireworks[w++] = fw;
   }
   state.skyFireworks.length = w;
+}
+
+/**
+ * M28 Updraft Chimney thermal column cross-chemistry across all 3 core toys:
+ *   - PARACHUTE: forcefully lifted upward for a second glide
+ *   - CANDY_BOUNCE: taller curved arc
+ *   - STANDARD_RED / HEAVY_GOLD: detonates column & melts 1 adjacent ICE_SEALED chimney
+ */
+export function applyUpdraftToGift(state, gift, chimney, dt = 1 / 60) {
+  if (!state || !gift || !chimney || !chimney.isUpdraft) return { hit: false, kind: 'NONE' };
+  const inX = Math.abs(gift.x - chimney.cx) <= 44;
+  const inY = gift.y <= chimney.topY + 18 && gift.y >= chimney.topY - 290;
+  if (!inX || !inY) return { hit: false, kind: 'NONE' };
+
+  if (gift.type === 'PARACHUTE') {
+    gift.vy = Math.min(gift.vy, -195);
+    gift.vx += 24 * dt;
+    gift.updraftBoosted = true;
+    return { hit: true, kind: 'PARACHUTE_LIFT' };
+  }
+  if (gift.type === 'CANDY_BOUNCE') {
+    gift.vy -= 520 * dt;
+    gift.vx += 52 * dt;
+    gift.updraftBoosted = true;
+    return { hit: true, kind: 'CANDY_ARC' };
+  }
+  if ((gift.type === 'STANDARD_RED' || gift.type === 'HEAVY_GOLD') && !chimney.updraftPopped && gift.y >= chimney.topY - 72) {
+    chimney.updraftPopped = true;
+    const melted = crackAdjacentLid(state, chimney, 420);
+    if (Array.isArray(state.events)) {
+      state.events.push({ type: 'UPDRAFT_BURST', x: chimney.cx, y: chimney.topY, melted: Boolean(melted) });
+    }
+    return { hit: true, kind: 'UPDRAFT_BURST', melted: Boolean(melted) };
+  }
+  return { hit: false, kind: 'NONE' };
 }

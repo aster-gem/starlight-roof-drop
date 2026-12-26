@@ -1,4 +1,5 @@
 import { shouldSpawnIceSealed } from './hazards.js';
+import { getMapSpec } from './maps.js';
 /**
  * src/world/generator.js — Cozy Nordic village generator & fairness validator
  * Pure headless module (zero DOM, Canvas, Audio, or Math.random).
@@ -102,10 +103,16 @@ export function spawnNextChimney(state, forceExpress = false) {
     ? state.rng.range(435, 472)
     : state.rng.range(CONSTANTS.CHIMNEY_MIN_Y, CONSTANTS.CHIMNEY_MAX_Y);
 
-  // Alternate diverse Nordic silhouettes so neighboring cottages always contrast visually
+  // Alternate diverse Nordic silhouettes weighted by active map rules (M25)
+  const mapSpec = getMapSpec(state.mapId);
   const prevHouse = state.houses.length > 0 ? state.houses[state.houses.length - 1] : null;
-  let style = HOUSE_STYLES[state.rng.int(0, HOUSE_STYLES.length - 1)];
-  if (prevHouse && style === prevHouse.style) {
+  let style;
+  if (state.rng.next() < (mapSpec.chaletWeight || 0.35)) {
+    style = 'chalet';
+  } else {
+    style = HOUSE_STYLES[state.rng.int(0, HOUSE_STYLES.length - 1)];
+  }
+  if (prevHouse && style === prevHouse.style && mapSpec.chaletWeight < 0.55) {
     style = HOUSE_STYLES[(HOUSE_STYLES.indexOf(style) + 1) % HOUSE_STYLES.length];
   }
 
@@ -254,7 +261,15 @@ export function spawnNextChimney(state, forceExpress = false) {
     bounceTimer: 0,
     urgencyPhase: state.rng.range(0, Math.PI * 2),
     express,
+    hiddenGold: Boolean(mapSpec.hiddenGoldReveal && type === 'STANDARD' && state.rng.next() < 0.45),
+    goldRevealed: false,
   };
+  if (house.style === 'chalet') {
+    const peakX = house.x + house.w * 0.5;
+    if (chimney.topY > house.peakY - 14 && Math.abs(chimney.cx - peakX) < chimney.outerW * 0.55) {
+      chimney.topY = house.peakY - 14;
+    }
+  }
   state.chimneys.push(chimney);
 
   state.lastChimneyX = adjustedBaseX;
