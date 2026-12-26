@@ -54,32 +54,32 @@ export const DEFAULT_STRUT_ANCHORS = Object.freeze([
 
 export const DEFAULT_STRUT_PALETTE = Object.freeze({
   near: Object.freeze({
-    ironOutline: '#1A2430',
+    ironOutline: '#2A1F3D',
     ironCore: '#3B4F66',
     ironMid: '#647D99',
     ironHighlight: '#DCEBFF',
-    ironInnerShade: '#263445',
-    brassEdge: '#3D2508',
+    ironInnerShade: '#3D2E54',
+    brassEdge: '#2A1F3D',
     brassDark: '#6A4414',
     brassMid: '#B8832B',
     brassBright: '#F4CF74',
     brassSpec: '#FFF3C4',
-    rivetHole: '#2B1906',
+    rivetHole: '#3D2E54',
     rivetDome: '#E9BE62',
     rivetSpec: '#FFF9DE',
   }),
   far: Object.freeze({
-    ironOutline: '#111821',
+    ironOutline: '#3D2E54',
     ironCore: '#263342',
     ironMid: '#3E5166',
     ironHighlight: 'rgba(182, 208, 234, 0.48)',
-    ironInnerShade: '#18222E',
-    brassEdge: '#271705',
+    ironInnerShade: '#3D2E54',
+    brassEdge: '#3D2E54',
     brassDark: '#472E0E',
     brassMid: '#7D581F',
     brassBright: '#B08A42',
     brassSpec: '#D4B774',
-    rivetHole: '#1A0F03',
+    rivetHole: '#3D2E54',
     rivetDome: '#9D7935',
     rivetSpec: '#D6BD81',
   }),
@@ -170,7 +170,7 @@ function drawForgedStrutBar(ctx, anchor, palette, isFar) {
   ctx.moveTo(topX, topY + 0.35);
   ctx.quadraticCurveTo(ctrlX, ctrlY, bottomX, bottomY - 0.35);
   ctx.strokeStyle = palette.ironOutline;
-  ctx.lineWidth = w + 1.1;
+  ctx.lineWidth = w + 0.75;
   ctx.stroke();
 
   // 2) Main wrought-iron core

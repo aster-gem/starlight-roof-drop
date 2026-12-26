@@ -21,49 +21,49 @@ const LIVERY_PRESETS = {
     sleighBody: '#5E2D1E',
     sleighBodyLight: '#8F4B30',
     sleighBodyDark: '#2E130B',
-    grainColor: '#260E07',
+    grainColor: '#3D2E54',
     bevelLight: '#E8B88A',
-    plankGap: '#170804',
+    plankGap: '#2A1F3D',
   },
   walnut: {
     sleighBody: '#4A2F22',
     sleighBodyLight: '#7A513B',
     sleighBodyDark: '#24150E',
-    grainColor: '#1E110B',
+    grainColor: '#3D2E54',
     bevelLight: '#DFC0A0',
-    plankGap: '#120905',
+    plankGap: '#2A1F3D',
   },
   royal: {
     sleighBody: '#6E1E2C',
     sleighBodyLight: '#A23546',
     sleighBodyDark: '#350B14',
-    grainColor: '#28060D',
+    grainColor: '#3D2E54',
     bevelLight: '#F0B6A2',
-    plankGap: '#1A0409',
+    plankGap: '#2A1F3D',
   },
   arctic: {
     sleighBody: '#355068',
     sleighBodyLight: '#5C82A0',
     sleighBodyDark: '#192938',
-    grainColor: '#12202C',
+    grainColor: '#3D2E54',
     bevelLight: '#C6E0F5',
-    plankGap: '#0C1620',
+    plankGap: '#2A1F3D',
   },
   pine: {
     sleighBody: '#7D4E29',
     sleighBodyLight: '#B87A46',
     sleighBodyDark: '#422510',
-    grainColor: '#361E0C',
+    grainColor: '#3D2E54',
     bevelLight: '#F5D3A3',
-    plankGap: '#211106',
+    plankGap: '#2A1F3D',
   },
   midnight: {
     sleighBody: '#2E304F',
     sleighBodyLight: '#4F5380',
     sleighBodyDark: '#17182B',
-    grainColor: '#111222',
+    grainColor: '#3D2E54',
     bevelLight: '#BCC2EB',
-    plankGap: '#0A0B16',
+    plankGap: '#2A1F3D',
   },
 };
 
@@ -413,7 +413,7 @@ export function drawSleighPlanks(ctx, opts = {}) {
       ctx.beginPath();
       ctx.moveTo(jx, jyTop);
       ctx.lineTo(jx, jyBot);
-      ctx.strokeStyle = toRgba(pal.gap, 0.72);
+      ctx.strokeStyle = 'rgba(42, 26, 48, 0.34)';
       ctx.lineWidth = 0.72;
       ctx.stroke();
 
@@ -440,7 +440,7 @@ export function drawSleighPlanks(ctx, opts = {}) {
 
     // Deep dark recessed seam groove
     traceSeamCurve(ctx, s, 0);
-    ctx.strokeStyle = toRgba(pal.gap, 0.94);
+    ctx.strokeStyle = 'rgba(42, 26, 48, 0.34)';
     ctx.lineWidth = 0.88;
     ctx.lineCap = 'round';
     ctx.stroke();
@@ -466,7 +466,7 @@ export function drawSleighPlanks(ctx, opts = {}) {
   aoGrad.addColorStop(0, toRgba(pal.bevelLight, 0.10));
   aoGrad.addColorStop(0.28, toRgba(pal.light, 0));
   aoGrad.addColorStop(0.76, toRgba(pal.dark, 0.08));
-  aoGrad.addColorStop(1, toRgba(pal.gap, 0.42));
+  aoGrad.addColorStop(1, 'rgba(42, 26, 48, 0.34)');
   ctx.fillStyle = aoGrad;
   ctx.fillRect(-38, -22, 76, 24);
 
@@ -475,7 +475,7 @@ export function drawSleighPlanks(ctx, opts = {}) {
   // Subtle crisp outer contour rim bevel so the 4-layer panel reads cleanly on dark skies
   if (showOuterRim) {
     traceHullSilhouette(ctx);
-    ctx.strokeStyle = toRgba(pal.gap, 0.68);
+    ctx.strokeStyle = 'rgba(42, 26, 48, 0.34)';
     ctx.lineWidth = 0.85;
     ctx.stroke();
   }

@@ -13,20 +13,20 @@
  */
 
 const DEFAULT_TRIM_PALETTE = Object.freeze({
-  outlineDark: '#261407',
+  outlineDark: '#2A1F3D',
   metalDark: '#4B2E12',
   metalMid: '#8F6024',
   metalLight: '#C9963B',
   metalHighlight: '#F7E19C',
-  brassShadow: '#3A2108',
+  brassShadow: '#3D2E54',
   brassDeep: '#6B4214',
   brassMid: '#C78E2E',
   brassBright: '#F0C75E',
   brassSpec: '#FFF8D6',
-  steelSeam: 'rgba(30, 18, 8, 0.55)',
+  steelSeam: 'rgba(42, 26, 48, 0.34)',
   rimGlint: 'rgba(255, 248, 214, 0.85)',
-  contactShadow: 'rgba(22, 11, 4, 0.52)',
-  crescentDark: 'rgba(42, 22, 6, 0.72)',
+  contactShadow: 'rgba(42, 26, 48, 0.34)',
+  crescentDark: 'rgba(42, 26, 48, 0.46)',
 });
 
 /**
@@ -119,7 +119,7 @@ function drawMetalTrimBands(ctx, pal) {
   // Dark outer backing / bevel border
   traceUpperGunwale(ctx);
   ctx.strokeStyle = pal.outlineDark;
-  ctx.lineWidth = 4.4;
+  ctx.lineWidth = 3.8;
   ctx.stroke();
 
   // Primary metallic brass band
@@ -141,8 +141,12 @@ function drawMetalTrimBands(ctx, pal) {
   ctx.save();
   ctx.translate(0, -0.75);
   traceUpperGunwale(ctx);
-  ctx.strokeStyle = pal.metalHighlight;
-  ctx.lineWidth = 0.9;
+  const gunwaleRimGrad = ctx.createLinearGradient(-34.2, -18.0, 34.4, -18.2);
+  gunwaleRimGrad.addColorStop(0, '#B9C8F5');
+  gunwaleRimGrad.addColorStop(0.55, pal.metalHighlight);
+  gunwaleRimGrad.addColorStop(1, '#F7E1A8');
+  ctx.strokeStyle = gunwaleRimGrad;
+  ctx.lineWidth = 0.95;
   ctx.stroke();
   ctx.restore();
 
@@ -154,7 +158,7 @@ function drawMetalTrimBands(ctx, pal) {
 
   traceLowerKeelTrim(ctx);
   ctx.strokeStyle = pal.outlineDark;
-  ctx.lineWidth = 4.2;
+  ctx.lineWidth = 3.6;
   ctx.stroke();
 
   traceLowerKeelTrim(ctx);

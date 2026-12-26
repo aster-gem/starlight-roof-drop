@@ -15,11 +15,11 @@
 const DEFAULT_LIVERY = {
   sleighBody: '#4E261C',
   sleighBodyLight: '#723A28',
-  sleighBodyDark: '#2C140F',
+  sleighBodyDark: '#342038',
   trimColor: '#D4B06A',
   trimHighlight: '#F7E7B8',
   runnerColor: '#8CA6C4',
-  runnerDark: '#3E5168',
+  runnerDark: '#3D2E54',
   runnerHighlight: '#E3F0FF',
   brassBase: '#B07D2B',
   brassMid: '#E3B34C',
@@ -78,8 +78,8 @@ function drawSingleRunner(ctx, palette, offsetX, offsetY, isFar) {
   ctx.bezierCurveTo(26.5, 17.5, 31.5, 12, 30.5, 5.2);
   ctx.bezierCurveTo(29.8, 1.0, 25.5, -0.2, 23.5, 2.4);
   ctx.bezierCurveTo(22.4, 3.8, 23.2, 5.6, 24.8, 5.4);
-  ctx.strokeStyle = isFar ? '#263445' : palette.runnerDark;
-  ctx.lineWidth = isFar ? 3.2 : 3.9;
+  ctx.strokeStyle = isFar ? '#3D2E54' : palette.runnerDark;
+  ctx.lineWidth = isFar ? 2.8 : 3.4;
   ctx.stroke();
 
   // Mid cold-steel forged core
@@ -100,8 +100,17 @@ function drawSingleRunner(ctx, palette, offsetX, offsetY, isFar) {
   ctx.lineTo(15.5, 16.4);
   ctx.bezierCurveTo(24.5, 16.4, 29.2, 11.4, 28.8, 5.7);
   ctx.bezierCurveTo(28.5, 3.2, 26.8, 2.0, 25.2, 2.5);
-  ctx.strokeStyle = isFar ? 'rgba(200, 224, 248, 0.45)' : palette.runnerHighlight;
-  ctx.lineWidth = isFar ? 0.75 : 1.05;
+  if (isFar) {
+    ctx.strokeStyle = 'rgba(200, 214, 248, 0.48)';
+    ctx.lineWidth = 0.75;
+  } else {
+    const runnerRimGrad = ctx.createLinearGradient(-20, 16.4, 28.8, 2.5);
+    runnerRimGrad.addColorStop(0, '#B9C8F5');
+    runnerRimGrad.addColorStop(0.55, palette.runnerHighlight);
+    runnerRimGrad.addColorStop(1, '#F7E1A8');
+    ctx.strokeStyle = runnerRimGrad;
+    ctx.lineWidth = 1.05;
+  }
   ctx.stroke();
 
   // Small scroll finial dot on curled prow tip
@@ -120,8 +129,8 @@ function drawStruts(ctx, palette, offsetX, offsetY, isFar) {
   ctx.save();
   ctx.translate(offsetX, offsetY);
   ctx.lineCap = 'round';
-  const strokeMain = isFar ? '#394B60' : palette.runnerDark;
-  const strokeEdge = isFar ? '#647C96' : palette.runnerColor;
+  const strokeMain = isFar ? '#3D2E54' : palette.runnerDark;
+  const strokeEdge = isFar ? '#756898' : palette.runnerColor;
 
   // Rear diagonal strut
   ctx.beginPath();
@@ -156,7 +165,7 @@ function drawStruts(ctx, palette, offsetX, offsetY, isFar) {
   if (!isFar) {
     // Brass foot collars where struts grip the runner
     ctx.fillStyle = palette.brassMid;
-    ctx.strokeStyle = '#3B250A';
+    ctx.strokeStyle = '#2A1F3D';
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     ctx.arc(-15.5, 16.9, 1.5, 0, Math.PI * 2);
@@ -190,9 +199,9 @@ function drawPlankedBody(ctx, palette) {
   // Subtle alternating horizontal plank strips for crafted timber look
   const plankBands = [
     { y0: -5.5, y1: -1.0, tint: 'rgba(255, 228, 190, 0.08)' },
-    { y0: -1.0, y1: 3.4, tint: 'rgba(18, 8, 5, 0.14)' },
+    { y0: -1.0, y1: 3.4, tint: 'rgba(42, 26, 48, 0.12)' },
     { y0: 3.4, y1: 7.7, tint: 'rgba(255, 220, 175, 0.07)' },
-    { y0: 7.7, y1: 12.2, tint: 'rgba(14, 6, 4, 0.22)' },
+    { y0: 7.7, y1: 12.2, tint: 'rgba(42, 26, 48, 0.18)' },
   ];
   for (let i = 0; i < plankBands.length; i++) {
     const b = plankBands[i];
@@ -214,7 +223,7 @@ function drawPlankedBody(ctx, palette) {
     ctx.beginPath();
     ctx.moveTo(-28, sy - 0.5);
     ctx.quadraticCurveTo(0, sy + 1.1, 28, sy - 0.7);
-    ctx.strokeStyle = 'rgba(20, 8, 4, 0.62)';
+    ctx.strokeStyle = 'rgba(42, 26, 48, 0.34)';
     ctx.lineWidth = 0.85;
     ctx.stroke();
 
@@ -227,7 +236,7 @@ function drawPlankedBody(ctx, palette) {
   }
 
   // Subtle butt-joint vertical plank seams (staggered)
-  ctx.strokeStyle = 'rgba(22, 9, 5, 0.50)';
+  ctx.strokeStyle = 'rgba(42, 26, 48, 0.34)';
   ctx.lineWidth = 0.65;
   ctx.beginPath();
   ctx.moveTo(-6, 3.8);
@@ -261,8 +270,8 @@ function drawMetalTrim(ctx, palette) {
 
   // Full perimeter protective metallic rim
   traceHullPath(ctx);
-  ctx.strokeStyle = '#332210';
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = '#2A1F3D';
+  ctx.lineWidth = 2.1;
   ctx.stroke();
 
   traceHullPath(ctx);
@@ -286,13 +295,17 @@ function drawMetalTrim(ctx, palette) {
   ctx.lineTo(10, 3.9);
   ctx.bezierCurveTo(14.3, 3.9, 15.5, -0.4, 19.6, -2.5);
   ctx.lineTo(27.2, -3.0);
-  ctx.strokeStyle = palette.trimHighlight;
-  ctx.lineWidth = 0.65;
+  const gunwaleRimGrad = ctx.createLinearGradient(-25.6, -5.6, 27.2, -3.0);
+  gunwaleRimGrad.addColorStop(0, '#B9C8F5');
+  gunwaleRimGrad.addColorStop(0.55, '#E7DCFA');
+  gunwaleRimGrad.addColorStop(1, '#F7E1A8');
+  ctx.strokeStyle = gunwaleRimGrad;
+  ctx.lineWidth = 0.8;
   ctx.stroke();
 
   // Corner fender bracket plate at prow lip
   ctx.fillStyle = palette.brassMid;
-  ctx.strokeStyle = '#3A240C';
+  ctx.strokeStyle = '#2A1F3D';
   ctx.lineWidth = 0.6;
   ctx.beginPath();
   ctx.moveTo(20.5, -2.8);
@@ -328,7 +341,7 @@ function drawBrassRivets(ctx, palette) {
     const rv = HULL_RIVETS[i];
 
     // Dark recessed collar ring
-    ctx.fillStyle = '#2B1807';
+    ctx.fillStyle = '#3D2E54';
     ctx.beginPath();
     ctx.arc(rv.x, rv.y, rv.r + 0.38, 0, Math.PI * 2);
     ctx.fill();
@@ -376,7 +389,7 @@ function drawProwBell(ctx, palette, bellShake, t) {
 
   ctx.save();
   // Mounting post on prow fender
-  ctx.strokeStyle = '#3B250A';
+  ctx.strokeStyle = '#2A1F3D';
   ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -397,7 +410,7 @@ function drawProwBell(ctx, palette, bellShake, t) {
 
   // Brass top ring / cap
   ctx.fillStyle = palette.brassBase;
-  ctx.strokeStyle = '#382108';
+  ctx.strokeStyle = '#2A1F3D';
   ctx.lineWidth = 0.65;
   ctx.beginPath();
   ctx.arc(0, 0, 1.35, 0, Math.PI * 2);
@@ -431,7 +444,7 @@ function drawProwBell(ctx, palette, bellShake, t) {
   ctx.fillStyle = domeGrad;
   ctx.fill();
 
-  ctx.strokeStyle = '#382108';
+  ctx.strokeStyle = '#2A1F3D';
   ctx.lineWidth = 0.85;
   ctx.stroke();
 

@@ -13,8 +13,8 @@
 
 const STEEL_PALETTE = {
   // Backlit dark steel underside edge
-  farDarkEdge: '#182230',
-  nearDarkEdge: '#212E40',
+  farDarkEdge: '#3D2E54',
+  nearDarkEdge: '#2A1F3D',
   // Forged steel body
   farBodyLow: '#33465E',
   farBodyMid: '#526B87',
@@ -133,7 +133,7 @@ function drawAnchorPads(ctx, isFar) {
   for (const base of BASE_STRUT_ANCHORS) {
     ctx.beginPath();
     ctx.roundRect(base.x - 2.4, base.y - 0.85, 4.8, 1.7, 0.7);
-    ctx.fillStyle = isFar ? '#2B3B50' : '#4E6887';
+    ctx.fillStyle = isFar ? '#3D2E54' : '#53456E';
     ctx.fill();
 
     // Small cold-steel rivet dot on top face
@@ -157,12 +157,12 @@ function drawSingleRunner(ctx, offsetX, offsetY, isFar, t) {
   // 1) Backlit dark steel outer base silhouette (gives solid mass and edge separation)
   traceRunnerSpine(ctx);
   ctx.strokeStyle = isFar ? STEEL_PALETTE.farDarkEdge : STEEL_PALETTE.nearDarkEdge;
-  ctx.lineWidth = isFar ? 2.8 : 3.4;
+  ctx.lineWidth = isFar ? 2.4 : 2.9;
   ctx.stroke();
 
   // 2) Dedicated backlit dark-steel underside razor blade (touches y = +10 for near runner)
   traceUndersideEdge(ctx);
-  ctx.strokeStyle = isFar ? '#121A26' : '#182433';
+  ctx.strokeStyle = isFar ? '#3D2E54' : '#2A1F3D';
   ctx.lineWidth = isFar ? 0.95 : 1.15;
   ctx.stroke();
 
@@ -184,8 +184,17 @@ function drawSingleRunner(ctx, offsetX, offsetY, isFar, t) {
 
   // 4) Cold-steel specular bevel highlight along upper edge & curled prow tip
   traceSpecularArc(ctx);
-  ctx.strokeStyle = isFar ? STEEL_PALETTE.farSpecular : STEEL_PALETTE.nearSpecular;
-  ctx.lineWidth = isFar ? 0.6 : 0.85;
+  if (isFar) {
+    ctx.strokeStyle = STEEL_PALETTE.farSpecular;
+    ctx.lineWidth = 0.6;
+  } else {
+    const specGrad = ctx.createLinearGradient(-31.2, 7.1, 33.1, -5.5);
+    specGrad.addColorStop(0, '#B9C8F5');
+    specGrad.addColorStop(0.55, STEEL_PALETTE.nearSpecular);
+    specGrad.addColorStop(1, '#F7E1A8');
+    ctx.strokeStyle = specGrad;
+    ctx.lineWidth = 0.9;
+  }
   ctx.stroke();
 
   // 5) Subtle animated cold-steel glint pulse traveling along near runner curl
