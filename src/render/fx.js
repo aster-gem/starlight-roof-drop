@@ -16,6 +16,7 @@ import { renderBurstFiveLayer, MAX_BURST_LAYERS } from './fx/burst_five_layer.js
 
 const _fxGradCache = new WeakMap();
 const CONFETTI_MAX_COUNT = 36;
+const DAWN_RITARDANDO_TOTAL_SEC = 2.87;
 const BURST_POOL_SIZE = 16;
 
 function getFxGradCache(ctx) {
@@ -112,6 +113,7 @@ export function createFxController(seed = 9001) {
   let feverPulsePhase = 0;
   let nextShootingStarTimer = 3.2;
   let squallIntensity = 0;
+  let dawnRitardElapsed = -1;
 
   // R7-W2-01: Zero-GC pre-allocated batch buckets for drawSnowAndConfetti
   const SNOW_DOT_ALPHAS = [0.35, 0.60, 0.85];
@@ -314,6 +316,7 @@ export function createFxController(seed = 9001) {
       emotes.length = 0;
       nextShootingStarTimer = 3.2;
       squallIntensity = 0;
+      dawnRitardElapsed = -1;
       shakeAmp = 0;
       shakeTime = 0;
       auroraFlash = 0;
@@ -327,6 +330,7 @@ export function createFxController(seed = 9001) {
     stepFx(events, state, dt) {
       const safeDt = clamp(dt, 0, CONSTANTS.MAX_FRAME_DT);
       feverPulsePhase += safeDt * 3.8;
+      if (dawnRitardElapsed >= 0) dawnRitardElapsed += safeDt;
 
       const weatherId = state.weatherEvent ? state.weatherEvent.id : null;
       const isStarfall = weatherId === 'SILVER_STARFALL';
@@ -517,11 +521,41 @@ export function createFxController(seed = 9001) {
             case 'GIFT_SCORED':
               spawnBurst(ev.x, ev.y, 12, PALETTE.starGold, 45, 160, 2.5, 5, 0.35, 0.7);
               spawnSnowCapPuff(ev.x, ev.y, 7);
+              if (ev.chimneyType === 'GOLDEN_WISH') {
+                rings.push({ x: ev.x - state.camX, y: ev.y, r: 10, maxR: 92, life: 0.62, maxLife: 0.62, color: PALETTE.starGold, alphaScale: 0.72, lwScale: 0.85 });
+                for (let m = 0; m < 5; m++) {
+                  embers.push({
+                    x: ev.x - state.camX + rng.range(-18, 18),
+                    y: ev.y + rng.range(-6, 8),
+                    vx: rng.range(-18, 18),
+                    vy: rng.range(-64, -26),
+                    r: rng.range(1.6, 2.8),
+                    color: m % 3 === 0 ? '#FFF3C4' : PALETTE.starGold,
+                    life: rng.range(0.55, 0.95),
+                    maxLife: 0.95,
+                  });
+                }
+              }
               addFloater(ev.x, ev.y - 26, ev.windBreakerBonus ? `⚡ +${ev.points}` : `+${ev.points}`, ev.windBreakerBonus ? PALETTE.starGold : PALETTE.snow, ev.windBreakerBonus ? 1.15 : 1.0);
               break;
             case 'PERFECT_DROP':
               spawnBurst(ev.x, ev.y, 22, PALETTE.auroraMint, 75, 230, 3, 6, 0.45, 0.85);
               spawnSnowCapPuff(ev.x, ev.y, 10);
+              if (ev.chimneyType === 'GOLDEN_WISH') {
+                rings.push({ x: ev.x - state.camX, y: ev.y, r: 12, maxR: 116, life: 0.68, maxLife: 0.68, color: PALETTE.starGold, alphaScale: 0.76, lwScale: 0.9 });
+                for (let m = 0; m < 7; m++) {
+                  embers.push({
+                    x: ev.x - state.camX + rng.range(-22, 22),
+                    y: ev.y + rng.range(-8, 8),
+                    vx: rng.range(-22, 22),
+                    vy: rng.range(-72, -30),
+                    r: rng.range(1.8, 3.0),
+                    color: m % 3 === 0 ? '#FFF3C4' : PALETTE.starGold,
+                    life: rng.range(0.6, 1.0),
+                    maxLife: 1.0,
+                  });
+                }
+              }
               addFloater(ev.x, ev.y - 34, `✦ +${ev.points}`, PALETTE.starGold, 1.28);
               requestAuroraFlash(0.45);
               break;
@@ -536,6 +570,7 @@ export function createFxController(seed = 9001) {
             case 'LID_BLOCKED':
               shakeAmp = 8;
               shakeTime = 0.22;
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 10, maxR: 72, life: 0.36, maxLife: 0.36, color: '#7E8D9E', alphaScale: 0.46, lwScale: 0.75 });
               spawnBurst(ev.x, ev.y, 14, PALETTE.closedLidRim, 60, 190, 2.5, 5, 0.3, 0.6);
               break;
             case 'ORNAMENT_SHATTER':
@@ -659,6 +694,7 @@ export function createFxController(seed = 9001) {
               break;
             case 'DAWN_COMPLETE': {
               requestAuroraFlash(0.34);
+              dawnRitardElapsed = 0;
               const vw = state.viewW || 1280;
               const budget = Math.max(0, Math.min(24, CONFETTI_MAX_COUNT - confetti.length));
               for (let k = 0; k < budget; k++) {
@@ -673,6 +709,7 @@ export function createFxController(seed = 9001) {
                   h: rng.range(1.6, 2.8),
                   color: k % 3 === 0 ? PALETTE.starGold : (k % 3 === 1 ? '#FFF3C4' : PALETTE.auroraMint),
                   life: 3.8,
+                  dawnRitard: true,
                 });
               }
               break;
@@ -791,12 +828,16 @@ export function createFxController(seed = 9001) {
       }
       floaters.length = w;
 
+      const dawnDamp = dawnRitardElapsed >= 0
+        ? lerpRange(1.0, reducedMotion ? 0.45 : 0.35, 1 - Math.pow(1 - clamp(dawnRitardElapsed / DAWN_RITARDANDO_TOTAL_SEC, 0, 1), 2))
+        : 1.0;
       w = 0;
       for (let i = 0; i < confetti.length; i++) {
         const c = confetti[i];
-        c.x += (c.vx - state.scrollSpeed * 0.12) * safeDt;
-        c.y += c.vy * safeDt;
-        c.rot += c.vRot * safeDt;
+        const damp = c.dawnRitard ? dawnDamp : 1.0;
+        c.x += (c.vx * damp - (state.scrollSpeed || 0) * 0.12) * safeDt;
+        c.y += c.vy * damp * safeDt;
+        c.rot += c.vRot * damp * safeDt;
         c.life -= safeDt;
         if (c.life > 0 && c.y < 760) confetti[w++] = c;
       }
@@ -1363,9 +1404,9 @@ export function createFxController(seed = 9001) {
         const rg = rings[i];
         const a = clamp(rg.life / rg.maxLife, 0, 1);
         ctx.save();
-        ctx.globalAlpha = a * 0.78;
+        ctx.globalAlpha = a * (rg.alphaScale ?? 0.78);
         ctx.strokeStyle = rg.color;
-        ctx.lineWidth = 3.5 * a + 1;
+        ctx.lineWidth = (3.5 * a + 1) * (rg.lwScale ?? 1.0);
         ctx.beginPath();
         ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
         ctx.stroke();
