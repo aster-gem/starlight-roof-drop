@@ -25,8 +25,15 @@ const ALLOWED_EVENTS = new Set([
   'BELL_RUNG',
   'BELL_SHATTER_RING',
   'AURORA_NOVA',
+  'ECHO_BOUNCE',
+  'ECHO_CATCH',
 ]);
 const ALLOWED_GIFT_TYPES = new Set(['STANDARD_RED', 'HEAVY_GOLD', 'STAR_ORNAMENT']);
+const ALLOWED_LIVERIES = new Set(['CLASSIC', 'STARLIGHT_GOLD', 'FROST_MINT_REINDEER', 'VELVET_BERRY']);
+
+function cleanLivery(v) {
+  return (typeof v === 'string' && ALLOWED_LIVERIES.has(v)) ? v : 'CLASSIC';
+}
 
 function clampNum(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -106,6 +113,7 @@ export function sanitizeRemotePacket(raw, selfId = null) {
 
   const name = cleanStr(pkt.name, 16, id.slice(0, 6).toUpperCase());
   const color = cleanColor(pkt.color);
+  const livery = cleanLivery(pkt.livery);
 
   if (type === 'hello') {
     return {
@@ -114,6 +122,7 @@ export function sanitizeRemotePacket(raw, selfId = null) {
       id,
       name,
       color,
+      livery,
     };
   }
 
@@ -136,6 +145,7 @@ export function sanitizeRemotePacket(raw, selfId = null) {
       id,
       name,
       color,
+      livery,
       screenX: clampNum(pkt.screenX, -100, 3200),
       y: clampNum(pkt.y, -200, 1200),
       vx: clampNum(pkt.vx, -1600, 1600),
@@ -154,6 +164,9 @@ export function sanitizeRemotePacket(raw, selfId = null) {
   if (pkt.x !== undefined && !isFiniteNum(pkt.x)) return null;
   if (pkt.y !== undefined && !isFiniteNum(pkt.y)) return null;
   if (pkt.points !== undefined && !isFiniteNum(pkt.points)) return null;
+  if (pkt.screenX !== undefined && !isFiniteNum(pkt.screenX)) return null;
+  if (pkt.vx !== undefined && !isFiniteNum(pkt.vx)) return null;
+  if (pkt.vy !== undefined && !isFiniteNum(pkt.vy)) return null;
 
   const giftType = ALLOWED_GIFT_TYPES.has(pkt.giftType) ? pkt.giftType : null;
   const out = {
@@ -168,6 +181,13 @@ export function sanitizeRemotePacket(raw, selfId = null) {
     points: isFiniteNum(pkt.points) ? Math.floor(clampNum(pkt.points, 0, 1e6)) : 0,
   };
   if (giftType) out.giftType = giftType;
+  if (isFiniteNum(pkt.screenX)) out.screenX = clampNum(pkt.screenX, -100, 3200);
+  if (isFiniteNum(pkt.vx)) out.vx = clampNum(pkt.vx, -1200, 1200);
+  if (isFiniteNum(pkt.vy)) out.vy = clampNum(pkt.vy, -1200, 1200);
+  if (pkt.echoId !== undefined) {
+    const cleanEcho = cleanStr(String(pkt.echoId), 32, '');
+    if (cleanEcho) out.echoId = cleanEcho;
+  }
   return out;
 }
 
@@ -188,6 +208,7 @@ export function createGhostStore({
         id: pkt.id,
         name: pkt.name,
         color: pkt.color,
+        livery: cleanLivery(pkt.livery),
         seed: pkt.seed,
         screenX: pkt.screenX,
         y: pkt.y,
@@ -213,6 +234,7 @@ export function createGhostStore({
 
     entry.name = pkt.name;
     entry.color = pkt.color;
+    entry.livery = cleanLivery(pkt.livery);
     entry.seed = pkt.seed;
     entry.targetX = pkt.screenX;
     entry.targetY = pkt.y;
@@ -232,6 +254,7 @@ export function createGhostStore({
     if (existing) {
       existing.name = pkt.name;
       existing.color = pkt.color;
+      if (pkt.livery) existing.livery = cleanLivery(pkt.livery);
       existing.lastSeenMs = nowMs;
     }
   }
@@ -267,6 +290,7 @@ export function createGhostStore({
         id: entry.id,
         name: entry.name,
         color: entry.color,
+        livery: entry.livery || 'CLASSIC',
         seed: entry.seed,
         screenX: entry.screenX,
         y: entry.y,
@@ -321,6 +345,7 @@ export function createRoomClient({
   id = makeClientId(),
   name = '',
   color = '#5CE6C0',
+  livery = 'CLASSIC',
   sendHz = DEFAULT_SEND_HZ,
   staleMs = DEFAULT_STALE_MS,
   nowFn = () => Date.now(),
@@ -333,6 +358,7 @@ export function createRoomClient({
   const cleanId = cleanStr(id, 48, makeClientId());
   const cleanName = cleanStr(name, 16, cleanId.slice(0, 4).toUpperCase());
   const cleanClr = cleanColor(color);
+  let currentLivery = cleanLivery(livery);
   const store = createGhostStore({ staleMs });
 
   const minSendIntervalMs = 1000 / Math.max(1, sendHz);
@@ -386,7 +412,7 @@ export function createRoomClient({
           if (ws) {
             ws.onopen = () => {
               wsConnected = true;
-              emitPacket({ type: 'hello', seed, id: cleanId, name: cleanName, color: cleanClr });
+              emitPacket({ type: 'hello', seed, id: cleanId, name: cleanName, color: cleanClr, livery: currentLivery });
             };
             ws.onmessage = (ev) => handleIncoming(ev.data);
             ws.onclose = () => { wsConnected = false; };
@@ -399,7 +425,7 @@ export function createRoomClient({
       }
     }
 
-    emitPacket({ type: 'hello', seed, id: cleanId, name: cleanName, color: cleanClr });
+    emitPacket({ type: 'hello', seed, id: cleanId, name: cleanName, color: cleanClr, livery: currentLivery });
   }
 
   function sendState(snapshot, force = false) {
@@ -414,6 +440,7 @@ export function createRoomClient({
       id: cleanId,
       name: cleanName,
       color: cleanClr,
+      livery: snapshot.livery ? cleanLivery(snapshot.livery) : currentLivery,
       screenX: Number(snapshot.screenX) || 0,
       y: Number(snapshot.y) || 0,
       vx: Number(snapshot.vx) || 0,
@@ -441,8 +468,15 @@ export function createRoomClient({
       y: Number(y) || 0,
       points: Math.floor(Number(points) || 0),
     };
-    if (extra && ALLOWED_GIFT_TYPES.has(extra.giftType)) {
-      pkt.giftType = extra.giftType;
+    if (extra && typeof extra === 'object') {
+      if (ALLOWED_GIFT_TYPES.has(extra.giftType)) pkt.giftType = extra.giftType;
+      if (isFiniteNum(extra.screenX)) pkt.screenX = clampNum(extra.screenX, -100, 3200);
+      if (isFiniteNum(extra.vx)) pkt.vx = clampNum(extra.vx, -1200, 1200);
+      if (isFiniteNum(extra.vy)) pkt.vy = clampNum(extra.vy, -1200, 1200);
+      if (extra.echoId !== undefined) {
+        const cleanEcho = cleanStr(String(extra.echoId), 32, '');
+        if (cleanEcho) pkt.echoId = cleanEcho;
+      }
     }
     emitPacket(pkt);
     return true;
@@ -489,6 +523,7 @@ export function createRoomClient({
     close,
     sendState,
     sendEvent,
+    setLivery(next) { currentLivery = cleanLivery(next); },
     injectPacket: handleIncoming,
     getGhosts: () => store.getGhosts(),
     getStatus,
