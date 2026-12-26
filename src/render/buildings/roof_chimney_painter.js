@@ -25,8 +25,8 @@ export const WARM_WINDOW_MAX_ALPHA = 0.42;
 export const PENDING_RTT_NEUTRAL_MS = 150;
 export const FLAG_POLE_CLEARANCE_PX = 3;
 
-const INK_COLOR = '#161217';
-const INK_WARM = '#1F1614';
+const INK_COLOR = '#2F3658';
+const INK_WARM = '#3A2B36';
 
 const ROOF_PALETTES = {
   chalet: {
@@ -35,7 +35,7 @@ const ROOF_PALETTES = {
     lit: '#5B4B58',
     dark: '#251E28',
     rim: '#8C7A8A',
-    lipInk: '#171118',
+    lipInk: '#2F2638',
     fascia: '#3E2A20',
     fasciaLit: '#6E4B35',
     shingleH: 13,
@@ -48,7 +48,7 @@ const ROOF_PALETTES = {
     lit: '#516A8B',
     dark: '#1F2A3A',
     rim: '#86A1C2',
-    lipInk: '#141B26',
+    lipInk: '#26324A',
     fascia: '#423026',
     fasciaLit: '#70523D',
     shingleH: 11,
@@ -61,7 +61,7 @@ const ROOF_PALETTES = {
     lit: '#8F5249',
     dark: '#41211E',
     rim: '#BF7E70',
-    lipInk: '#261210',
+    lipInk: '#3D2224',
     fascia: '#472E22',
     fasciaLit: '#7A513B',
     shingleH: 12,
@@ -74,7 +74,7 @@ const ROOF_PALETTES = {
     lit: '#4C597F',
     dark: '#1C2233',
     rim: '#7D8FB8',
-    lipInk: '#121623',
+    lipInk: '#28304C',
     fascia: '#3B2D26',
     fasciaLit: '#664E3E',
     shingleH: 12,
@@ -89,7 +89,7 @@ const CHIMNEY_PALETTES = {
     lit: '#8C665C',
     shade: '#4A3330',
     brickAlt: '#7A574F',
-    mortar: '#241918',
+    mortar: '#3A2A2D',
     crownBase: '#5B4947',
     crownLit: '#7C6865',
     highlight: '#D5B2A2',
@@ -99,7 +99,7 @@ const CHIMNEY_PALETTES = {
     lit: '#5E8292',
     shade: '#2D434D',
     brickAlt: '#507282',
-    mortar: '#1A272E',
+    mortar: '#2A3F4A',
     crownBase: '#3A5360',
     crownLit: '#56788A',
     highlight: '#A9C8D6',
@@ -109,7 +109,7 @@ const CHIMNEY_PALETTES = {
     lit: '#E0B046',
     shade: '#825B14',
     brickAlt: '#CA952E',
-    mortar: '#3F2B0A',
+    mortar: '#5C431B',
     crownBase: '#D9A726',
     crownLit: '#FFE17D',
     highlight: '#FFF0B0',
@@ -119,7 +119,7 @@ const CHIMNEY_PALETTES = {
     lit: '#6C91AB',
     shade: '#344B5C',
     brickAlt: '#5B7E96',
-    mortar: '#1C2B36',
+    mortar: '#2E4354',
     crownBase: '#426176',
     crownLit: '#78A2BD',
     highlight: '#CBEAFF',
@@ -129,7 +129,7 @@ const CHIMNEY_PALETTES = {
     lit: '#646D80',
     shade: '#323742',
     brickAlt: '#575F70',
-    mortar: '#1C1F26',
+    mortar: '#31384A',
     crownBase: '#3E4552',
     crownLit: '#5E687A',
     highlight: '#A7B1C4',
@@ -139,7 +139,7 @@ const CHIMNEY_PALETTES = {
     lit: '#4E5B73',
     shade: '#272E3D',
     brickAlt: '#434E63',
-    mortar: '#191F2A',
+    mortar: '#2E364D',
     crownBase: '#31394A',
     crownLit: '#48546B',
     highlight: '#8495B2',
@@ -277,6 +277,24 @@ export function computeChimneyAnchor(house, chimney) {
     straddlesPeak,
     houseStyle: house.style || 'cottage',
   };
+}
+
+/**
+ * R3-T10: Pure visual masonry taper helper.
+ * Leaves physical openW/outerW/rimForgiveness untouched while keeping:
+ *  - topW >= openW * 0.88
+ *  - botW >= openW * 0.84
+ *  - WIDE visual shaft width >= 86px
+ */
+export function computeVisualShaftWidths(chimney) {
+  const openW = Math.max(16, safeNum(chimney?.openW, 48));
+  const shaftW = openW + 10;
+  const isWide = chimney?.type === 'WIDE';
+  const minTopW = isWide ? Math.max(86, openW * 0.88) : openW * 0.88;
+  const minBotW = isWide ? Math.max(86, openW * 0.84) : openW * 0.84;
+  const topW = Math.max(minTopW, shaftW * 0.94);
+  const botW = Math.max(minBotW, Math.min(topW, shaftW * 0.88));
+  return { topW, botW, isWide };
 }
 
 /**
@@ -443,7 +461,7 @@ export function drawGouacheRoof(ctx, house, camX, opts = {}) {
   ctx.fillRect(leftX - 2, eaveY - 6, (rightX - leftX) * 0.55, 2.5);
 
   // Soft AO shadow cast downward from thick snow ridge cap
-  ctx.strokeStyle = 'rgba(12, 16, 28, 0.45)';
+  ctx.strokeStyle = 'rgba(30, 38, 72, 0.28)';
   ctx.lineWidth = 7 + snowBonus * 0.4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -467,6 +485,22 @@ export function drawGouacheRoof(ctx, house, camX, opts = {}) {
   ctx.closePath();
   ctx.stroke();
 
+  // 4b) Lightweight ridge cap batten on cottage / dormer roofs (R3-T10 / 1C-04)
+  if (house.style === 'cottage' || house.style === 'dormer') {
+    const battenHalf = Math.min(20, hw * 0.14);
+    ctx.strokeStyle = pal.fasciaLit;
+    ctx.lineWidth = isMobile ? 2.2 : 2.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(peakX - battenHalf, peakY + battenHalf * 0.24 - 1);
+    ctx.lineTo(peakX, peakY - 2);
+    ctx.lineTo(peakX + battenHalf, peakY + battenHalf * 0.24 - 1);
+    ctx.stroke();
+    ctx.strokeStyle = INK_COLOR;
+    ctx.lineWidth = innerLineW;
+    ctx.stroke();
+  }
+
   // 5) Thick sculpted snow cap with shaded belly, moonlit ridge, and ink outline
   const baseCap = house.style === 'chalet' ? 11.5 : (house.style === 'cottage' ? 10 : 9);
   const capW = baseCap + snowBonus;
@@ -478,8 +512,8 @@ export function drawGouacheRoof(ctx, house, camX, opts = {}) {
   const syPeak = peakY - 1;
 
   // Snow outer ink border (creates cohesive HB-17 sticker-book line weight)
-  ctx.strokeStyle = '#1B2030';
-  ctx.lineWidth = capW + inkW * 1.9;
+  ctx.strokeStyle = '#2F3658';
+  ctx.lineWidth = capW + inkW * 0.7;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -520,7 +554,7 @@ export function drawGouacheRoof(ctx, house, camX, opts = {}) {
   // Soft snow-drip lobes along lower eave tips
   const lobeR = Math.max(4, capW * 0.42);
   ctx.fillStyle = '#9BB4CE';
-  ctx.strokeStyle = '#1B2030';
+  ctx.strokeStyle = '#2F3658';
   ctx.lineWidth = innerLineW;
   for (const lx of [sxL + 3, sxR - 3]) {
     ctx.beginPath();
@@ -564,8 +598,13 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
   const leftSlopeY = Math.max(topY + 22, anchor.leftSlopeY);
   const rightSlopeY = Math.max(topY + 22, anchor.rightSlopeY);
   const shaftW = anchor.shaftW;
-  const shaftLeft = cx - shaftW * 0.5;
-  const shaftRight = cx + shaftW * 0.5;
+  const taper = computeVisualShaftWidths(c);
+  const topLeft = cx - taper.topW * 0.5;
+  const topRight = cx + taper.topW * 0.5;
+  const botLeft = cx - taper.botW * 0.5;
+  const botRight = cx + taper.botW * 0.5;
+  const shaftLeft = Math.min(topLeft, botLeft);
+  const shaftRight = Math.max(topRight, botRight);
   const shaftTop = topY + 10;
 
   const isChargingHeavy = Boolean(
@@ -594,13 +633,13 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
   // 2) Brick shaft silhouette clipped cleanly along the sloped roof base
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(shaftLeft, shaftTop);
-  ctx.lineTo(shaftRight, shaftTop);
-  ctx.lineTo(shaftRight, anchor.seatedOnRoof ? rightSlopeY + 2 : seatY);
+  ctx.moveTo(topLeft, shaftTop);
+  ctx.lineTo(topRight, shaftTop);
+  ctx.lineTo(botRight, anchor.seatedOnRoof ? rightSlopeY + 2 : seatY);
   if (anchor.straddlesPeak && anchor.seatedOnRoof) {
     ctx.lineTo(cx, Math.max(topY + 20, anchor.centerSlopeY - 1));
   }
-  ctx.lineTo(shaftLeft, anchor.seatedOnRoof ? leftSlopeY + 2 : seatY);
+  ctx.lineTo(botLeft, anchor.seatedOnRoof ? leftSlopeY + 2 : seatY);
   ctx.closePath();
   ctx.clip();
 
@@ -614,7 +653,7 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
   ctx.fillRect(shaftLeft - 2, shaftTop - 2, shaftW + 4, seatY - shaftTop + 10);
 
   // Staggered brick courses with recessed mortar seams (>= 1.5px desktop / 1.25px mobile)
-  const courseH = 10;
+  const courseH = 13.5;
   const maxBrickY = seatY + 4;
   for (let by = shaftTop + 2, row = 0; by < maxBrickY; by += courseH, row++) {
     const isStagger = (row & 1) === 1;
@@ -678,13 +717,13 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
   ctx.lineWidth = inkW;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(shaftLeft, shaftTop);
-  ctx.lineTo(shaftRight, shaftTop);
-  ctx.lineTo(shaftRight, anchor.seatedOnRoof ? rightSlopeY + 2 : seatY);
+  ctx.moveTo(topLeft, shaftTop);
+  ctx.lineTo(topRight, shaftTop);
+  ctx.lineTo(botRight, anchor.seatedOnRoof ? rightSlopeY + 2 : seatY);
   if (anchor.straddlesPeak && anchor.seatedOnRoof) {
     ctx.lineTo(cx, Math.max(topY + 20, anchor.centerSlopeY - 1));
   }
-  ctx.lineTo(shaftLeft, anchor.seatedOnRoof ? leftSlopeY + 2 : seatY);
+  ctx.lineTo(botLeft, anchor.seatedOnRoof ? leftSlopeY + 2 : seatY);
   ctx.closePath();
   ctx.stroke();
 
@@ -711,7 +750,7 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
 
     // Plump snow saddle drift resting naturally along the chimney-roof seam
     ctx.fillStyle = '#9BB4CE';
-    ctx.strokeStyle = '#1B2030';
+    ctx.strokeStyle = '#2F3658';
     ctx.lineWidth = innerLineW;
     ctx.beginPath();
     ctx.moveTo(shaftLeft - pad - 2, leftSlopeY - 1);
@@ -741,16 +780,17 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.strokeStyle = INK_WARM;
     ctx.lineWidth = inkW;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5, topY, outerW, 13, 3);
+    ctx.roundRect(cx - outerW * 0.5 - 2, topY + 1, outerW + 4, 9.5, 3.5);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = PALETTE.starGold;
-    ctx.strokeStyle = INK_WARM;
+    // Slim specular brass rim highlight (no second chunky fortress beam)
+    ctx.strokeStyle = PALETTE.starGold;
     ctx.lineWidth = innerLineW;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5 - 4, topY + 2.5, outerW + 8, 5.5, 2.5);
-    ctx.fill();
+    ctx.moveTo(cx - outerW * 0.5 + 3, topY + 3);
+    ctx.lineTo(cx + outerW * 0.5 - 3, topY + 3);
     ctx.stroke();
 
     if (!c.resolved) {
@@ -797,7 +837,7 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
 
     // Thick pillowy snow rim cap
     ctx.fillStyle = '#9BB4CE';
-    ctx.strokeStyle = '#1B2030';
+    ctx.strokeStyle = '#2F3658';
     ctx.lineWidth = innerLineW;
     ctx.beginPath();
     ctx.roundRect(cx - outerW * 0.5 - 3, topY - 3, outerW + 6, 8, 4);
@@ -841,34 +881,54 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.stroke();
     ctx.restore();
   } else if (c.type === 'CLOSED_LID' && !c.lidBroken) {
+    const lidHalf = outerW * 0.5 + 2;
+    const domeBaseY = topY + 4;
+    const domeCtrlY = topY - 11;
+
     ctx.fillStyle = PALETTE.closedLidIron;
     ctx.strokeStyle = INK_COLOR;
     ctx.lineWidth = inkW;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5, topY + 3, outerW, 11, 2.5);
+    ctx.roundRect(cx - outerW * 0.5, topY + 3, outerW, 9.5, 3);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#5A677C';
+    // Low Nordic cast-iron dome snow guard (quadratic Bezier arch)
+    ctx.fillStyle = '#58647A';
     ctx.beginPath();
-    ctx.moveTo(cx - outerW * 0.5 - 3, topY + 5);
-    ctx.lineTo(cx - outerW * 0.32, topY - 9);
-    ctx.lineTo(cx + outerW * 0.32, topY - 9);
-    ctx.lineTo(cx + outerW * 0.5 + 3, topY + 5);
+    ctx.moveTo(cx - lidHalf, domeBaseY);
+    ctx.quadraticCurveTo(cx, domeCtrlY, cx + lidHalf, domeBaseY);
+    ctx.quadraticCurveTo(cx, domeBaseY + 2.5, cx - lidHalf, domeBaseY);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = isChargingHeavy ? PALETTE.starGold : INK_COLOR;
+    ctx.lineWidth = isChargingHeavy ? 2.6 : inkW;
     ctx.stroke();
 
+    // Curved rim highlight / charge glow along the dome arch
     ctx.strokeStyle = isChargingHeavy ? PALETTE.starGold : PALETTE.closedLidRim;
-    ctx.lineWidth = isChargingHeavy ? 3.4 : 2.2;
-    ctx.strokeRect(cx - outerW * 0.5, topY - 4, outerW, 10);
+    ctx.lineWidth = isChargingHeavy ? 2.4 : innerLineW;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - lidHalf + 5, domeBaseY - 1.5);
+    ctx.quadraticCurveTo(cx, domeCtrlY + 2.5, cx + lidHalf - 5, domeBaseY - 1.5);
+    ctx.stroke();
+
+    // 2 subtle warm-gold rivets anchoring the dome
+    ctx.fillStyle = '#E8C67A';
+    for (const rx of [cx - lidHalf * 0.54, cx + lidHalf * 0.54]) {
+      ctx.beginPath();
+      ctx.arc(rx, domeBaseY - 0.6, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     if (isChargingHeavy) {
       ctx.strokeStyle = '#FFF3B0';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(cx - 10, topY - 8);
-      ctx.lineTo(cx - 2, topY + 1);
-      ctx.lineTo(cx + 9, topY - 5);
+      ctx.moveTo(cx - 7, topY - 4.5);
+      ctx.lineTo(cx - 1, topY + 1.2);
+      ctx.lineTo(cx + 6, topY - 3.2);
       ctx.stroke();
     }
   } else {
@@ -887,7 +947,7 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
 
     // Rounded thick snow lip matching HB-17 snow sills
     ctx.fillStyle = '#9BB4CE';
-    ctx.strokeStyle = '#1B2030';
+    ctx.strokeStyle = '#2F3658';
     ctx.lineWidth = innerLineW;
     ctx.beginPath();
     ctx.roundRect(cx - outerW * 0.5 - 2.5 - puff * 0.5, topY - 3 - puff * 0.4, outerW + 5 + puff, 7.5 + puff * 0.6, 3.8);
@@ -1206,7 +1266,7 @@ export function drawChimneyBrassFlag(ctx, c, camX, anchor, state, opts = {}) {
   if (flagState.state === 'PENDING') {
     // Neutral ivory pending bead (never owner color)
     ctx.fillStyle = '#F5F2EA';
-    ctx.strokeStyle = '#332C24';
+    ctx.strokeStyle = '#3D3540';
     ctx.lineWidth = lineW;
     ctx.beginPath();
     ctx.arc(geom.poleX, geom.poleTopY, geom.compact ? 3 : 3.6, 0, Math.PI * 2);
@@ -1215,7 +1275,7 @@ export function drawChimneyBrassFlag(ctx, c, camX, anchor, state, opts = {}) {
   } else {
     // Small triangular brass-trimmed pennant projecting strictly outward
     ctx.fillStyle = flagState.desaturated ? '#8E8F94' : flagState.color;
-    ctx.strokeStyle = '#1B1514';
+    ctx.strokeStyle = '#2F2836';
     ctx.lineWidth = lineW;
     ctx.beginPath();
     ctx.moveTo(geom.poleX, geom.poleTopY);
@@ -1264,7 +1324,7 @@ export function drawHouseSingleWarmWindow(ctx, house, camX, opts = {}) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = disconnected ? '#B8A88A' : '#FFD384';
-  ctx.strokeStyle = '#231A16';
+  ctx.strokeStyle = '#362A30';
   ctx.lineWidth = resolveLineW(1.5, Boolean(opts.isMobile));
   ctx.beginPath();
   ctx.roundRect(wx, wy, winW, winH, 2.5);
