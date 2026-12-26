@@ -7,7 +7,14 @@
 
 import { CONSTANTS, PALETTE, EMOTE_META, sanitizeEmoteId, clamp, createRng } from '../core.js';
 
+export function getMotionScale(reducedMotion = false) {
+  return reducedMotion
+    ? { shakeScale: 0.22, flashScale: 0.35, squallStep: 3 }
+    : { shakeScale: 1.0, flashScale: 1.0, squallStep: 1 };
+}
+
 export function createFxController(seed = 9001) {
+  let reducedMotion = false;
   const rng = createRng(seed);
   const particles = [];
   const trail = [];
@@ -538,9 +545,10 @@ export function createFxController(seed = 9001) {
       if (shakeAmp <= 0.1) return { x: 0, y: 0 };
       const decay = clamp(shakeTime / 0.28, 0, 1);
       const t = (1 - decay) * 55;
+      const m = getMotionScale(reducedMotion);
       return {
-        x: Math.sin(t * 2.3) * shakeAmp * decay,
-        y: Math.cos(t * 3.1) * shakeAmp * 0.7 * decay,
+        x: Math.sin(t * 2.3) * shakeAmp * decay * m.shakeScale,
+        y: Math.cos(t * 3.1) * shakeAmp * 0.7 * decay * m.shakeScale,
       };
     },
 
@@ -955,7 +963,8 @@ export function createFxController(seed = 9001) {
         const vw = state.viewW || 1280;
         const t = state.elapsedSec || 0;
         ctx.save();
-        for (let i = 0; i < 18; i++) {
+        const squallStep = getMotionScale(reducedMotion).squallStep;
+        for (let i = 0; i < 18; i += squallStep) {
           const sx = ((i * 113.7 - t * dir * 320) % (vw + 360) + (vw + 360)) % (vw + 360) - 180;
           const sy = ((i * 97.3 + t * 240) % 980) - 220;
           const len = 85 + (i % 4) * 28;
@@ -1025,7 +1034,26 @@ export function createFxController(seed = 9001) {
       }
     },
 
-    getAuroraFlash() { return auroraFlash; },
+    setReducedMotion(next) {
+      reducedMotion = Boolean(next);
+    },
+
+    isReducedMotion() {
+      return reducedMotion;
+    },
+
+    triggerEmoteShimmer(screenX, y, emoteId) {
+      const clean = sanitizeEmoteId(emoteId);
+      const color = clean ? EMOTE_META[clean].color : PALETTE.auroraMint;
+      rings.push({ x: screenX, y, r: 8, maxR: 44, life: 0.42, maxLife: 0.42, color });
+    },
+
+    triggerEmoteDuetFlourish(screenX, y) {
+      rings.push({ x: screenX, y, r: 10, maxR: 68, life: 0.56, maxLife: 0.56, color: PALETTE.starGold });
+      rings.push({ x: screenX, y, r: 6, maxR: 50, life: 0.46, maxLife: 0.46, color: PALETTE.auroraMint });
+    },
+
+    getAuroraFlash() { return auroraFlash * getMotionScale(reducedMotion).flashScale; },
     getForgeBloom() { return forgeBloom; },
     getHitFlash() { return hitFlash; },
     getFeverPulse() { return 0.5 + 0.5 * Math.sin(feverPulsePhase); },

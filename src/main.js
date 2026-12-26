@@ -21,6 +21,8 @@ import {
   loadLiveryData,
   saveLiveryData,
   EMOTE_COOLDOWN_MS,
+  EMOTE_DUET_WINDOW_MS,
+  checkEmoteDuet,
   sanitizeEmoteId,
 } from './core.js';
 import {
@@ -197,6 +199,17 @@ let pbGhostData = loadPbGhost();
 const pbRecorder = createPbGhostRecorder();
 const emoteBar = document.getElementById('emote-bar');
 let lastLocalEmoteAt = -Infinity;
+let lastRemoteEmoteAt = -Infinity;
+
+// Accessibility: respect prefers-reduced-motion safely
+try {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    fx.setReducedMotion(Boolean(mq.matches));
+    const onMq = (ev) => fx.setReducedMotion(Boolean(ev.matches));
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMq);
+  }
+} catch {}
 
 function emitLocalEmote(rawId) {
   const emoteId = sanitizeEmoteId(rawId);
@@ -205,7 +218,16 @@ function emitLocalEmote(rawId) {
   if (now - lastLocalEmoteAt < EMOTE_COOLDOWN_MS) return false;
   lastLocalEmoteAt = now;
   fx.spawnEmote(state.sleigh.screenX, state.sleigh.y, emoteId, false);
-  audio.handleEvents([{ type: 'EMOTE', emote: emoteId }], state);
+  if (checkEmoteDuet(lastRemoteEmoteAt, now, EMOTE_DUET_WINDOW_MS)) {
+    lastRemoteEmoteAt = -Infinity;
+    audio.handleEvents([{ type: 'EMOTE_DUET', emote: emoteId }], state);
+    if (typeof fx.triggerEmoteDuetFlourish === 'function') {
+      fx.triggerEmoteDuetFlourish(state.sleigh.screenX, state.sleigh.y);
+    }
+    state.sleigh.tuckPulse = Math.max(state.sleigh.tuckPulse || 0, 0.48);
+  } else {
+    audio.handleEvents([{ type: 'EMOTE', emote: emoteId }], state);
+  }
   haptics.vibrate(10);
   if (activeRoomCode && roomClient) {
     roomClient.sendEvent('EMOTE', state.sleigh.screenX, state.sleigh.y, 0, { emote: emoteId });
@@ -274,6 +296,11 @@ function makeClient(code) {
         const ey = partner ? partner.y : (pkt.y || CONSTANTS.SLEIGH_Y);
         fx.spawnEmote(ex, ey, pkt.emote, true);
         audio.handleEvents([{ type: 'EMOTE', emote: pkt.emote }], state);
+        lastRemoteEmoteAt = performance.now();
+        state.sleigh.tuckPulse = Math.max(state.sleigh.tuckPulse || 0, 0.36);
+        if (typeof fx.triggerEmoteShimmer === 'function') {
+          fx.triggerEmoteShimmer(state.sleigh.screenX, state.sleigh.y, pkt.emote);
+        }
         return;
       }
       if (pkt.eventType === 'GIFT_DROPPED' && typeof fx.spawnGhostGift === 'function') {
@@ -1196,6 +1223,10 @@ window.__starlight = {
   },
   setElapsedForTest: (sec) => {
     state.elapsedSec = sec;
+  },
+  setReducedMotionForTest: (on) => {
+    fx.setReducedMotion(Boolean(on));
+    return fx.isReducedMotion();
   },
   triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);

@@ -853,3 +853,12 @@ export const EMOTE_META = {
 export function sanitizeEmoteId(id) {
   return (typeof id === 'string' && Object.prototype.hasOwnProperty.call(EMOTE_META, id)) ? id : null;
 }
+
+// M15: Ambient Co-op Emote Duet window
+export const EMOTE_DUET_WINDOW_MS = 3000;
+
+export function checkEmoteDuet(lastRemoteEmoteAt, nowMs, windowMs = EMOTE_DUET_WINDOW_MS) {
+  if (!Number.isFinite(lastRemoteEmoteAt) || !Number.isFinite(nowMs)) return false;
+  const elapsed = nowMs - lastRemoteEmoteAt;
+  return elapsed >= 0 && elapsed <= windowMs;
+}

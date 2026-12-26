@@ -494,6 +494,13 @@ export function createAudioSynth() {
             }
             break;
 
+          case 'EMOTE_DUET':
+            // Gentle harmonic two-note duet reply chime
+            tone(880.00, 0.28, 'triangle', 0.13);
+            tone(1318.51, 0.36, 'sine', 0.12, null, 0.065);
+            tone(1760.00, 0.42, 'sine', 0.08, null, 0.13);
+            break;
+
           case 'AURORA_NOVA':
             // Lush octave bell-chorus chord
             tone(523.25, 0.65, 'triangle', 0.20);
