@@ -465,7 +465,15 @@ export function updateGiftsAndCollisions(state, dt) {
         state.combo = 0;
         pushEvent(state, 'ORNAMENT_SHATTER', { x: g.x, y: roofY });
       } else {
-        pushEvent(state, 'ROOF_THUD', { x: g.x, y: roofY, giftType: g.type });
+        pushEvent(state, 'ROOF_THUD', {
+          x: g.x,
+          y: roofY,
+          screenX: g.x - state.camX,
+          vx: g.vx - state.scrollSpeed,
+          vy: -340,
+          giftId: g.id,
+          giftType: g.type,
+        });
       }
       continue;
     }
@@ -493,4 +501,87 @@ export function updateDebris(state, dt) {
     }
   }
   state.debris.length = w;
+}
+
+export function spawnEchoGift(state, pkt) {
+  if (!pkt || !Array.isArray(state.echoGifts)) return null;
+  const rawX = Number.isFinite(pkt.screenX) ? pkt.screenX : (Number.isFinite(pkt.x) ? pkt.x : (state.viewW || 1280) * 0.5);
+  const rawY = Number.isFinite(pkt.y) ? pkt.y : 520;
+  const rawVx = Number.isFinite(pkt.vx) ? pkt.vx : 0;
+  const rawVy = Number.isFinite(pkt.vy) ? pkt.vy : -360;
+  const id = pkt.echoId || pkt.id || `echo_${getNextId(state)}`;
+
+  for (let i = 0; i < state.echoGifts.length; i++) {
+    if (state.echoGifts[i].id === id) return state.echoGifts[i];
+  }
+  if (state.echoGifts.length >= 6) state.echoGifts.shift();
+
+  const viewW = state.viewW || 1280;
+  const echo = {
+    id,
+    screenX: Math.max(48, Math.min(viewW - 48, rawX)),
+    y: Math.max(96, Math.min(CONSTANTS.GROUND_Y - 12, rawY)),
+    vx: Math.max(-180, Math.min(180, rawVx * 0.55)),
+    vy: Math.max(-520, Math.min(-180, rawVy)),
+    phase: 0,
+    rot: 0,
+    life: CONSTANTS.ECHO_GIFT_LIFE || 3.6,
+    maxLife: CONSTANTS.ECHO_GIFT_LIFE || 3.6,
+  };
+  state.echoGifts.push(echo);
+  return echo;
+}
+
+export function updateEchoGifts(state, dt, onChargeBridge = null) {
+  if (!Array.isArray(state.echoGifts) || state.echoGifts.length === 0) return;
+  const catchR = CONSTANTS.ECHO_CATCH_RADIUS || 48;
+  const viewW = state.viewW || 1280;
+  let w = 0;
+  for (let i = 0; i < state.echoGifts.length; i++) {
+    const eg = state.echoGifts[i];
+    eg.phase += dt * 4.5;
+    eg.rot += dt * 1.4;
+    eg.life -= dt;
+
+    // Buoyant rise into the upper sleigh lane, then gentle hovering bob
+    if (eg.y > CONSTANTS.SLEIGH_Y + 8) {
+      eg.vy += 170 * dt;
+      if (eg.vy > -110) eg.vy = -110;
+    } else {
+      eg.vy += (CONSTANTS.SLEIGH_Y - eg.y) * 5.0 * dt;
+      eg.vy *= Math.exp(-3.2 * dt);
+    }
+    eg.screenX += eg.vx * dt;
+    eg.vx *= Math.exp(-1.1 * dt);
+    eg.y += eg.vy * dt + Math.sin(eg.phase) * 14 * dt;
+
+    if (eg.screenX < 44) { eg.screenX = 44; eg.vx = Math.abs(eg.vx) * 0.6; }
+    if (eg.screenX > viewW - 44) { eg.screenX = viewW - 44; eg.vx = -Math.abs(eg.vx) * 0.6; }
+
+    // Catch check against local sleigh
+    const dist = Math.hypot(eg.screenX - state.sleigh.screenX, eg.y - state.sleigh.y);
+    if (state.mode === 'PLAYING' && dist <= catchR) {
+      const pts = CONSTANTS.ECHO_CATCH_SCORE || 150;
+      state.score += pts;
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      let bridgeRes = { novaTriggered: false, bridgeCharge: state.bridgeCharge || 0 };
+      if (typeof onChargeBridge === 'function') {
+        bridgeRes = onChargeBridge(1) || bridgeRes;
+      }
+      pushEvent(state, 'ECHO_CATCH', {
+        id: eg.id,
+        x: eg.screenX,
+        y: eg.y,
+        points: pts,
+        novaTriggered: Boolean(bridgeRes.novaTriggered),
+        bridgeCharge: bridgeRes.bridgeCharge,
+      });
+      continue;
+    }
+
+    if (eg.life > 0) {
+      state.echoGifts[w++] = eg;
+    }
+  }
+  state.echoGifts.length = w;
 }
