@@ -6,6 +6,7 @@
  * 1. NEVER silently swallow fallbackRate (no `|| 0`, fail closed on missing/NaN/Infinity/negative/over-threshold).
  * 2. Scan src/ hot-path files (excluding src/render/postcard.js) for real non-zero ctx.shadowBlur assignments.
  * 3. Verify src/core.js BAL-01..06 guard constants stay within safe bounds.
+ * 4. R14-T02: Scan assets/santa_kitty_chibi_svg/parts/*.svg with 5 deterministic hard rules.
  */
 
 import fs from 'node:fs';
@@ -21,6 +22,28 @@ const EXCLUDED_SHADOW_BLUR_FILES = new Set([
 ]);
 
 const DEFAULT_MAX_FALLBACK_RATE = 0.05;
+
+const SVG_PARTS_REL_DIR = path.join('assets', 'santa_kitty_chibi_svg', 'parts');
+const SVG_EXPECTED_COUNT = 19;
+const SVG_MAX_FILE_BYTES = 4096;
+const SVG_MAX_TOTAL_BYTES = 32768;
+const SVG_ALLOWED_TAGS = new Set([
+  'svg',
+  'defs',
+  'g',
+  'path',
+  'circle',
+  'ellipse',
+  'line',
+  'polygon',
+  'linearGradient',
+  'radialGradient',
+  'stop',
+]);
+const SVG_ALLOWED_NS_URLS = new Set([
+  'http://www.w3.org/2000/svg',
+  'http://www.w3.org/1999/xlink',
+]);
 
 /**
  * Strip JS comments while preserving newlines so reported line numbers stay accurate.
@@ -163,6 +186,173 @@ export function checkCoreConstants(constants) {
   return { ok: errors.length === 0, errors };
 }
 
+/**
+ * R14-T02: Scan assets/santa_kitty_chibi_svg/parts/*.svg (excluding legacy_512/).
+ * Enforces 5 deterministic fail-closed hard rules:
+ * 1. Exactly 19 SVG files.
+ * 2. Each file <= 4,096 B and total <= 32,768 B.
+ * 3. Root <svg> declares viewBox="0 0 256 256", width="256", height="256".
+ * 4. 11-tag whitelist + no event handlers, style=, javascript:, data:, or non-W3C external URLs
+ *    (XML comments stripped before scanning).
+ * 5. Global id uniqueness across all parts + no dangling url(#...) references.
+ *
+ * @param {string} rootDir
+ * @returns {{ ok: boolean, violations: string[], stats: { count: number, totalBytes: number, idCount: number, duplicateIdCount: number, danglingRefCount: number } }}
+ */
+export function scanSvgParts(rootDir = DEFAULT_ROOT) {
+  const partsDir = path.join(rootDir, SVG_PARTS_REL_DIR);
+  const violations = [];
+  const stats = {
+    count: 0,
+    totalBytes: 0,
+    idCount: 0,
+    duplicateIdCount: 0,
+    danglingRefCount: 0,
+  };
+
+  if (!fs.existsSync(partsDir) || !fs.statSync(partsDir).isDirectory()) {
+    violations.push(`Missing SVG parts directory: ${SVG_PARTS_REL_DIR}`);
+    return { ok: false, violations, stats };
+  }
+
+  const entries = fs.readdirSync(partsDir, { withFileTypes: true });
+  const svgFiles = entries
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.svg'))
+    .map((entry) => entry.name)
+    .sort();
+
+  stats.count = svgFiles.length;
+
+  // Rule 1: Exact file count
+  if (svgFiles.length !== SVG_EXPECTED_COUNT) {
+    violations.push(`Expected exactly ${SVG_EXPECTED_COUNT} SVG part files, found ${svgFiles.length}`);
+  }
+
+  const seenIds = new Map();
+  const duplicateIds = new Set();
+  const refs = [];
+
+  const tagPattern = /<\s*([a-zA-Z][a-zA-Z0-9:_-]*)\b/g;
+  const rootSvgPattern = /<svg\b([^>]*)>/i;
+  const attrEventPattern = /\bon[a-z]+\s*=/i;
+  const attrStylePattern = /\bstyle\s*=/i;
+  const jsUriPattern = /\bjavascript\s*:/i;
+  const dataUriPattern = /\bdata\s*:/i;
+  const urlLiteralPattern = /\bhttps?:\/\/[^\s"'<>)]+/gi;
+  const idAttrPattern = /\bid\s*=\s*(?:"([^"]+)"|'([^']+)')/g;
+  const urlRefPattern = /url\(\s*#([^)\s]+)\s*\)/g;
+  const hrefRefPattern = /\b(?:xlink:)?href\s*=\s*(?:"#([^"]+)"|'#([^']+)')/g;
+
+  for (const name of svgFiles) {
+    const fullPath = path.join(partsDir, name);
+    const buf = fs.readFileSync(fullPath);
+    const size = buf.length;
+    stats.totalBytes += size;
+
+    // Rule 2a: Per-file size limit
+    if (size > SVG_MAX_FILE_BYTES) {
+      violations.push(`${name}: file size ${size} B exceeds ${SVG_MAX_FILE_BYTES} B`);
+    }
+
+    const raw = buf.toString('utf8');
+    // Strip XML comments before all rule checks (avoids false positives in comments)
+    const stripped = raw.replace(/<!--[\s\S]*?-->/g, '');
+
+    // Rule 3: Root <svg> dimensions & viewBox
+    const rootMatch = rootSvgPattern.exec(stripped);
+    if (!rootMatch) {
+      violations.push(`${name}: missing root <svg> element`);
+    } else {
+      const attrs = rootMatch[1];
+      const hasViewBox = /\bviewBox\s*=\s*(?:"0 0 256 256"|'0 0 256 256')/.test(attrs);
+      const hasWidth = /\bwidth\s*=\s*(?:"256"|'256')/.test(attrs);
+      const hasHeight = /\bheight\s*=\s*(?:"256"|'256')/.test(attrs);
+      if (!hasViewBox || !hasWidth || !hasHeight) {
+        violations.push(`${name}: root <svg> must have viewBox="0 0 256 256" width="256" height="256"`);
+      }
+    }
+
+    // Rule 4a: 11-tag whitelist
+    tagPattern.lastIndex = 0;
+    let tagMatch;
+    const badTags = new Set();
+    while ((tagMatch = tagPattern.exec(stripped)) !== null) {
+      const tag = tagMatch[1];
+      if (!SVG_ALLOWED_TAGS.has(tag)) {
+        badTags.add(tag);
+      }
+    }
+    for (const tag of badTags) {
+      violations.push(`${name}: disallowed tag <${tag}>`);
+    }
+
+    // Rule 4b: Forbidden attributes & URI schemes
+    if (attrEventPattern.test(stripped)) {
+      violations.push(`${name}: contains forbidden event handler attribute (on*=)`);
+    }
+    if (attrStylePattern.test(stripped)) {
+      violations.push(`${name}: contains forbidden inline style= attribute`);
+    }
+    if (jsUriPattern.test(stripped)) {
+      violations.push(`${name}: contains forbidden javascript: URI`);
+    }
+    if (dataUriPattern.test(stripped)) {
+      violations.push(`${name}: contains forbidden data: URI`);
+    }
+
+    // Rule 4c: No non-W3C external URLs
+    urlLiteralPattern.lastIndex = 0;
+    let urlMatch;
+    while ((urlMatch = urlLiteralPattern.exec(stripped)) !== null) {
+      const url = urlMatch[0];
+      if (!SVG_ALLOWED_NS_URLS.has(url)) {
+        violations.push(`${name}: contains disallowed external URL "${url}"`);
+      }
+    }
+
+    // Rule 5a: Collect IDs
+    idAttrPattern.lastIndex = 0;
+    let idMatch;
+    while ((idMatch = idAttrPattern.exec(stripped)) !== null) {
+      const id = idMatch[1] ?? idMatch[2];
+      stats.idCount += 1;
+      if (seenIds.has(id)) {
+        duplicateIds.add(id);
+        violations.push(`${name}: duplicate id="${id}" (already defined in ${seenIds.get(id)})`);
+      } else {
+        seenIds.set(id, name);
+      }
+    }
+
+    // Rule 5b: Collect url(#...) and href="#..." references
+    urlRefPattern.lastIndex = 0;
+    let refMatch;
+    while ((refMatch = urlRefPattern.exec(stripped)) !== null) {
+      refs.push({ file: name, kind: 'url', target: refMatch[1] });
+    }
+    hrefRefPattern.lastIndex = 0;
+    while ((refMatch = hrefRefPattern.exec(stripped)) !== null) {
+      refs.push({ file: name, kind: 'href', target: refMatch[1] ?? refMatch[2] });
+    }
+  }
+
+  // Rule 2b: Total size limit
+  if (stats.totalBytes > SVG_MAX_TOTAL_BYTES) {
+    violations.push(`Total SVG parts size ${stats.totalBytes} B exceeds ${SVG_MAX_TOTAL_BYTES} B`);
+  }
+
+  // Rule 5c: Dangling reference check
+  stats.duplicateIdCount = duplicateIds.size;
+  for (const ref of refs) {
+    if (!seenIds.has(ref.target)) {
+      stats.danglingRefCount += 1;
+      violations.push(`${ref.file}: dangling ${ref.kind} reference "#${ref.target}"`);
+    }
+  }
+
+  return { ok: violations.length === 0, violations, stats };
+}
+
 function parseArgs(argv) {
   const opts = {
     rootDir: DEFAULT_ROOT,
@@ -232,6 +422,14 @@ export async function runContractGate(opts = {}) {
     const rateRes = checkFallbackRate(opts.metrics, maxFallbackRate);
     if (!rateRes.ok) {
       errors.push(`[fallbackRate] ${rateRes.error}`);
+    }
+  }
+
+  // 4) R14-T02: SVG parts contract check (5 deterministic hard rules)
+  const svgRes = scanSvgParts(rootDir);
+  if (!svgRes.ok) {
+    for (const v of svgRes.violations) {
+      errors.push(`[svgParts] ${v}`);
     }
   }
 

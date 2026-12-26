@@ -623,6 +623,61 @@ export function createAudioSynth() {
             tone(659.3, 0.20, 'sine', 0.16, null, 0.05);
             tone(784.0, 0.28, 'sine', 0.18, null, 0.10);
             break;
+          case 'SNOWBALL_SHATTER':
+            noiseBurst(0.08, 1900, 2.0, 0.14);
+            tone(1174.6, 0.16, 'sine', 0.16, null, 0.06);
+            tone(110.0, 0.24, 'triangle', 0.22, 55, 0.12);
+            break;
+          case 'SNOWBALL_EXTINGUISH':
+            noiseBurst(0.22, 900, 1.2, 0.16);
+            break;
+          case 'UPDRAFT_BURST':
+            noiseBurst(0.18, 600, 0.9, 0.18);
+            tone(329.6, 0.24, 'sine', 0.18, 659.3);
+            break;
+          case 'PACT_SIGNED':
+            tone(196.0, 0.45, 'sawtooth', 0.14, 146.8);
+            tone(293.7, 0.50, 'triangle', 0.16, null, 0.08);
+            break;
+          case 'SLINGSHOT_TWANG':
+            tone(220 + (ev.power || 0.5) * 260, 0.16, 'triangle', 0.16, 440);
+            break;
+          case 'BULLET_CAM':
+            noiseBurst(0.14, 480, 0.8, 0.14);
+            break;
+          case 'PUZZLE_REWIND':
+            tone(880, 0.10, 'sine', 0.14, 330);
+            break;
+          case 'PUZZLE_CLEAR':
+            tone(523.3, 0.24, 'sine', 0.18);
+            tone(659.3, 0.24, 'sine', 0.18, null, 0.08);
+            tone(784.0, 0.36, 'triangle', 0.22, null, 0.16);
+            break;
+          case 'GRAZE':
+            tone(1318.5, 0.14, 'sine', 0.14, 1760);
+            tone(1975.5, 0.18, 'triangle', 0.10, null, 0.03);
+            break;
+          case 'DIAL_CLICK':
+            tone(320, 0.045, 'triangle', 0.10, 180);
+            break;
+          case 'BELLTOWER_SHIELD_BREAK':
+            noiseBurst(0.12, 1800, 1.8, 0.12);
+            tone(659.3, 0.22, 'triangle', 0.18, 987.8);
+            break;
+          case 'BELLTOWER_CHIME': {
+            const idx = Math.max(1, Math.min(3, ev.chimeIndex || 1));
+            const baseF = [220, 277.2, 329.6][idx - 1];
+            tone(baseF, 1.4, 'sine', 0.28);
+            tone(baseF * 2.0, 0.9, 'triangle', 0.16, null, 0.01);
+            tone(baseF * 3.01, 0.6, 'sine', 0.10, null, 0.02);
+            break;
+          }
+          case 'BELLTOWER_VICTORY':
+            tone(261.6, 1.6, 'sine', 0.26);
+            tone(329.6, 1.5, 'sine', 0.22, null, 0.08);
+            tone(392.0, 1.6, 'sine', 0.22, null, 0.16);
+            tone(523.3, 1.8, 'triangle', 0.24, null, 0.26);
+            break;
           case 'AURORA_NOVA_END':
             tone(523.3, 0.26, 'sine', 0.18);
             tone(659.3, 0.28, 'sine', 0.18, null, 0.06);
