@@ -68,6 +68,7 @@ import {
   renderFrame,
 } from './render/index.js';
 import { getFrozenPondX, checkPondSkim, createPondSkimSparkles } from './render/village.js';
+import * as sleighRender from './render/sleigh.js';
 import { shouldShowRematchSkySpark } from './render/fx.js';
 import {
   buildPostcardData,
@@ -174,6 +175,8 @@ const steerRail = document.getElementById('steer-rail');
 const steerKnob = document.getElementById('steer-knob');
 const dropBtn = document.getElementById('drop-btn');
 const dropRing = document.getElementById('drop-ring');
+let _lastDropRingOffset = '';
+let _lastDropRingStroke = '';
 
 const hudEl = document.getElementById('hud');
 const titleOverlay = document.getElementById('title-overlay');
@@ -932,13 +935,26 @@ function updateHud() {
     }
   }
 
-  // Mobile drop button radial forge charge arc
+  // Mobile drop button radial forge charge arc (R4-T06: aligned to FORGE_FULL_HOLD + 3-stage ramp + dirty cache)
   if (dropRing) {
     const ins = state.inputState;
-    const pct = ins.holding ? clamp(ins.holdTime / CONSTANTS.FORGE_MIN_HOLD, 0, 1) : 0;
+    const holdTime = ins.holding ? (ins.holdTime || 0) : 0;
+    const pct = ins.holding ? clamp(holdTime / CONSTANTS.FORGE_FULL_HOLD, 0, 1) : 0;
     const circ = 226;
-    dropRing.style.strokeDashoffset = String(circ * (1 - pct));
-    dropRing.style.stroke = ins.forgeWarn ? '#FF7A7A' : '#FFE066';
+    const offsetStr = (circ * (1 - pct)).toFixed(2);
+    const strokeColor = ins.forgeWarn
+      ? '#FF6B6B'
+      : (ins.forgeReady || holdTime >= CONSTANTS.FORGE_MIN_HOLD)
+        ? '#FFE066'
+        : '#7CCFC4';
+    if (offsetStr !== _lastDropRingOffset) {
+      dropRing.style.strokeDashoffset = offsetStr;
+      _lastDropRingOffset = offsetStr;
+    }
+    if (strokeColor !== _lastDropRingStroke) {
+      dropRing.style.stroke = strokeColor;
+      _lastDropRingStroke = strokeColor;
+    }
   }
 }
 
@@ -1607,6 +1623,35 @@ window.__starlight = {
   setWindForTest: (w) => { state.windAccel = w; state.windTarget = w; state.windDir = Math.sign(w); },
   predictNow: () => predictDropImpact(state),
   getRoomStatus: () => roomClient.getStatus(),
+  getAssetTelemetry: () => {
+    try {
+      if (typeof sleighRender.getKittyAssetTelemetry === 'function') {
+        const snap = sleighRender.getKittyAssetTelemetry();
+        if (snap && typeof snap === 'object') return Object.freeze({ ...snap });
+      }
+      if (typeof sleighRender.getKittyBustCache === 'function') {
+        const cache = sleighRender.getKittyBustCache();
+        if (cache && typeof cache.getTelemetry === 'function') {
+          const snap = cache.getTelemetry();
+          if (snap && typeof snap === 'object') return Object.freeze({ ...snap });
+        }
+      }
+    } catch {
+      // Safe read-only fallback when telemetry backend is unavailable
+    }
+    return Object.freeze({
+      assetId: 'santa_kitty_bust',
+      level: 'L1',
+      reason: 'telemetry_unavailable',
+      source: 'fallback',
+      status: 'unavailable',
+      attempts: 0,
+      fallbackRate: 1,
+      baked: false,
+      cacheBackend: 'none',
+      ready: false,
+    });
+  },
   injectNetPacket: (pkt) => roomClient.injectPacket(pkt),
   getHousesSnapshot: () => state.houses.map((h) => ({
     style: h.style,
@@ -1881,7 +1926,11 @@ function syncToyDialUI() {
   const byType = TOY_WHEEL_ORDER.indexOf(activeToy);
   const idx = byType >= 0 ? byType : (Number.isFinite(state.toyWheelIndex) ? state.toyWheelIndex : 0);
   state.toyWheelIndex = idx;
-  toyBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+  toyBtns.forEach((b, i) => {
+    const active = i === idx;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-checked', String(active));
+  });
 }
 toyBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
