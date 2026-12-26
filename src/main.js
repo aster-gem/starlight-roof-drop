@@ -14,6 +14,12 @@ import {
   WEATHER_META,
   getTodayUtcKey,
   getDailySeed,
+  LIVERY_ORDER,
+  LIVERIES,
+  sanitizeLiveryId,
+  computeLiveryUnlocks,
+  loadLiveryData,
+  saveLiveryData,
 } from './core.js';
 import {
   stepSimulation,
@@ -25,6 +31,7 @@ import {
   triggerAuroraNova,
   enterEndlessMode,
   rollWeatherEvent,
+  spawnEchoGift,
 } from './world/index.js';
 import {
   createFxController,
@@ -168,19 +175,61 @@ let coopMode = urlParams.get('coop') === '1' || urlParams.get('coop') === 'true'
 
 const state = createInitialState(roomSeed, 'desktop', 1280);
 state.bestScore = loadBestScore();
+const liveryData = loadLiveryData();
+state.selectedLivery = liveryData.selected;
+const liveryStripTitle = document.getElementById('livery-strip-title');
+const liveryStripGo = document.getElementById('livery-strip-go');
 const fx = createFxController(9001);
 const audio = createAudioSynth();
+
+function selectLivery(id) {
+  const clean = sanitizeLiveryId(id);
+  if (!liveryData.unlocked.includes(clean)) return;
+  liveryData.selected = clean;
+  state.selectedLivery = clean;
+  saveLiveryData(liveryData);
+  if (roomClient && typeof roomClient.setLivery === 'function') {
+    roomClient.setLivery(clean);
+  }
+  renderLiveryStrips();
+}
+
+function renderLiveryStrips() {
+  const targets = [liveryStripTitle, liveryStripGo];
+  for (const el of targets) {
+    if (!el) continue;
+    el.innerHTML = '';
+    for (const id of LIVERY_ORDER) {
+      const meta = LIVERIES[id];
+      const unlocked = liveryData.unlocked.includes(id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'livery-dot' + (state.selectedLivery === id ? ' active' : '') + (unlocked ? '' : ' locked');
+      btn.style.setProperty('--dot-color', meta.dot);
+      btn.disabled = !unlocked;
+      btn.setAttribute('aria-label', id);
+      btn.setAttribute('aria-pressed', state.selectedLivery === id ? 'true' : 'false');
+      if (unlocked) {
+        btn.addEventListener('click', () => selectLivery(id));
+      }
+      el.appendChild(btn);
+    }
+  }
+}
 
 function makeClient(code) {
   return createRoomClient({
     roomCode: code,
     relayUrl: activeRelayUrl,
     color: '#5CE6C0',
+    livery: state.selectedLivery,
     onRemoteEvent(pkt) {
       fx.triggerGhostEvent(pkt);
       if (!coopMode || !pkt) return;
       if (pkt.eventType === 'GIFT_DROPPED' && typeof fx.spawnGhostGift === 'function') {
         fx.spawnGhostGift(pkt.x, pkt.y, pkt.giftType || 'STANDARD_RED', 0);
+      } else if (pkt.eventType === 'ECHO_BOUNCE') {
+        spawnEchoGift(state, pkt);
       } else if (
         pkt.eventType === 'PERFECT_DROP' ||
         pkt.eventType === 'BELL_RUNG' ||
@@ -801,6 +850,7 @@ window.addEventListener('resize', computeViewport);
 computeViewport();
 ensureWorldAhead(state);
 renderDailyStrip();
+renderLiveryStrips();
 syncOverlays();
 updateHud();
 
@@ -827,6 +877,17 @@ const loop = createLoop({
             saveDailyScore(getTodayUtcKey(), state.score);
             renderDailyStrip();
           }
+          const nextUnlocks = computeLiveryUnlocks(liveryData.unlocked, {
+            dawnComplete: Boolean(state.dawnComplete),
+            bellsRung: state.stats?.bellsRung || 0,
+            lanternsRung: state.stats?.lanternsRung || 0,
+            dailyCompleted: dailyMode && !activeRoomCode,
+          });
+          if (nextUnlocks.length !== liveryData.unlocked.length) {
+            liveryData.unlocked = nextUnlocks;
+            saveLiveryData(liveryData);
+          }
+          renderLiveryStrips();
           syncOverlays();
         }
         // Co-op Star-Bridge charge from local PERFECT_DROP / WISHING_BELL / LANTERN_RUNG
@@ -842,6 +903,23 @@ const loop = createLoop({
           audio.handleEvents([{ type: 'STAR_BRIDGE' }], state);
           const res = chargeStarBridge(state, 1);
           if (res.novaTriggered) {
+            audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
+            fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
+            roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
+          }
+        }
+        // Co-op Gift-Echo rebound bounce & catch broadcast
+        if (ev.type === 'ROOF_THUD' && ev.giftType === 'STANDARD_RED' && coopMode && activeRoomCode) {
+          roomClient.sendEvent('ECHO_BOUNCE', ev.screenX, ev.y, 0, {
+            screenX: ev.screenX,
+            vx: ev.vx,
+            vy: ev.vy,
+            echoId: ev.giftId,
+          });
+        }
+        if (ev.type === 'ECHO_CATCH' && coopMode && activeRoomCode) {
+          roomClient.sendEvent('ECHO_CATCH', ev.screenX, ev.y, ev.points || CONSTANTS.ECHO_CATCH_SCORE);
+          if (ev.novaTriggered) {
             audio.handleEvents([{ type: 'AURORA_NOVA' }], state);
             fx.stepFx([{ type: 'AURORA_NOVA' }], state, dt);
             roomClient.sendEvent('AURORA_NOVA', state.sleigh.screenX, state.sleigh.y, 0);
@@ -868,6 +946,7 @@ const loop = createLoop({
           combo: state.combo,
           fever: state.feverActive,
           lives: state.lives,
+          livery: state.selectedLivery,
         });
         for (let i = 0; i < events.length; i++) {
           const ev = events[i];
@@ -1020,6 +1099,24 @@ window.__starlight = {
   },
   spawnGhostGiftForTest: (sx, sy, giftType = 'STANDARD_RED') => {
     if (typeof fx.spawnGhostGift === 'function') fx.spawnGhostGift(sx, sy, giftType, 0);
+  },
+  spawnEchoGiftForTest: (screenX, y, vx = 0, vy = -120) => {
+    return spawnEchoGift(state, { screenX, y, vx, vy });
+  },
+  getEchoGifts: () => (state.echoGifts || []).map((g) => ({ ...g })),
+  setGoldenChainForTest: (idx = 0, timer = 4.2) => {
+    const ch = state.chimneys[idx];
+    if (ch) ch.goldenChainTimer = timer;
+  },
+  setLiveryForTest: (id) => {
+    const clean = sanitizeLiveryId(id);
+    if (!liveryData.unlocked.includes(clean)) liveryData.unlocked.push(clean);
+    selectLivery(clean);
+  },
+  unlockAllLiveriesForTest: () => {
+    liveryData.unlocked = [...LIVERY_ORDER];
+    saveLiveryData(liveryData);
+    renderLiveryStrips();
   },
   triggerAuroraNovaForTest: () => {
     const opened = triggerAuroraNova(state);
