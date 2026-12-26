@@ -55,6 +55,12 @@ export const CONSTANTS = {
   AURORA_NOVA_DURATION: 4.0,
   DAWN_CYCLES_REQUIRED: 3,
   DAWN_TRANSITION_SEC: 3.5,
+  DAWN_CADENCE_LEAD_SEC: 10.0,
+  ENDLESS_NIGHT_CYCLE_SEC: 60.0,
+  WEATHER_DURATION: 30.0,
+  POLAR_SQUALL_BONUS: 50,
+  CHIMNEY_CHAIN_BONUS: 40,
+  CHIMNEY_CHAIN_DURATION: 4.5,
 
   // Chimney heights & world ground
   CHIMNEY_MIN_Y: 390,
@@ -224,6 +230,33 @@ export const WAVES = [
   },
 ];
 
+export const WEATHER_EVENTS = [
+  'SILVER_STARFALL',
+  'CHIMNEY_RUSH',
+  'POLAR_SQUALL',
+];
+
+export const WEATHER_META = {
+  SILVER_STARFALL: {
+    id: 'SILVER_STARFALL',
+    icon: '✦',
+    label: '银色星雨',
+    accent: '#DCE8FF',
+  },
+  CHIMNEY_RUSH: {
+    id: 'CHIMNEY_RUSH',
+    icon: '♪',
+    label: '烟囱高峰',
+    accent: '#FFE066',
+  },
+  POLAR_SQUALL: {
+    id: 'POLAR_SQUALL',
+    icon: '❄',
+    label: '极地疾风',
+    accent: '#7FC8F8',
+  },
+};
+
 export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
@@ -356,7 +389,7 @@ export function resetScarf(scarf, anchorX, anchorY) {
   }
 }
 
-export function stepScarf(scarf, anchorX, anchorY, windAccel, sleighVx, dt, scrollSpeed = 140) {
+export function stepScarf(scarf, anchorX, anchorY, windAccel, sleighVx, dt, scrollSpeed = 140, polarSquall = false) {
   if (!Number.isFinite(anchorX) || !Number.isFinite(anchorY)) return;
   const safeDt = clamp(Number.isFinite(dt) ? dt : CONSTANTS.FIXED_DT, 0, CONSTANTS.MAX_FRAME_DT);
   if (safeDt <= 0) return;
@@ -369,11 +402,13 @@ export function stepScarf(scarf, anchorX, anchorY, windAccel, sleighVx, dt, scro
     return;
   }
 
-  scarf.phase += safeDt * (6.5 + Math.abs(windAccel) * 0.045);
+  const squallBoost = polarSquall ? 1.55 : 1.0;
+  scarf.phase += safeDt * (6.5 + Math.abs(windAccel) * 0.045) * squallBoost;
 
   const drag = 0.90;
   // Wind + backward slipstream from scrolling speed and sleigh horizontal velocity
-  const flowX = (-scrollSpeed * 0.95 - sleighVx * 1.15 + windAccel * 5.2);
+  const squallPulse = polarSquall ? (Math.sin(scarf.phase * 0.55) * 260) : 0;
+  const flowX = (-scrollSpeed * 0.95 - sleighVx * 1.15 + windAccel * 5.2 + squallPulse);
   const dt2 = safeDt * safeDt;
 
   head.x = anchorX;
@@ -392,7 +427,7 @@ export function stepScarf(scarf, anchorX, anchorY, windAccel, sleighVx, dt, scro
     n.prevX = n.x;
     n.prevY = n.y;
 
-    const flutter = Math.sin(scarf.phase - i * 0.72) * (42 + Math.abs(windAccel) * 1.1);
+    const flutter = Math.sin(scarf.phase - i * 0.72) * ((42 + Math.abs(windAccel) * 1.1) * (polarSquall ? 1.65 : 1.0));
     const ax = flowX * (0.8 + i * 0.08);
     const ay = 135 + flutter;
 
@@ -466,6 +501,13 @@ export function createInitialState(seed = 20261225, viewportMode = 'desktop', vi
     dawnProgress: 0,
     dawnComplete: false,
     endlessMode: false,
+    endlessTime: 0,
+
+    // M12 Dynamic Holiday Micro-Weather Setpiece
+    weatherEvent: null,
+    lastWeatherCycle: 0,
+    lastWeatherId: null,
+    bellChainTimer: 0,
 
     // Player sleigh
     sleigh: {
@@ -571,6 +613,11 @@ export function resetRunState(state, seed = null) {
   state.dawnProgress = 0;
   state.dawnComplete = false;
   state.endlessMode = false;
+  state.endlessTime = 0;
+  state.weatherEvent = null;
+  state.lastWeatherCycle = 0;
+  state.lastWeatherId = null;
+  state.bellChainTimer = 0;
 
   state.sleigh.screenX = homeX;
   state.sleigh.prevScreenX = homeX;

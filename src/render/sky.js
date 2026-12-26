@@ -149,14 +149,18 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   const isDawn = state.waveId === 'DAWN_BREATHER';
   const dawnP = clamp(state.dawnProgress || 0, 0, 1);
   const fever = state.feverActive;
+  const weatherId = state.weatherEvent ? state.weatherEvent.id : null;
+  const isStarfall = weatherId === 'SILVER_STARFALL';
+  const isSquall = weatherId === 'POLAR_SQUALL';
+  const isRush = weatherId === 'CHIMNEY_RUSH';
   const t = state.mode === 'TITLE' ? state.titleTime : state.elapsedSec;
 
   // Deep twilight sky smoothly blending into golden-rose Nordic sunrise at dawnP -> 1
   const grad = ctx.createLinearGradient(0, worldTopY, 0, CONSTANTS.SNOWBANK_Y);
-  grad.addColorStop(0, lerpHexColor('#070C1E', '#2A234E', dawnP));
-  grad.addColorStop(0.35, lerpHexColor(fever ? '#0E2440' : '#0E1734', '#6E3E66', dawnP));
-  grad.addColorStop(0.72, lerpHexColor(fever ? '#1B445E' : '#1C2E56', '#DF8368', dawnP));
-  grad.addColorStop(1, lerpHexColor(isDawn ? '#463352' : '#263961', '#FFD28A', dawnP));
+  grad.addColorStop(0, lerpHexColor(isStarfall ? '#050819' : (isSquall ? '#071124' : '#070C1E'), '#2A234E', dawnP));
+  grad.addColorStop(0.35, lerpHexColor(fever ? '#0E2440' : (isSquall ? '#0F2746' : (isStarfall ? '#10183A' : '#0E1734')), '#6E3E66', dawnP));
+  grad.addColorStop(0.72, lerpHexColor(fever ? '#1B445E' : (isRush ? '#2B2B52' : (isSquall ? '#183C5C' : '#1C2E56')), '#DF8368', dawnP));
+  grad.addColorStop(1, lerpHexColor(isDawn ? '#463352' : (isRush ? '#4B3952' : '#263961'), '#FFD28A', dawnP));
   ctx.fillStyle = grad;
   ctx.fillRect(-40, worldTopY - 20, viewW + 80, (worldBottomY - worldTopY) + 40);
 
@@ -195,7 +199,8 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   for (let i = 0; i < 48; i++) {
     const sx = (i * 197.3 + (i % 7) * 23) % viewW;
     const sy = worldTopY + 24 + ((i * 89.1) % starSpanY);
-    const tw = 0.28 + 0.68 * (0.5 + 0.5 * Math.sin(t * (1.1 + (i % 5) * 0.35) + i * 2.3));
+    const nightFactor = 1 - dawnP * 0.55;
+    const tw = (0.28 + 0.68 * (0.5 + 0.5 * Math.sin(t * (1.1 + (i % 5) * 0.35) + i * 2.3))) * nightFactor * (isStarfall ? 1.18 : 1.0);
     if (i % 6 === 0) {
       drawFourPointStar(ctx, sx, sy, i % 12 === 0 ? 5.2 : 3.6, tw, i % 12 === 0 ? PALETTE.starGold : PALETTE.snow);
     } else {
@@ -212,10 +217,10 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   // Multi-curtain smooth Aurora Borealis (drawn BEFORE transparent crescent moon so aurora peeks through unlit half!)
   const aY = Math.min(118, worldTopY + (viewport.mode === 'portrait' ? 230 : 112));
   drawAuroraCurtain(
-    ctx, viewW, aY, 34, 0.0042, 0.42, t, fever ? 175 : 130,
-    fever ? 'rgba(92,230,192,0.58)' : 'rgba(92,230,192,0.28)',
-    fever ? 'rgba(255,224,102,0.34)' : 'rgba(127,200,248,0.16)',
-    clamp((fever ? 0.92 : 0.65) + auroraBoost * 0.25, 0, 1)
+    ctx, viewW, aY, isSquall ? 46 : 34, 0.0042, isSquall ? 0.85 : 0.42, t, (fever || isSquall) ? 185 : 130,
+    fever ? 'rgba(92,230,192,0.58)' : (isSquall ? 'rgba(92,230,192,0.52)' : (isStarfall ? 'rgba(220,232,255,0.36)' : 'rgba(92,230,192,0.28)')),
+    fever ? 'rgba(255,224,102,0.34)' : (isSquall ? 'rgba(127,200,248,0.36)' : (isStarfall ? 'rgba(255,236,179,0.22)' : 'rgba(127,200,248,0.16)')),
+    clamp(((fever || isSquall) ? 0.92 : 0.65) + auroraBoost * 0.25, 0, 1)
   );
   drawAuroraCurtain(
     ctx, viewW, aY + 34, 24, 0.0061, -0.31, t + 2.4, fever ? 145 : 95,

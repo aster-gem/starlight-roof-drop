@@ -187,7 +187,9 @@ export function spawnGift(state, giftType) {
     state.starPending = false;
   } else {
     const { wave } = getWaveAtTime(state.elapsedSec);
-    if (wave.starEveryN > 0 && state.dropCount % wave.starEveryN === 0) {
+    const isStarfall = Boolean(state.weatherEvent && state.weatherEvent.id === 'SILVER_STARFALL');
+    const starEvery = isStarfall ? 3 : wave.starEveryN;
+    if (starEvery > 0 && state.dropCount % starEvery === 0) {
       if (!hasUpcomingClosedLid(state, 420)) {
         state.nextGiftType = 'STAR_ORNAMENT';
         state.starPending = false;
@@ -253,12 +255,27 @@ export function updateGiftsAndCollisions(state, dt) {
             maybeTriggerFever(state);
           } else if (l.type === 'WISHING_BELL') {
             if (g.type === 'HEAVY_GOLD') {
-              const pts = 120;
+              const isSquall = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
+              const wbBonus = isSquall ? (CONSTANTS.POLAR_SQUALL_BONUS || 50) : 0;
+              const pts = 120 + wbBonus;
               l.shattered = true;
               state.score += pts;
               ensureStats(state).bellsRung += 1;
               if (state.score > state.bestScore) state.bestScore = state.score;
               state.hitstopTimer = CONSTANTS.HITSTOP_BELL_SHATTER || 0.035;
+              // CHIMNEY_RUSH: hitting a bell boosts nearby open chimneys into golden chain bonus!
+              if (state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH') {
+                const dur = CONSTANTS.CHIMNEY_CHAIN_DURATION || 4.5;
+                state.bellChainTimer = Math.max(state.bellChainTimer || 0, dur);
+                for (let ci = 0; ci < state.chimneys.length; ci++) {
+                  const ch = state.chimneys[ci];
+                  if (ch.resolved || (ch.type === 'CLOSED_LID' && !ch.lidBroken)) continue;
+                  if (Math.abs(ch.cx - l.x) <= 340) {
+                    ch.goldenChainTimer = dur;
+                    ch.glowTimer = Math.max(ch.glowTimer, 0.9);
+                  }
+                }
+              }
               // Pierce straight down un-deflected (ideal Bell -> CLOSED_LID chain!)
               g.vx = state.scrollSpeed;
               pushEvent(state, 'BELL_SHATTER_RING', {
@@ -266,6 +283,7 @@ export function updateGiftsAndCollisions(state, dt) {
                 x: l.x,
                 y: l.y,
                 points: pts,
+                windBreakerBonus: wbBonus,
                 giftType: g.type,
               });
             } else {
@@ -289,12 +307,28 @@ export function updateGiftsAndCollisions(state, dt) {
                 const dxToChimney = nearest.cx - g.x;
                 g.vx += dxToChimney * 0.40;
               }
+              // CHIMNEY_RUSH: hitting a bell boosts nearby open chimneys into golden chain bonus!
+              let chainCount = 0;
+              if (state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH') {
+                const dur = CONSTANTS.CHIMNEY_CHAIN_DURATION || 4.5;
+                state.bellChainTimer = Math.max(state.bellChainTimer || 0, dur);
+                for (let ci = 0; ci < state.chimneys.length; ci++) {
+                  const ch = state.chimneys[ci];
+                  if (ch.resolved || (ch.type === 'CLOSED_LID' && !ch.lidBroken)) continue;
+                  if (Math.abs(ch.cx - l.x) <= 340) {
+                    ch.goldenChainTimer = dur;
+                    ch.glowTimer = Math.max(ch.glowTimer, 0.9);
+                    chainCount += 1;
+                  }
+                }
+              }
               pushEvent(state, 'BELL_RUNG', {
                 id: l.id,
                 x: l.x,
                 y: l.y,
                 points: pts,
                 nudged: Boolean(nearest),
+                chainCount,
                 giftType: g.type,
               });
             }
@@ -324,7 +358,9 @@ export function updateGiftsAndCollisions(state, dt) {
               state.combo += 1;
               if (state.combo > state.maxCombo) state.maxCombo = state.combo;
               ensureStats(state).maxCombo = state.maxCombo;
-              const pts = Math.round(CHIMNEY_SPECS.CLOSED_LID.shatterScore * getScoreMultiplier(state));
+              const isSquallLid = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
+              const wbLid = isSquallLid ? (CONSTANTS.POLAR_SQUALL_BONUS || 50) : 0;
+              const pts = Math.round(CHIMNEY_SPECS.CLOSED_LID.shatterScore * getScoreMultiplier(state)) + wbLid;
               state.score += pts;
               if (state.score > state.bestScore) state.bestScore = state.score;
               state.hitstopTimer = CONSTANTS.HITSTOP_SHATTER;
@@ -345,7 +381,7 @@ export function updateGiftsAndCollisions(state, dt) {
                 life: 1.4,
               });
 
-              pushEvent(state, 'LID_SHATTERED', { x: c.cx, y: c.topY, points: pts, chimneyId: c.id });
+              pushEvent(state, 'LID_SHATTERED', { x: c.cx, y: c.topY, points: pts, windBreakerBonus: wbLid, chimneyId: c.id });
               g.alive = false;
               hitSomething = true;
               break;
@@ -378,7 +414,10 @@ export function updateGiftsAndCollisions(state, dt) {
             ensureStats(state).perfectDrops = state.perfectCount;
             state.feverPips += 1;
           }
-          const pts = Math.round(base * getScoreMultiplier(state));
+          const isSquallScore = g.type === 'HEAVY_GOLD' && Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
+          const wbScore = isSquallScore ? (CONSTANTS.POLAR_SQUALL_BONUS || 50) : 0;
+          const chainBonus = c.goldenChainTimer > 0 ? (CONSTANTS.CHIMNEY_CHAIN_BONUS || 40) : 0;
+          const pts = Math.round(base * getScoreMultiplier(state)) + wbScore + chainBonus;
           state.score += pts;
           if (state.score > state.bestScore) state.bestScore = state.score;
 
@@ -405,6 +444,8 @@ export function updateGiftsAndCollisions(state, dt) {
             combo: state.combo,
             chimneyType: c.type,
             giftType: g.type,
+            windBreakerBonus: wbScore,
+            chainBonus,
           });
 
           maybeTriggerFever(state);
