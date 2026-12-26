@@ -1,8 +1,8 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T13:20:00+08:00",
-  "updated_label": "2026-12-26 13:20（东八区）",
+  "updated_at": "2026-12-26T13:25:00+08:00",
+  "updated_label": "2026-12-26 13:25（东八区）",
   "kitty_totals": {
     "workers": 458,
     "workers_note": "由看板管理员喵统一维护",
@@ -15,11 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Chibi 圣诞老猫 SVG 第四关独立验收官（第 458 只）",
-          "task": "独立逐件验收 19 个分部件 SVG 与纯装配体",
-          "status": "进行中",
-          "timestamp": "12-26 13:10",
-          "output_or_blocker": "已生成 qa/santa_kitty_gate4_preview.html，独立查验进行中（尚未出最终验收报告）"
+          "who": "Chibi 圣诞老猫 SVG 第三关返修（复用原第 457 只）",
+          "task": "修复 SK-08B、SK-06B、SK-09B 并重新装配总装",
+          "status": "返修中",
+          "timestamp": "12-26 13:25",
+          "output_or_blocker": "修复 SK-08B 死白/粗边/倾斜、SK-06B 直竖棍刘海、SK-09B 帽球压耳，完成后重装"
         }
       ]
     },
@@ -29,11 +29,18 @@
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
         {
+          "who": "Chibi 圣诞老猫 SVG 第四关独立逐件验收（第 458 只）",
+          "task": "独立逐件验收 19 件 SVG 部件并与真参考原图对比神韵",
+          "status": "16/19 PASS",
+          "timestamp": "12-26 13:24",
+          "output_or_blocker": "16/19 PASS、3/19 REVISE；已完成与原图_立绘_四角星猫耳.jpg 逐项神韵对比（qa/santa_kitty_svg_gate4_qa.md）"
+        },
+        {
           "who": "Chibi 圣诞老猫 SVG 第三关制作喵（第 457 只）",
           "task": "按 santa_kitty_svg_gate2.md 制作 19 个独立部件 SVG 与纯装配体",
           "status": "已完工",
           "timestamp": "12-26 13:09",
-          "output_or_blocker": "已交付 19 件 SVG（SK-01..SK-11B）、santa_kitty_chibi_assembled.svg 与 PARTS_MANIFEST.md，转第四关验收"
+          "output_or_blocker": "已交付 19 件 SVG（SK-01..SK-11B）、santa_kitty_chibi_assembled.svg 与 PARTS_MANIFEST.md"
         },
         {
           "who": "看板 Loop 第 2 轮（BL-R2-T01..T06）",
@@ -218,18 +225,25 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "多人联机 v2 原型审验",
-          "task": "审验已交付的 roof_flag_room.js 与 broadcast_transport.js 双标签页原型",
-          "status": "待审验",
-          "timestamp": "12-26 12:44",
-          "output_or_blocker": "第 448 只已交付且 7/7 单测全绿，等待主线审验"
+          "who": "圣诞老猫 SVG 返修复检（独立验收官）",
+          "task": "返修完成后派全新独立验收官复检 SK-08B/06B/09B 与总装",
+          "status": "待接力",
+          "timestamp": "12-26 13:25",
+          "output_or_blocker": "依赖第三关返修重装完成（严格换人复检）"
         },
         {
-          "who": "Chibi 圣诞老猫接线与复拍",
-          "task": "等第 458 只独立验收官全 PASS 后接入游戏并做双端实拍",
-          "status": "待接力",
-          "timestamp": "12-26 13:10",
-          "output_or_blocker": "依赖第 458 只第四关逐件验收报告"
+          "who": "MH-01..MH-06 与 Board Loop R2 独立复核",
+          "task": "补派独立验收官复核手机游戏 HUD 重构与 Board Loop R2",
+          "status": "待排期",
+          "timestamp": "12-26 13:25",
+          "output_or_blocker": "紧随圣诞老猫 SVG 返修复检之后"
+        },
+        {
+          "who": "多人联机 v2 与游戏主仓总审推送",
+          "task": "推进多人联机 v2 原型审验并准备游戏主仓总审推送",
+          "status": "待审验",
+          "timestamp": "12-26 13:25",
+          "output_or_blocker": "前置独立验收完成后统一推进"
         }
       ]
     }
