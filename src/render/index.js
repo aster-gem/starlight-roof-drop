@@ -202,6 +202,10 @@ function getUpdraftGradient(ctx) {
   return ug;
 }
 
+// R8-W1-09: Pre-allocated dash patterns for 3-state aiming reticle (zero per-frame alloc)
+const LID_RETICLE_DASH = [2.5, 2.5];
+const EMPTY_RETICLE_DASH = [];
+
 export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = null, cameraArc = null, ghosts = null) {
   const { dpr, scale, worldTopY, worldBottomY, viewW, cssW, cssH } = viewport;
   ctx.save();
@@ -225,24 +229,31 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   if (state.mode === 'PLAYING' && cameraArc && cameraArc.length >= 2 && cameraArc.hitKind) {
     const endPt = cameraArc[cameraArc.length - 1];
     const isCharging = Boolean(state.inputState && state.inputState.holding);
+    const isChimneyHit = cameraArc.hitKind === 'CHIMNEY';
+    const isBlockedLid = Boolean(prediction && prediction.hitType === 'CLOSED_LID' && prediction.giftType !== 'HEAVY_GOLD');
+    const isPerfect = Boolean(prediction && prediction.isPerfectZone && isChimneyHit && !isBlockedLid);
     const reticleR = isCharging ? 4.5 : 3.5;
-    const reticleColor = cameraArc.hitKind === 'CHIMNEY' ? '#6BCFC4' : '#F3EDE2';
+    const ringColor = isBlockedLid ? '#FFB46B' : (isChimneyHit ? '#6BCFC4' : '#F3EDE2');
+    const coreColor = isPerfect ? '#FFE6A7' : ringColor;
+    const coreR = isPerfect ? 2.1 : 1.6;
     ctx.save();
     ctx.globalAlpha = 0.85;
-    // R5-T06: Deep indigo backing ring + crisp outer ring + r=1.6px solid anchor core
+    // R5-T06 / R8-W1-09: Deep indigo backing ring + 3-state outer ring (normal / perfect / blocked lid dashed) + solid anchor core
     ctx.strokeStyle = 'rgba(18, 24, 40, 0.72)';
     ctx.lineWidth = isCharging ? 3.8 : 3.2;
     ctx.beginPath();
     ctx.arc(endPt.x, endPt.y, reticleR, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = reticleColor;
+    ctx.strokeStyle = ringColor;
     ctx.lineWidth = isCharging ? 1.8 : 1.4;
+    if (isBlockedLid) ctx.setLineDash(LID_RETICLE_DASH);
     ctx.beginPath();
     ctx.arc(endPt.x, endPt.y, reticleR, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = reticleColor;
+    if (isBlockedLid) ctx.setLineDash(EMPTY_RETICLE_DASH);
+    ctx.fillStyle = coreColor;
     ctx.beginPath();
-    ctx.arc(endPt.x, endPt.y, 1.6, 0, Math.PI * 2);
+    ctx.arc(endPt.x, endPt.y, coreR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
