@@ -1,5 +1,8 @@
-import { crackAdjacentLid, ICE_SHATTER_SCORE } from './hazards.js';
+import { crackAdjacentLid, ICE_SHATTER_SCORE, applyUpdraftToGift } from './hazards.js';
 import { hasBlessing } from './blessings.js';
+import { getMapSpec } from './maps.js';
+import { resolveExpressOrder } from './express_mode.js';
+import { CROWN_SHARED_MULT, handleCrownHit } from './coop_events.js';
 /**
  * src/world/physics.js — Exact gift trajectory prediction, camera-space guide arc,
  * gift spawning, collisions, scoring, and flying lid debris.
@@ -38,7 +41,7 @@ export function getRoofStyleAt(state, worldX) {
 export function computeRoofBankShot(gift, roofY, state) {
   if (!gift || !state || gift.type === 'STAR_ORNAMENT' || gift.bounced) return null;
   if (!Array.isArray(state.chimneys)) return null;
-  const maxDx = CONSTANTS.BANK_SHOT_MAX_DX || 190;
+  const maxDx = CONSTANTS.BANK_SHOT_MAX_DX || 160;
   let target = null;
   let bestDist = Infinity;
   for (let i = 0; i < state.chimneys.length; i++) {
@@ -73,9 +76,11 @@ export function computeRoofBankShot(gift, roofY, state) {
 
 export function tryPondSkip(gift, state) {
   if (!gift || !state || gift.type === 'STAR_ORNAMENT') return null;
-  if ((state.waveCycle || 0) % 2 === 0) return null;
+  const mapSpec = getMapSpec(state.mapId);
+  if (!mapSpec.permanentSquall && (state.waveCycle || 0) % 2 === 0) return null;
   const skipCount = gift.skipCount || 0;
-  if (skipCount >= (CONSTANTS.POND_SKIP_MAX || 2)) return null;
+  const maxSkips = mapSpec.pondSkipMax || CONSTANTS.POND_SKIP_MAX || 2;
+  if (skipCount >= maxSkips) return null;
   if (gift.y + (gift.radius || 10) * 0.5 < CONSTANTS.GROUND_Y - 6) return null;
 
   const vw = Number.isFinite(state.viewW) && state.viewW > 0 ? state.viewW : 1280;
@@ -89,7 +94,7 @@ export function tryPondSkip(gift, state) {
   const vy = -235 * Math.pow(0.78, nextSkip - 1);
   return {
     skipCount: nextSkip,
-    points: (CONSTANTS.POND_SKIP_BONUS || 45) * nextSkip,
+    points: (CONSTANTS.POND_SKIP_BONUS || 45) * nextSkip * (mapSpec.pondSkipScoreMult || 1),
     hitX: gx,
     y: CONSTANTS.GROUND_Y - 8,
     vy,
@@ -98,9 +103,13 @@ export function tryPondSkip(gift, state) {
 }
 
 export function getScoreMultiplier(state) {
-  const comboMult = 1 + Math.min(4, Math.floor(state.combo / 3));
+  const comboMult = 1 + Math.min(2, Math.floor((state.combo || 0) / 4) * 0.5);
   const feverMult = state.feverActive ? CONSTANTS.FEVER_SCORE_MULT : 1;
-  return comboMult * feverMult;
+  const hasCrown = (state.crownSharedMultTimer || 0) > 0;
+  const crownMult = hasCrown ? CROWN_SHARED_MULT : 1;
+  const mapMult = getMapSpec(state.mapId).scoreMult || 1;
+  const raw = comboMult * feverMult * crownMult * mapMult;
+  return hasCrown ? Math.min(5.5, raw) : Math.min(4.0, raw);
 }
 
 export function loseLife(state, x, y, reason) {
@@ -313,12 +322,12 @@ export function updateGiftsAndCollisions(state, dt) {
     if (g.bankShot || g.chargeDrop) {
       if (!Array.isArray(g.trail)) g.trail = [];
       g.trail.push({ x: g.x, y: g.y });
-      if (g.trail.length > 14) g.trail.shift();
+      if (g.trail.length > 10) g.trail.shift();
     }
     const novaActive = Boolean(state.novaState && state.novaState.phase === 'ACTIVE');
     const starMag = hasBlessing(state, 'STAR_MAGNET');
     if ((novaActive || starMag) && Array.isArray(state.chimneys)) {
-      const mRange = (CONSTANTS.NOVA_MAGNET_RANGE || 175) * (starMag ? 1.38 : 1.0);
+      const mRange = Math.min(205, (CONSTANTS.NOVA_MAGNET_RANGE || 175) * (starMag ? 1.18 : 1.0));
       let magTarget = null;
       let bestDx = Infinity;
       for (let mi = 0; mi < state.chimneys.length; mi++) {
@@ -558,6 +567,16 @@ export function updateGiftsAndCollisions(state, dt) {
         if (dx <= catchHalf) {
           c.resolved = true;
           c.glowTimer = 0.65;
+          // M26 Village 4-beat chain reaction on owning house!
+          if (Array.isArray(state.houses)) {
+            for (let hi = 0; hi < state.houses.length; hi++) {
+              const h = state.houses[hi];
+              if (h && c.cx >= h.x && c.cx <= h.x + h.w) {
+                h.hearthPopTimer = 1.15;
+                break;
+              }
+            }
+          }
           state.consecutiveMisses = 0;
           state.combo += 1;
           if (state.combo > state.maxCombo) state.maxCombo = state.combo;
@@ -575,9 +594,15 @@ export function updateGiftsAndCollisions(state, dt) {
           const wbScore = isSquallScore ? (CONSTANTS.POLAR_SQUALL_BONUS || 50) : 0;
           const chainBonus = c.goldenChainTimer > 0 ? (CONSTANTS.CHIMNEY_CHAIN_BONUS || 40) : 0;
           const bankBase = g.bankRoofStyle === 'chalet' ? (CONSTANTS.BANK_SHOT_BONUS || 80) : (CONSTANTS.BANK_SHOT_FLAT_BONUS || 40);
-          const bankMult = hasBlessing(state, 'TWIN_BOUNCE') ? 2 : 1;
+          const mapSpecScore = getMapSpec(state.mapId);
+          const bankMult = (hasBlessing(state, 'TWIN_BOUNCE') ? 2 : 1) * (mapSpecScore.bankShotScoreMult || 1);
           const bankBonus = g.bankShot ? bankBase * bankMult : 0;
-          const pts = Math.round(base * getScoreMultiplier(state)) + wbScore + chainBonus + bankBonus;
+          const pactMult = (state.activePact === 'GALE_COURIER' && (g.bankShot || g.updraftBoosted || g.type === 'PARACHUTE')) ? 2.0 : 1.0;
+          const pts = Math.round(base * getScoreMultiplier(state) * pactMult) + wbScore + chainBonus + bankBonus;
+          if (state.combo >= 6) state.reindeerEchoTimer = Math.max(state.reindeerEchoTimer || 0, 2.5);
+          if (isPerfect && !g.bounced && state.activePact === 'BLIND_LEGEND' && state.feverActive) {
+            state.feverTimer = (state.feverTimer || 0) + 1.5;
+          }
           const nMult = hasBlessing(state, 'AURORA_BATTERY') ? 1.5 : 1.0;
           addNovaCharge(state, Math.round((isPerfect ? 20 : (g.bankShot ? 24 : 12)) * nMult));
           if (state.novaState && state.novaState.phase === 'ACTIVE') state.novaState.burstScore += Math.round(pts * 0.5);
@@ -590,6 +615,14 @@ export function updateGiftsAndCollisions(state, dt) {
           }
           state.score += pts;
           if (state.score > state.bestScore) state.bestScore = state.score;
+
+          if (state.expressMode && state.expressMode.active) {
+            resolveExpressOrder(state, g.type);
+          }
+
+          if (c.isCrown && state.crownEvent && !state.crownEvent.resolved) {
+            handleCrownHit(state, 'self', { coopMode: Boolean(state.coopActive), isVersus: Boolean(state.versusActive) });
+          }
 
           if (c.type === 'GOLDEN_WISH') {
             ensureStats(state).goldenWishHits += 1;
@@ -626,10 +659,66 @@ export function updateGiftsAndCollisions(state, dt) {
       }
     }
 
+    // M28: Apply active UPDRAFT chimney columns to falling gifts
+    if (Array.isArray(state.chimneys)) {
+      for (let ui = 0; ui < state.chimneys.length; ui++) {
+        const ch = state.chimneys[ui];
+        if (ch && ch.isUpdraft) {
+          applyUpdraftToGift(state, g, ch, dt);
+        }
+      }
+    }
+
+    // M28: SNOWBALL smothers SKY_FIREWORK on contact!
+    if (g.type === 'SNOWBALL' && Array.isArray(state.skyFireworks)) {
+      for (let fi = 0; fi < state.skyFireworks.length; fi++) {
+        const fw = state.skyFireworks[fi];
+        if (fw && fw.alive && Math.hypot(g.x - fw.x, g.y - fw.y) <= (g.radius || 15) + (fw.radius || 18) + 12) {
+          fw.alive = false;
+          state.score += 180;
+          if (Array.isArray(state.events)) {
+            state.events.push({ type: 'SNOWBALL_EXTINGUISH', x: fw.x, y: fw.y });
+          }
+        }
+      }
+    }
+
     if (hitSomething) continue;
 
     const roofY = getRoofTopYAt(state, g.x);
     if (g.y + g.radius * 0.5 >= roofY) {
+      // M28: SNOWBALL keeps rolling along roofs, swells bigger/faster, bowls ICE_SEALED!
+      if (g.type === 'SNOWBALL') {
+        g.rolling = true;
+        g.y = roofY - g.radius * 0.65;
+        g.vy = 0;
+        g.vx = Math.max(g.vx + 240 * dt, (state.scrollSpeed || 140) + 150);
+        g.radius = Math.min(34, (g.radius || 15) + 12 * dt);
+        g.rollDist = (g.rollDist || 0) + g.vx * dt;
+        // Bowl through ICE_SEALED chimneys in path
+        if (Array.isArray(state.chimneys)) {
+          for (let ci = 0; ci < state.chimneys.length; ci++) {
+            const ch = state.chimneys[ci];
+            if (ch && ch.type === 'ICE_SEALED' && !ch.lidBroken && Math.abs(ch.cx - g.x) <= g.radius + 38 && Math.abs(ch.topY - g.y) <= 95) {
+              ch.lidBroken = true;
+              ch.resolved = true;
+              g.snowHits = (g.snowHits || 0) + 1;
+              state.score += ICE_SHATTER_SCORE;
+              if (state.score > (state.bestScore || 0)) state.bestScore = state.score;
+              if (g.snowHits >= 2) {
+                state.reindeerEchoTimer = Math.max(state.reindeerEchoTimer || 0, 2.5);
+              }
+              pushEvent(state, 'SNOWBALL_SHATTER', { x: ch.cx, y: ch.topY, chain: g.snowHits });
+            }
+          }
+        }
+        if (g.rollDist < 680) {
+          state.gifts[w++] = g;
+          continue;
+        }
+        g.alive = false;
+        continue;
+      }
       if (roofY >= CONSTANTS.GROUND_Y - 2) {
         const skip = tryPondSkip(g, state);
         if (skip) {
@@ -647,15 +736,21 @@ export function updateGiftsAndCollisions(state, dt) {
           continue;
         }
       }
-      if (roofY < CONSTANTS.GROUND_Y - 2 && !g.bounced && g.type !== 'STAR_ORNAMENT') {
+      const isCandy = g.type === 'CANDY_BOUNCE';
+      const maxBankBounces = Math.max(
+        isCandy ? 2 : (getMapSpec(state.mapId).bankShotMaxBounces || 1),
+        hasBlessing(state, 'TWIN_BOUNCE') ? 2 : 1
+      );
+      if (roofY < CONSTANTS.GROUND_Y - 2 && (g.bounceCount || 0) < maxBankBounces && g.type !== 'STAR_ORNAMENT') {
         const bank = computeRoofBankShot(g, roofY, state);
         if (bank) {
-          g.bounced = true;
+          g.bounceCount = (g.bounceCount || 0) + 1;
+          g.bounced = g.bounceCount >= maxBankBounces;
           g.bankShot = true;
           g.bankRoofStyle = bank.roofStyle || 'cottage';
           g.y = roofY - g.radius * 0.5 - 2;
-          g.vx = bank.vx;
-          g.vy = bank.vy;
+          g.vx = bank.vx * (isCandy ? 1.12 : 1.0);
+          g.vy = bank.vy * (isCandy ? 1.08 : 1.0);
           g.vRot = (bank.targetX >= g.x ? 1 : -1) * 9.0;
           pushEvent(state, 'BANK_BOUNCE', { x: g.x, y: roofY, targetX: bank.targetX, targetY: bank.targetY });
           state.gifts[w++] = g;
