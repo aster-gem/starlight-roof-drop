@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T21:17:00+08:00",
-  "updated_label": "2026-12-26 21:17（东八区）",
+  "updated_at": "2026-12-26T21:25:49+08:00",
+  "updated_label": "2026-12-26 21:25（东八区）",
   "kitty_totals": {
     "workers": 582,
-    "workers_note": "由看板管理员喵统一维护（r7-4 R2 独立复检全票 PASS，r7-5 通过 #502 推送上线中）",
+    "workers_note": "由看板管理员喵统一维护（r7-5 细节抛光轮已全量上线 main，累计 582 只干活分身 / 1 张猫猫图）",
     "images": 1
   },
   "sections": [
@@ -13,21 +13,20 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "r7-5 发布上线喵（复用 #502）",
-          "task": "推送 r7 已验收 9 个白名单文件至 main 并同步看板",
-          "status": "推送中",
-          "timestamp": "12-26 21:17",
-          "output_or_blocker": "接续 r7-4 R2 PASS（314/314、CI PASSED、15/15 音频回归）"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r7-5 发布上线喵（复用 #502）",
+          "task": "r7-5 细节抛光轮上线推送 + 看板同步（9 白名单文件分批 push_files → main）",
+          "status": "DONE（已上线）",
+          "timestamp": "12-26 21:25",
+          "output_or_blocker": "已推送 9 个 r7 白名单文件至 main（ab544db36546dae9a7fe900219731cf730315739）：r7-A(3f2d59ae)、r7-B(4546cdc8)、r7-B2(7836c1b2)、r7-C(2f12e5b7)、r7-D(69ed8467)、r7-E(2884889b)、r7-F(ab544db3)。涵盖安全区缓存、startRun() 按下态清零、风向纯 transform 脉冲 + WIND_SHIFT: 8 微振、A1 四角星避让、雪坡冷靛接触暗带、12 处逐帧渐变归零、squallIntensity 淡入淡出、CHIMNEY_RUSH/SILVER_STARFALL 天空微辉、粒子分桶合批、探针 camX 漂移修复。314/314 全绿 + 15/15 音频零回归，线上 HTTP 200。"
+        },
         {
           "who": "r7-4 R2 独立复检喵（复用 #571）",
           "task": "独立复检 portrait/desktop village_specials 实拍取景与白名单",
