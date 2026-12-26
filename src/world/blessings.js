@@ -116,3 +116,48 @@ export function stepBlessingDraft(state, dt) {
 export function hasBlessing(state, id) {
   return Boolean(state && Array.isArray(state.blessings) && state.blessings.includes(id));
 }
+
+export const MISCHIEF_PACTS = {
+  GALE_COURIER: {
+    id: 'GALE_COURIER',
+    isPact: true,
+    glyph: '☈',
+    name: '狂风邮差',
+    tag: '风+2 · 特技×2',
+    accent: '#8E2433',
+  },
+  BRITTLE_RUSH: {
+    id: 'BRITTLE_RUSH',
+    isPact: true,
+    glyph: '☠',
+    name: '脆冰狂飙',
+    tag: '命-1 · 雪球×2',
+    accent: '#7A1C2A',
+  },
+  BLIND_LEGEND: {
+    id: 'BLIND_LEGEND',
+    isPact: true,
+    glyph: '◉',
+    name: '盲投传说',
+    tag: '无虚线 · 延Fever',
+    accent: '#5E1A32',
+  },
+};
+
+export function applyMischiefPact(state, pactId) {
+  if (!state || !Object.prototype.hasOwnProperty.call(MISCHIEF_PACTS, pactId)) return false;
+  if (pactId === 'BRITTLE_RUSH') {
+    if ((state.lives || 0) <= 1) return false; // cannot pick at 1 life!
+    state.lives -= 1;
+  }
+  state.activePact = pactId;
+  if (pactId === 'GALE_COURIER') {
+    state.pactWindBonus = 95;
+  } else if (pactId === 'BLIND_LEGEND') {
+    state.hideGuideArc = true;
+  }
+  if (Array.isArray(state.events)) {
+    state.events.push({ type: 'PACT_SIGNED', id: pactId, name: MISCHIEF_PACTS[pactId].name });
+  }
+  return true;
+}
