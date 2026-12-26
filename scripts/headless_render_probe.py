@@ -413,55 +413,89 @@ def capture_extra_desktop_scenes(
     }
     scene_checks["feverReindeer"] = fever_receipt
 
-    # 4) Village specials: bellhouse + GOLDEN_WISH + CLOSED_LID in one frame
-    specials_receipt = driver.execute_script(
-        """
+    # 4) Village specials: 901-904 + unobstructed 905 cottage in one frame (shift 901 right +40px, measure true camX AFTER rAF)
+    desktop_specials_js = """
         const api = window.__starlight;
         if (!api || typeof api.setHousesForShowcase !== 'function') {
           return { ok: false, error: 'setHousesForShowcase missing' };
         }
+        const offsetX = Math.round(arguments[0] || 0);
+        // R7-W2-02 / R7-4-DEF-01: Shift 901 right +40px (x: 88) so 901/905/904 stay inside [0, 1280] even with scroll drift.
         const houses = [
-          { id: 901, style: 'chalet',    x:  70, w: 190, eaveY: 575, peakY: 470, baseY: 720 },
-          { id: 902, style: 'bellhouse', x: 320, w: 200, eaveY: 570, peakY: 452, spirePeakY: 392, baseY: 720 },
-          { id: 903, style: 'cottage',   x: 590, w: 200, eaveY: 575, peakY: 482, baseY: 720 },
-          { id: 904, style: 'dormer',    x: 860, w: 210, eaveY: 572, peakY: 468, baseY: 720 },
+          { id: 901, style: 'chalet',    x:   88 + offsetX, w: 186, eaveY: 575, peakY: 470, baseY: 720 },
+          { id: 902, style: 'bellhouse', x:  314 + offsetX, w: 190, eaveY: 570, peakY: 452, spirePeakY: 392, baseY: 720 },
+          { id: 905, style: 'cottage',   x:  544 + offsetX, w: 190, eaveY: 575, peakY: 480, baseY: 720 },
+          { id: 903, style: 'cottage',   x:  774 + offsetX, w: 190, eaveY: 575, peakY: 482, baseY: 720 },
+          { id: 904, style: 'dormer',    x: 1004 + offsetX, w: 196, eaveY: 572, peakY: 468, baseY: 720 },
         ];
         const chimneys = [
           {
-            id: 9101, cx: 165, topY: 446, baseY: 560, openW: 72, outerW: 88,
+            id: 9101, cx: 181 + offsetX, topY: 446, baseY: 560, openW: 72, outerW: 88,
             type: 'STANDARD', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
             urgencyPhase: 0.4, rimForgiveness: 8,
           },
           {
-            id: 9102, cx: 690, topY: 456, baseY: 560, openW: 72, outerW: 88,
+            id: 9102, cx: 869 + offsetX, topY: 456, baseY: 560, openW: 72, outerW: 88,
             type: 'GOLDEN_WISH', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
             goldenChainTimer: 2.2, urgencyPhase: 1.1, rimForgiveness: 8,
           },
           {
-            id: 9103, cx: 965, topY: 444, baseY: 556, openW: 72, outerW: 88,
+            id: 9103, cx: 1102 + offsetX, topY: 444, baseY: 556, openW: 72, outerW: 88,
             type: 'CLOSED_LID', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
             urgencyPhase: 0.8, rimForgiveness: 8,
           },
         ];
         api.setHousesForShowcase(houses, chimneys);
+        return { ok: true, refType: chimneys[0].type, refCx: chimneys[0].cx, chimneys };
+    """
+    desktop_read_js = """
+        const api = window.__starlight;
+        const refType = arguments[0];
+        const refCx = Number(arguments[1]);
+        const chimneys = arguments[2] || [];
         const hSnap = typeof api.getHousesSnapshot === 'function' ? api.getHousesSnapshot() : [];
         const cSnap = typeof api.getChimneysScreen === 'function' ? api.getChimneysScreen() : [];
+        const refScreen = cSnap.find((c) => c.type === refType) || cSnap[0] || null;
+        const camX = refScreen ? (refCx - refScreen.sx) : 0;
         const hasBellhouse = hSnap.some((h) => h.style === 'bellhouse');
         const hasGolden = cSnap.some((c) => c.type === 'GOLDEN_WISH');
         const hasClosed = cSnap.some((c) => c.type === 'CLOSED_LID');
+        const hasUnobstructedFinialHouse = hSnap.some((h) => {
+          if (h.style === 'bellhouse') return false;
+          const peakX = h.x + h.w * 0.5;
+          return !chimneys.some((c) => Math.abs(c.cx - peakX) <= 24);
+        });
+        const vw = window.innerWidth || 1280;
+        const showcaseHouses = hSnap.slice(0, 5);
+        const showcaseChimneys = cSnap.slice(0, 3);
+        const housesInViewport = showcaseHouses.length === 5 && showcaseHouses.every((h) => {
+          const screenX = h.x - camX;
+          return screenX >= 0 && (screenX + h.w) <= vw;
+        });
         return {
-          ok: Boolean(hasBellhouse && hasGolden && hasClosed),
+          ok: Boolean(hasBellhouse && hasGolden && hasClosed && hasUnobstructedFinialHouse && housesInViewport),
           hasBellhouse,
           hasGoldenWish: hasGolden,
           hasClosedLid: hasClosed,
-          houses: hSnap.map((h) => ({ style: h.style, x: h.x, w: h.w })),
-          chimneys: cSnap.map((c) => ({ type: c.type, sx: c.sx, topY: c.topY })),
+          hasUnobstructedFinialHouse,
+          housesInViewport,
+          camX: Math.round(camX),
+          viewportW: vw,
+          houses: showcaseHouses.map((h) => ({ style: h.style, x: h.x, screenX: Math.round(h.x - camX), w: h.w })),
+          chimneys: showcaseChimneys.map((c) => ({ type: c.type, sx: c.sx, topY: c.topY })),
         };
-        """
-    )
-    _wait_frames(driver, 10)
+    """
+    # Warm up frames, measure 2-frame scroll drift, then re-pin compensated so all 5 houses sit cleanly inside [0, 1280].
+    driver.execute_script(desktop_specials_js, 0)
+    _wait_frames(driver, 4)
+    d_probe = driver.execute_script(desktop_specials_js, 0)
+    _wait_frames(driver, 2)
+    d_drift = driver.execute_script(desktop_read_js, d_probe["refType"], d_probe["refCx"], d_probe["chimneys"]).get("camX", 0)
+    d_set = driver.execute_script(desktop_specials_js, d_drift)
+    _wait_frames(driver, 2)
     specials_path = out_dir / "desktop_village_specials_1280x720.png"
     driver.save_screenshot(str(specials_path))
+    specials_receipt = driver.execute_script(desktop_read_js, d_set["refType"], d_set["refCx"], d_set["chimneys"])
     screenshots["desktop_village_specials"] = {
         "path": str(specials_path),
         **measure_image_std(specials_path),
@@ -583,39 +617,52 @@ def capture_extra_portrait_scenes(
     """Capture portrait special village houses and portrait game over modal with anti-fake receipts."""
     scene_checks: dict[str, dict] = {}
 
-    # 8) Portrait village specials: bellhouse + GOLDEN_WISH + CLOSED_LID inside 390x844
-    p_specials_receipt = driver.execute_script(
-        """
+    # 8) Portrait village specials: bellhouse + GOLDEN_WISH + CLOSED_LID inside 390x844 (real post-frame camX)
+    portrait_specials_js = """
         const api = window.__starlight;
         if (!api || typeof api.setHousesForShowcase !== 'function') {
           return { ok: false, error: 'setHousesForShowcase missing' };
         }
+        const base = Math.round(arguments[0] || 0);
         const houses = [
-          { id: 921, style: 'bellhouse', x:   8, w: 120, eaveY: 600, peakY: 505, spirePeakY: 455, baseY: 844 },
-          { id: 922, style: 'cottage',   x: 136, w: 120, eaveY: 605, peakY: 520, baseY: 844 },
-          { id: 923, style: 'dormer',    x: 264, w: 118, eaveY: 602, peakY: 512, baseY: 844 },
+          { id: 921, style: 'bellhouse', x: base +   8, w: 116, eaveY: 600, peakY: 505, spirePeakY: 455, baseY: 844 },
+          { id: 922, style: 'cottage',   x: base + 134, w: 118, eaveY: 605, peakY: 520, baseY: 844 },
+          { id: 923, style: 'dormer',    x: base + 262, w: 118, eaveY: 602, peakY: 512, baseY: 844 },
         ];
         const chimneys = [
           {
-            id: 9301, cx: 196, topY: 494, baseY: 590, openW: 56, outerW: 70,
+            id: 9301, cx: base + 193, topY: 494, baseY: 590, openW: 56, outerW: 70,
             type: 'GOLDEN_WISH', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
             goldenChainTimer: 2.2, urgencyPhase: 1.1, rimForgiveness: 8,
           },
           {
-            id: 9302, cx: 323, topY: 488, baseY: 586, openW: 56, outerW: 70,
+            id: 9302, cx: base + 321, topY: 488, baseY: 586, openW: 56, outerW: 70,
             type: 'CLOSED_LID', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
             urgencyPhase: 0.8, rimForgiveness: 8,
           },
         ];
         api.setHousesForShowcase(houses, chimneys);
+        return { ok: true, refType: chimneys[0].type, refCx: chimneys[0].cx };
+    """
+    portrait_read_js = """
+        const api = window.__starlight;
+        const refType = arguments[0];
+        const refCx = Number(arguments[1]);
         const hSnap = typeof api.getHousesSnapshot === 'function' ? api.getHousesSnapshot() : [];
         const cSnap = typeof api.getChimneysScreen === 'function' ? api.getChimneysScreen() : [];
+        const refScreen = cSnap.find((c) => c.type === refType) || cSnap[0] || null;
+        const camX = refScreen ? (refCx - refScreen.sx) : 0;
         const hasBellhouse = hSnap.some((h) => h.style === 'bellhouse');
         const hasGolden = cSnap.some((c) => c.type === 'GOLDEN_WISH');
         const hasClosed = cSnap.some((c) => c.type === 'CLOSED_LID');
         const vw = window.innerWidth || 390;
-        const housesInViewport = hSnap.length >= 3 && hSnap.every((h) => h.x >= 0 && (h.x + h.w) <= vw);
-        const chimneysInViewport = cSnap.length >= 2 && cSnap.every((c) => c.sx >= 0 && c.sx <= vw);
+        const showcaseHouses = hSnap.slice(0, 3);
+        const showcaseChimneys = cSnap.slice(0, 2);
+        const housesInViewport = showcaseHouses.length === 3 && showcaseHouses.every((h) => {
+          const screenX = h.x - camX;
+          return screenX >= 0 && (screenX + h.w) <= vw;
+        });
+        const chimneysInViewport = showcaseChimneys.length === 2 && showcaseChimneys.every((c) => c.sx >= 0 && c.sx <= vw);
         return {
           ok: Boolean(hasBellhouse && hasGolden && hasClosed && housesInViewport && chimneysInViewport),
           hasBellhouse,
@@ -623,15 +670,28 @@ def capture_extra_portrait_scenes(
           hasClosedLid: hasClosed,
           housesInViewport,
           chimneysInViewport,
+          camX: Math.round(camX),
           viewportW: vw,
-          houses: hSnap.map((h) => ({ style: h.style, x: h.x, w: h.w })),
-          chimneys: cSnap.map((c) => ({ type: c.type, sx: c.sx, topY: c.topY })),
+          houses: showcaseHouses.map((h) => ({ style: h.style, x: h.x, screenX: Math.round(h.x - camX), w: h.w })),
+          chimneys: showcaseChimneys.map((c) => ({ type: c.type, sx: c.sx, topY: c.topY })),
         };
-        """
-    )
-    _wait_frames(driver, 10)
+    """
+    # R7-4-DEF-01: setHousesForShowcase resets state.camX=0 synchronously, but rAF ticks keep scrolling camX.
+    # Measure true scroll drift across 2 frames first, then re-pin compensated right before capture and read camX AFTER render.
+    driver.execute_script(portrait_specials_js, 0)
+    _wait_frames(driver, 4)
     p_specials_path = out_dir / "portrait_village_specials_390x844.png"
-    driver.save_screenshot(str(p_specials_path))
+    p_offset = 0
+    p_specials_receipt = {"ok": False}
+    for _attempt in range(3):
+        p_set = driver.execute_script(portrait_specials_js, p_offset)
+        _wait_frames(driver, 1)
+        driver.save_screenshot(str(p_specials_path))
+        p_specials_receipt = driver.execute_script(portrait_read_js, p_set["refType"], p_set["refCx"])
+        if p_specials_receipt.get("ok"):
+            break
+        measured_cam = p_specials_receipt.get("camX", 0)
+        p_offset = max(0, int(round(measured_cam)))
     screenshots["portrait_village_specials"] = {
         "path": str(p_specials_path),
         **measure_image_std(p_specials_path),
