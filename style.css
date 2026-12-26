@@ -573,17 +573,72 @@ html, body {
 
 .versus-badge {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   margin-top: 2px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(11, 16, 38, 0.62);
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(11, 16, 38, 0.66);
   border: 1px solid rgba(238, 244, 250, 0.22);
   font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+}
+.vs-scores {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bridge-track {
+  width: 100%;
+  min-width: 78px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(238, 244, 250, 0.16);
+  overflow: hidden;
+}
+.bridge-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--aurora-mint), #FFE066);
+  box-shadow: 0 0 8px rgba(92, 230, 192, 0.72);
+  transition: width 0.2s ease-out;
+}
+.room-coop-pill {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(92, 230, 192, 0.45);
+  background: rgba(92, 230, 192, 0.10);
+  color: var(--aurora-mint);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.10em;
+  cursor: pointer;
+}
+.room-coop-pill.active {
+  background: linear-gradient(90deg, rgba(92, 230, 192, 0.9), rgba(255, 224, 102, 0.95));
+  border-color: var(--star-gold);
+  color: #0B1026;
+  box-shadow: 0 0 10px rgba(92, 230, 192, 0.45);
+}
+#go-heading.dawn-complete {
+  background: linear-gradient(90deg, #FFE699, #FFA69E, #FFE699);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(255, 196, 128, 0.55));
+}
+.endless-btn {
+  border-color: rgba(255, 180, 130, 0.72);
+  background: rgba(255, 166, 128, 0.16);
+  color: #FFD5A8;
+}
+.endless-btn:hover {
+  background: rgba(255, 166, 128, 0.28);
 }
 .vs-side {
   display: inline-flex;

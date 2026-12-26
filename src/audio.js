@@ -413,6 +413,45 @@ export function createAudioSynth() {
             tone(220, 0.28, 'sawtooth', 0.16, 98);
             break;
 
+          case 'STAR_BRIDGE':
+            // Sparkling mint-gold twin-bell arc ping
+            tone(659.25, 0.24, 'sine', 0.16);
+            tone(987.77, 0.30, 'triangle', 0.14, null, 0.035);
+            tone(1318.51, 0.36, 'sine', 0.12, null, 0.07);
+            break;
+
+          case 'AURORA_NOVA':
+            // Lush octave bell-chorus chord
+            tone(523.25, 0.65, 'triangle', 0.20);
+            tone(659.25, 0.68, 'triangle', 0.18, null, 0.02);
+            tone(783.99, 0.72, 'triangle', 0.18, null, 0.04);
+            tone(1046.50, 0.85, 'sine', 0.24, null, 0.06);
+            tone(1049.80, 0.82, 'sine', 0.12, null, 0.075);
+            tone(1318.51, 0.90, 'sine', 0.18, null, 0.10);
+            tone(1567.98, 0.95, 'sine', 0.14, null, 0.14);
+            noiseBurst(0.28, 3600, 1.4, 0.10, 0.02);
+            break;
+
+          case 'DAWN_START':
+            // Warm golden sunrise harmonic swell
+            tone(261.63, 1.1, 'triangle', 0.16);
+            tone(392.00, 1.1, 'triangle', 0.14, null, 0.08);
+            tone(523.25, 1.2, 'sine', 0.16, null, 0.16);
+            tone(659.25, 1.3, 'sine', 0.14, null, 0.24);
+            break;
+
+          case 'DAWN_COMPLETE':
+            // Grand festive Christmas Eve sunrise closing chime chord
+            tone(261.63, 1.2, 'triangle', 0.18);
+            tone(329.63, 1.2, 'triangle', 0.16, null, 0.05);
+            tone(392.00, 1.2, 'triangle', 0.17, null, 0.10);
+            tone(523.25, 1.4, 'sine', 0.22, null, 0.16);
+            tone(659.25, 1.4, 'sine', 0.18, null, 0.22);
+            tone(783.99, 1.5, 'sine', 0.16, null, 0.28);
+            tone(1046.50, 1.6, 'sine', 0.20, null, 0.36);
+            noiseBurst(0.32, 4200, 2.2, 0.08, 0.12);
+            break;
+
           case 'GAME_OVER':
             // Gentle closing chord
             tone(392.0, 0.42, 'triangle', 0.18);
