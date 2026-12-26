@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T19:50:00+08:00",
-  "updated_label": "2026-12-26 19:50（东八区）",
+  "updated_at": "2026-12-26T20:26:00+08:00",
+  "updated_label": "2026-12-26 20:26（东八区）",
   "kitty_totals": {
-    "workers": 555,
-    "workers_note": "由看板管理员喵统一维护（#555 r5-4 独立总验收 PASS，r5-5 已上线 HTTP 200）",
+    "workers": 565,
+    "workers_note": "由看板管理员喵统一维护（#562 r6-2 裁决拆单完工，#563–#565 r6 Wave 1 三线并行施工中）",
     "images": 1
   },
   "sections": [
@@ -13,13 +13,63 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": []
+      "items": [
+        {
+          "who": "R6-W1-SCORE（第 563 只）",
+          "task": "r6 Wave 1 并行施工（BGM 乐谱模块）",
+          "status": "施工中",
+          "timestamp": "12-26 20:26",
+          "output_or_blocker": "按 r6_2_veto_and_split.md 零冲突边界并行推进中"
+        },
+        {
+          "who": "R6-W1-MIXER（第 564 只）",
+          "task": "r6 Wave 1 并行施工（混音器模块）",
+          "status": "施工中",
+          "timestamp": "12-26 20:26",
+          "output_or_blocker": "按 r6_2_veto_and_split.md 零冲突边界并行推进中"
+        },
+        {
+          "who": "R6-W1-FSM（第 565 只）",
+          "task": "r6 Wave 1 并行施工（音频状态机模块）",
+          "status": "施工中",
+          "timestamp": "12-26 20:26",
+          "output_or_blocker": "按 r6_2_veto_and_split.md 零冲突边界并行推进中"
+        }
+      ]
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r6-2 冷血否决官 + 零冲突拆单喵（第 562 只）",
+          "task": "对 r6-1 四柱及 SFX/BGM 专项提案执行商业级多音轨裁决与零冲突拆单",
+          "status": "PASS（已定稿）",
+          "timestamp": "12-26 20:25",
+          "output_or_blocker": "产出 /tmp/starlight_m2/tickets/r6_2_veto_and_split.md（已派发 Wave 1：R6-W1-SCORE / R6-W1-MIXER / R6-W1-FSM）"
+        },
+        {
+          "who": "r6-1-bgm 音乐专项金标提案喵（第 561 只）",
+          "task": "纯只读体检 BGM 链路并输出音乐专项金标提案",
+          "status": "PASS（已归档）",
+          "timestamp": "12-26 20:23",
+          "output_or_blocker": "产出 /tmp/starlight_m2/tickets/r6_1_bgm_proposal.md（纯 Web Audio、零外链、保留 r2 voice_guard 契约）"
+        },
+        {
+          "who": "r6-1-sfx 音效专项金标提案喵（第 560 只）",
+          "task": "纯只读体检 SFX 链路并输出音效专项金标提案",
+          "status": "PASS（已归档）",
+          "timestamp": "12-26 20:23",
+          "output_or_blocker": "产出 /tmp/starlight_m2/tickets/r6_1_sfx_proposal.md"
+        },
+        {
+          "who": "r6-1 四柱提案喵（1a–1d，#556–#559）",
+          "task": "输出 r6 手感与移动端操盘、表现力、内容、稳健性四份提案",
+          "status": "PASS（已归档）",
+          "timestamp": "12-26 20:21",
+          "output_or_blocker": "产出 r6_1a_feel_proposal.md / r6_1b_expressiveness_proposal.md / r6_1c_content_proposal.md / r6_1d_robustness_proposal.md"
+        },
         {
           "who": "r5-5 发布上线喵（复用 #502）",
           "task": "分批推送 r5 全部已验收改动（15 个文件）至 main 并同步看板",
