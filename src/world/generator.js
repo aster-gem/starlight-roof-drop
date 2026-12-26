@@ -1,3 +1,4 @@
+import { shouldSpawnIceSealed } from './hazards.js';
 /**
  * src/world/generator.js — Cozy Nordic village generator & fairness validator
  * Pure headless module (zero DOM, Canvas, Audio, or Math.random).
@@ -64,6 +65,7 @@ function pickChimneyType(state, wave, isOpening, express) {
   if (state.nextGiftType === 'STAR_ORNAMENT' || state.starPending) closedChance = 0;
 
   if (r < closedChance) return 'CLOSED_LID';
+  if (shouldSpawnIceSealed(state, wave, isOpening)) return 'ICE_SEALED';
   if (r < closedChance + wave.goldenWishChance) return 'GOLDEN_WISH';
   if (r < closedChance + wave.goldenWishChance + wave.wideChance) return 'WIDE';
   return 'STANDARD';
@@ -257,6 +259,8 @@ export function spawnNextChimney(state, forceExpress = false) {
 
   state.lastChimneyX = adjustedBaseX;
   state.lastChimneyType = type;
+  if (type === 'ICE_SEALED') state.iceStreak = (state.iceStreak || 0) + 1;
+  else state.iceStreak = 0;
   state.spawnedCount += 1;
   return chimney;
 }

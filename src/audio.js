@@ -592,6 +592,42 @@ export function createAudioSynth() {
             tone(261.63, 0.62, 'sine', 0.20, null, 0.22);
             break;
 
+          case 'CHARGE_SLAM':
+            tone(110, 0.22, 'triangle', 0.24, 48);
+            noiseBurst(0.14, 420, 1.4, 0.14);
+            break;
+          case 'BANK_SHOT':
+            tone(660, 0.18, 'triangle', 0.18, 990);
+            tone(880, 0.22, 'sine', 0.16, 1320, 0.05);
+            break;
+          case 'POND_SKIP':
+            tone(920, 0.14, 'sine', 0.14, 1280);
+            break;
+          case 'ICE_BOUNCE':
+            tone(1180, 0.12, 'triangle', 0.14, 780);
+            break;
+          case 'ICE_SHATTER':
+            noiseBurst(0.16, 3200, 1.2, 0.18);
+            tone(1320, 0.20, 'sine', 0.18, 1760);
+            tone(880, 0.18, 'triangle', 0.14, 520, 0.03);
+            break;
+          case 'FIREWORK_WARN':
+            noiseBurst(0.10, 2400, 2.2, 0.08);
+            break;
+          case 'FIREWORK_DEFUSED':
+            tone(587.3, 0.18, 'triangle', 0.18, 1174.6);
+            tone(880, 0.24, 'sine', 0.16, 1320, 0.05);
+            break;
+          case 'BLESSING_PICKED':
+            tone(523.3, 0.18, 'sine', 0.16);
+            tone(659.3, 0.20, 'sine', 0.16, null, 0.05);
+            tone(784.0, 0.28, 'sine', 0.18, null, 0.10);
+            break;
+          case 'AURORA_NOVA_END':
+            tone(523.3, 0.26, 'sine', 0.18);
+            tone(659.3, 0.28, 'sine', 0.18, null, 0.06);
+            tone(1046.5, 0.42, 'sine', 0.20, null, 0.12);
+            break;
           default:
             break;
         }

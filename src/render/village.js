@@ -154,8 +154,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
         ctx.fillRect(cx - c.outerW * 0.5 - 4, topY + 3, c.outerW + 8, 5);
         ctx.save();
         ctx.strokeStyle = rimWarn;
-        ctx.shadowColor = rimWarn;
-        ctx.shadowBlur = 12;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.globalAlpha = 0.88;
         ctx.lineWidth = 2.8;
         const rr = c.openW * (0.34 + frac * 0.42);
@@ -184,6 +184,35 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.beginPath();
     ctx.roundRect(cx - c.outerW * 0.5 - 2, topY - 2, c.outerW + 4, 6, 3);
     ctx.fill();
+  } else if (c.type === 'ICE_SEALED' && !c.lidBroken) {
+    // Distinct translucent ice-crystal pointed cap (mistake-proof vs iron CLOSED_LID)
+    ctx.save();
+    ctx.fillStyle = '#3C5E73';
+    ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
+    const iceGrad = ctx.createLinearGradient(cx, topY - 22, cx, topY + 6);
+    iceGrad.addColorStop(0, 'rgba(218, 248, 255, 0.94)');
+    iceGrad.addColorStop(0.55, 'rgba(130, 214, 224, 0.80)');
+    iceGrad.addColorStop(1, 'rgba(92, 166, 188, 0.88)');
+    ctx.fillStyle = iceGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - c.outerW * 0.5 - 3, topY + 6);
+    ctx.lineTo(cx - c.outerW * 0.24, topY - 12);
+    ctx.lineTo(cx, topY - 24);
+    ctx.lineTo(cx + c.outerW * 0.24, topY - 10);
+    ctx.lineTo(cx + c.outerW * 0.5 + 3, topY + 6);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp sunlit ice facet highlight
+    ctx.strokeStyle = isChargingHeavy ? PALETTE.starGold : '#EAFBFF';
+    ctx.lineWidth = isChargingHeavy ? 2.6 : 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, topY - 24);
+    ctx.lineTo(cx - 4, topY + 4);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
   } else if (c.type === 'CLOSED_LID' && !c.lidBroken) {
     ctx.fillStyle = PALETTE.closedLidIron;
     ctx.fillRect(cx - c.outerW * 0.5, topY + 4, c.outerW, 11);
@@ -259,8 +288,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
     ctx.arc(cx, topY + 2, rChain, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.shadowColor = PALETTE.starGold;
-    ctx.shadowBlur = 10 + tPulse * 8;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
     ctx.strokeStyle = `rgba(255, 232, 130, ${(0.68 + 0.28 * tPulse).toFixed(3)})`;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -305,8 +334,8 @@ function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
       : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
     const halfW = c.openW * 0.5 + c.rimForgiveness + 4;
     ctx.save();
-    ctx.shadowColor = glowColor;
-    ctx.shadowBlur = 18;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
     ctx.strokeStyle = glowColor;
     ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
     ctx.beginPath();
@@ -337,8 +366,8 @@ function drawChimneyLockOverlay(ctx, c, camX, state, prediction) {
     : (isPerfectAim ? PALETTE.starGold : PALETTE.auroraMint);
   const halfW = c.openW * 0.5 + c.rimForgiveness + 4;
   ctx.save();
-  ctx.shadowColor = glowColor;
-  ctx.shadowBlur = 18;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.strokeStyle = glowColor;
   ctx.lineWidth = isPerfectAim ? 4.2 : 3.2;
   ctx.beginPath();
@@ -379,8 +408,8 @@ function drawWindow(ctx, x, y, w, h, lit, fever, arch, shutters = false) {
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
-    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
-    ctx.shadowBlur = fever ? 14 : 9;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
   }
   ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFB85C') : '#34415A';
   ctx.beginPath();
@@ -415,8 +444,8 @@ function drawRoundWindow(ctx, cx, cy, r, lit, fever) {
   ctx.save();
   const glowing = lit || fever;
   if (glowing) {
-    ctx.shadowColor = fever ? PALETTE.starGold : PALETTE.amberWindow;
-    ctx.shadowBlur = fever ? 15 : 10;
+    
+    /* gouache: replaced shadowBlur with soft glow sprite */
   }
   ctx.fillStyle = glowing ? (fever ? '#FFE57F' : '#FFC06B') : '#34415A';
   ctx.beginPath();
@@ -517,8 +546,8 @@ function drawBellhouseSteeple(ctx, h, camX, fever) {
   // Tiny brass belfry bell silhouette
   ctx.save();
   ctx.fillStyle = PALETTE.starGold;
-  ctx.shadowColor = PALETTE.starGold;
-  ctx.shadowBlur = fever ? 12 : 6;
+  
+  /* gouache: replaced shadowBlur with soft glow sprite */
   ctx.beginPath();
   ctx.moveTo(tx - 5.5, belfryY + belfryH - 5);
   ctx.quadraticCurveTo(tx - 4.5, belfryY + 6, tx, belfryY + 6);
@@ -849,8 +878,8 @@ export function drawLanterns(ctx, state, camX, timeSec = 0, cameraArc = null) {
       ctx.strokeStyle = l.type === 'WISHING_BELL' ? '#FFF3B0' : '#FFD089';
       ctx.globalAlpha = sp * 0.92;
       ctx.lineWidth = 2.4;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 14;
+      
+      /* gouache: replaced shadowBlur with soft glow sprite */
       ctx.beginPath();
       ctx.arc(0, 0, (l.radius || 20) + 9 + (1 - sp) * 4, 0, Math.PI * 2);
       ctx.stroke();

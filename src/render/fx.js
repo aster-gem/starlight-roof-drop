@@ -398,6 +398,13 @@ export function createFxController(seed = 9001) {
               spawnBurst(ev.x, ev.y, 18, PALETTE.auroraMint, 60, 185, 2.5, 5.5, 0.4, 0.8);
               break;
             case 'AURORA_NOVA': {
+              // R24 polish: auto-fade old weather floaters so AURORA NOVA sits cleanly alone
+              for (let fi = floaters.length - 1; fi >= 0; fi--) {
+                const fl = floaters[fi];
+                if (fl && (fl.text.includes('银色星雨') || fl.text.includes('极地疾风') || fl.text.includes('烟囱高峰'))) {
+                  fl.life = Math.min(fl.life, 0.14);
+                }
+              }
               auroraFlash = 1.0;
               shakeAmp = 8;
               shakeTime = 0.32;
@@ -407,9 +414,68 @@ export function createFxController(seed = 9001) {
               rings.push({ x: state.sleigh.screenX, y: state.sleigh.y, r: 16, maxR: maxSpan * 0.86, life: 1.08, maxLife: 1.08, color: PALETTE.auroraMint });
               spawnBurst(state.camX + state.sleigh.screenX, state.sleigh.y, 28, PALETTE.starGold, 90, 290, 2.8, 6.2, 0.5, 1.0);
               spawnBurst(state.camX + state.sleigh.screenX, state.sleigh.y, 24, PALETTE.auroraMint, 80, 260, 2.5, 5.5, 0.45, 0.95);
-              addFloater(state.camX + state.sleigh.screenX, state.sleigh.y - 36, '✦ AURORA NOVA', PALETTE.starGold, 1.38);
+              const isNarrowNova = (state.viewW || 1280) <= 640;
+              addFloater(state.camX + (state.viewW || 1280) * 0.5, isNarrowNova ? 128 : 184, '✦ AURORA NOVA', PALETTE.starGold, isNarrowNova ? 1.22 : 1.38, { halo: true, life: 1.45, vy: -22 });
               break;
             }
+            case 'CHARGE_SLAM':
+              shakeAmp = Math.max(shakeAmp, 7.5);
+              shakeTime = Math.max(shakeTime, 0.24);
+              hitFlash = Math.max(hitFlash, 0.28);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 14, maxR: 132, life: 0.52, maxLife: 0.52, color: PALETTE.starGold });
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 8, maxR: 92, life: 0.40, maxLife: 0.40, color: PALETTE.amberWindow });
+              spawnBurst(ev.x, ev.y, 18, PALETTE.starGold, 70, 240, 2.6, 5.4, 0.34, 0.72);
+              break;
+            case 'BANK_BOUNCE':
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 6, maxR: 46, life: 0.34, maxLife: 0.34, color: PALETTE.starGold });
+              spawnBurst(ev.x, ev.y, 10, PALETTE.starGold, 45, 145, 2.0, 4.0, 0.24, 0.48);
+              break;
+            case 'BANK_SHOT':
+              shakeAmp = Math.max(shakeAmp, 5.0);
+              shakeTime = Math.max(shakeTime, 0.16);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 10, maxR: 96, life: 0.48, maxLife: 0.48, color: PALETTE.starGold });
+              spawnBurst(ev.x, ev.y, 16, PALETTE.starGold, 65, 210, 2.2, 4.8, 0.32, 0.64);
+              addFloater(ev.x, ev.y - 34, `BANK! +${ev.points || 80}`, PALETTE.starGold, 1.24, { halo: true });
+              break;
+            case 'POND_SKIP':
+              rings.push({ x: ev.hitX, y: ev.y + 8, r: 8, maxR: 64, life: 0.44, maxLife: 0.44, color: PALETTE.auroraMint });
+              spawnBurst(ev.x, ev.y, 12, '#DCEFFF', 55, 165, 2.0, 4.2, 0.30, 0.58);
+              addFloater(ev.x, ev.y - 26, `SKIP ×${ev.skipCount} +${ev.points}`, PALETTE.auroraMint, 1.12);
+              break;
+            case 'ICE_BOUNCE':
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 6, maxR: 44, life: 0.32, maxLife: 0.32, color: '#BCEEF5' });
+              spawnBurst(ev.x, ev.y, 10, '#BCEEF5', 45, 130, 2.0, 4.0, 0.25, 0.50);
+              addFloater(ev.x, ev.y - 22, ev.shielded ? 'SHIELD!' : 'ICE!', '#BCEEF5', 1.02);
+              break;
+            case 'ICE_SHATTER':
+              shakeAmp = Math.max(shakeAmp, 9.0);
+              shakeTime = Math.max(shakeTime, 0.28);
+              hitFlash = Math.max(hitFlash, 0.38);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 12, maxR: 138, life: 0.56, maxLife: 0.56, color: '#BCEEF5' });
+              spawnBurst(ev.x, ev.y, 26, '#D8F6FA', 95, 290, 2.8, 6.0, 0.38, 0.82);
+              spawnBurst(ev.x, ev.y, 12, PALETTE.starGold, 70, 210, 2.4, 4.8, 0.30, 0.65);
+              addFloater(ev.x, ev.y - 32, `❄ +${ev.points || 120}`, '#D8F6FA', 1.24, { halo: true });
+              break;
+            case 'FIREWORK_DEFUSED':
+              shakeAmp = Math.max(shakeAmp, 8.5);
+              shakeTime = Math.max(shakeTime, 0.26);
+              hitFlash = Math.max(hitFlash, 0.36);
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 16, maxR: 170, life: 0.66, maxLife: 0.66, color: PALETTE.berryCrimson });
+              rings.push({ x: ev.x - state.camX, y: ev.y, r: 10, maxR: 125, life: 0.52, maxLife: 0.52, color: PALETTE.starGold });
+              spawnBurst(ev.x, ev.y, 28, PALETTE.starGold, 90, 270, 2.6, 5.6, 0.36, 0.82);
+              spawnBurst(ev.x, ev.y, 16, PALETTE.berryCrimson, 80, 240, 2.4, 5.0, 0.32, 0.72);
+              addFloater(ev.x, ev.y - 28, `✦ +${ev.points || 150} NOVA+20%`, PALETTE.starGold, 1.2, { halo: true });
+              break;
+            case 'FIREWORK_STARTLE':
+              shakeAmp = Math.max(shakeAmp, 7.0);
+              shakeTime = Math.max(shakeTime, 0.24);
+              spawnBurst(ev.x, ev.y, 14, PALETTE.berryCrimson, 60, 180, 2.2, 4.5, 0.28, 0.56);
+              break;
+            case 'AURORA_NOVA_END':
+              auroraFlash = Math.max(auroraFlash, 0.85);
+              spawnBurst(state.camX + (state.viewW || 1280) * 0.5, 190, 32, PALETTE.starGold, 100, 320, 3.0, 6.2, 0.5, 1.1);
+              addFloater(state.camX + (state.viewW || 1280) * 0.5, 180, `✦ +${ev.burstBonus || 250}`, PALETTE.starGold, 1.32, { halo: true });
+              break;
             case 'DAWN_COMPLETE': {
               auroraFlash = 1.0;
               const vw = state.viewW || 1280;
@@ -684,8 +750,8 @@ export function createFxController(seed = 9001) {
         grad.addColorStop(1, PALETTE.auroraCyan);
 
         // Soft outer luminous halo beam
-        ctx.shadowColor = PALETTE.auroraMint;
-        ctx.shadowBlur = 22;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.strokeStyle = grad;
         ctx.lineWidth = 7.5 * (0.55 + 0.45 * alpha);
         ctx.lineCap = 'round';
@@ -695,7 +761,7 @@ export function createFxController(seed = 9001) {
         ctx.stroke();
 
         // Crisp bright starlight filament core
-        ctx.shadowBlur = 8;
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 2.6 * (0.55 + 0.45 * alpha);
         ctx.beginPath();
@@ -735,8 +801,8 @@ export function createFxController(seed = 9001) {
         ctx.translate(g.x, g.y);
         ctx.rotate(g.rot);
         ctx.globalAlpha = clamp(a * 0.56, 0, 0.62);
-        ctx.shadowColor = PALETTE.auroraCyan;
-        ctx.shadowBlur = 10;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
 
         if (g.type === 'STAR_ORNAMENT') {
           ctx.fillStyle = 'rgba(127, 200, 248, 0.42)';
@@ -802,14 +868,14 @@ export function createFxController(seed = 9001) {
         ctx.fillStyle = 'rgba(11, 16, 38, 0.56)';
         ctx.strokeStyle = em.color;
         ctx.lineWidth = 1.5;
-        ctx.shadowColor = em.color;
-        ctx.shadowBlur = 12;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.beginPath();
         ctx.arc(0, 0, 15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.shadowBlur = 8;
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.fillStyle = em.color;
         ctx.font = '700 18px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
@@ -937,8 +1003,8 @@ export function createFxController(seed = 9001) {
         // Glowing Echo Gift box
         const s = 18;
         ctx.rotate(Math.sin(t * 4 + (g.phase || 0)) * 0.16);
-        ctx.shadowColor = PALETTE.auroraCyan;
-        ctx.shadowBlur = 14;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.fillStyle = '#38B6E8';
         ctx.strokeStyle = PALETTE.starGold;
         ctx.lineWidth = 1.6;
@@ -1003,8 +1069,8 @@ export function createFxController(seed = 9001) {
 
         // Delicate 4-point star head shimmer
         ctx.translate(st.x, st.y);
-        ctx.shadowColor = st.color;
-        ctx.shadowBlur = 14;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.fillStyle = '#FFFFFF';
         const r = 6.5;
         ctx.beginPath();
@@ -1188,8 +1254,8 @@ export function createFxController(seed = 9001) {
         ctx.save();
         ctx.globalAlpha = a * 0.85;
         ctx.fillStyle = em.color;
-        ctx.shadowColor = em.color;
-        ctx.shadowBlur = 8;
+        
+        /* gouache: replaced shadowBlur with soft glow sprite */
         ctx.beginPath();
         ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
         ctx.fill();

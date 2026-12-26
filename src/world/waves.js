@@ -1,3 +1,4 @@
+import { hasBlessing, startBlessingDraft } from './blessings.js';
 /**
  * src/world/waves.js — 4-phase Night-Delivery Waves, wind telegraphs,
  * Starlight Fever timer, and crisp input/forge timing state machine.
@@ -119,6 +120,10 @@ export function updateWindAndWaves(state, dt) {
     state.lastWeatherCycle = cycle;
     if (!state.weatherEvent && !state.dawnActive) {
       rollWeatherEvent(state);
+    }
+    if (!state.dawnActive && !state.blessingDraft) {
+      startBlessingDraft(state);
+      pushEvent(state, 'BLESSING_DRAFT_OPEN', { cycle });
     }
   }
 
@@ -256,7 +261,8 @@ export function updateInputAndForge(state, input, dt) {
 
   if (ins.holding && !ins.autoFiredThisHold) {
     ins.holdTime += dt;
-    if (!ins.forgeReady && ins.holdTime >= CONSTANTS.FORGE_MIN_HOLD) {
+    const forgeNeed = hasBlessing(state, 'ICE_HAMMER') ? CONSTANTS.FORGE_MIN_HOLD * 0.65 : CONSTANTS.FORGE_MIN_HOLD;
+    if (!ins.forgeReady && ins.holdTime >= forgeNeed) {
       ins.forgeReady = true;
       pushEvent(state, 'FORGE_READY', { x: state.sleigh.worldX, y: state.sleigh.y });
     }
@@ -270,7 +276,7 @@ export function updateInputAndForge(state, input, dt) {
       ins.forgeWarn = false;
       ins.holdTime = 0;
       if (ins.cooldown <= 0) {
-        spawnGift(state, 'HEAVY_GOLD');
+        spawnGift(state, 'HEAVY_GOLD', { chargeDrop: true });
         ins.cooldown = CONSTANTS.DROP_COOLDOWN;
       } else {
         ins.bufferTimer = CONSTANTS.INPUT_BUFFER_SEC;
@@ -284,7 +290,7 @@ export function updateInputAndForge(state, input, dt) {
       const fireHeavy = ins.forgeReady || ins.holdTime >= CONSTANTS.FORGE_MIN_HOLD;
       const fireType = fireHeavy ? 'HEAVY_GOLD' : state.nextGiftType;
       if (ins.cooldown <= 0) {
-        spawnGift(state, fireType);
+        spawnGift(state, fireType, fireHeavy ? { chargeDrop: true } : null);
         ins.cooldown = CONSTANTS.DROP_COOLDOWN;
       } else {
         ins.bufferTimer = CONSTANTS.INPUT_BUFFER_SEC;
@@ -300,7 +306,7 @@ export function updateInputAndForge(state, input, dt) {
 
   if (ins.bufferTimer > 0 && ins.cooldown <= 0) {
     const fireType = ins.bufferHeavy ? 'HEAVY_GOLD' : state.nextGiftType;
-    spawnGift(state, fireType);
+    spawnGift(state, fireType, ins.bufferHeavy ? { chargeDrop: true } : null);
     ins.cooldown = CONSTANTS.DROP_COOLDOWN;
     ins.bufferTimer = 0;
     ins.bufferHeavy = false;

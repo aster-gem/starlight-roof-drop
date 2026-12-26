@@ -1,3 +1,5 @@
+import { crackAdjacentLid, ICE_SHATTER_SCORE } from './hazards.js';
+import { hasBlessing } from './blessings.js';
 /**
  * src/world/physics.js — Exact gift trajectory prediction, camera-space guide arc,
  * gift spawning, collisions, scoring, and flying lid debris.
@@ -10,6 +12,7 @@ import {
   lerp,
   getWaveAtTime,
   stepGiftPhysics,
+  addNovaCharge,
 } from '../core.js';
 import { getNextId, getRoofTopYAt, hasUpcomingClosedLid } from './generator.js';
 
@@ -20,6 +23,78 @@ function ensureStats(state) {
 
 function pushEvent(state, type, payload = null) {
   state.events.push(payload ? { type, ...payload } : { type });
+}
+
+
+export function getRoofStyleAt(state, worldX) {
+  if (!state || !Array.isArray(state.houses)) return 'cottage';
+  for (let i = 0; i < state.houses.length; i++) {
+    const h = state.houses[i];
+    if (worldX >= h.x && worldX <= h.x + h.w) return h.style || 'cottage';
+  }
+  return 'cottage';
+}
+
+export function computeRoofBankShot(gift, roofY, state) {
+  if (!gift || !state || gift.type === 'STAR_ORNAMENT' || gift.bounced) return null;
+  if (!Array.isArray(state.chimneys)) return null;
+  const maxDx = CONSTANTS.BANK_SHOT_MAX_DX || 190;
+  let target = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < state.chimneys.length; i++) {
+    const c = state.chimneys[i];
+    if (!c || c.resolved) continue;
+    if (c.type === 'CLOSED_LID' && !c.lidBroken) continue;
+    const dx = Math.abs(c.cx - gift.x);
+    if (dx > 18 && dx <= maxDx && dx < bestDist) {
+      bestDist = dx;
+      target = c;
+    }
+  }
+  if (!target) return null;
+  const dir = target.cx >= gift.x ? 1 : -1;
+  const flightT = 0.42;
+  const dxSigned = target.cx - gift.x;
+  const relVx = Math.max(-340, Math.min(340, dxSigned / flightT));
+  const vy = -Math.max(255, Math.min(345, (roofY - target.topY) * 1.9 + 195));
+  const roofStyle = getRoofStyleAt(state, gift.x);
+  return {
+    bounced: true,
+    targetChimneyId: target.id,
+    targetX: target.cx,
+    targetY: target.topY,
+    bounceX: gift.x,
+    bounceY: roofY,
+    roofStyle,
+    vx: (state.scrollSpeed || 0) + relVx + dir * 8,
+    vy,
+  };
+}
+
+export function tryPondSkip(gift, state) {
+  if (!gift || !state || gift.type === 'STAR_ORNAMENT') return null;
+  if ((state.waveCycle || 0) % 2 === 0) return null;
+  const skipCount = gift.skipCount || 0;
+  if (skipCount >= (CONSTANTS.POND_SKIP_MAX || 2)) return null;
+  if (gift.y + (gift.radius || 10) * 0.5 < CONSTANTS.GROUND_Y - 6) return null;
+
+  const vw = Number.isFinite(state.viewW) && state.viewW > 0 ? state.viewW : 1280;
+  const cx = Number.isFinite(state.camX) ? state.camX : 0;
+  const span = Math.max(980, vw + 420);
+  const pondX = vw + 180 - (((cx * 0.42) + 260) % span);
+  const gx = gift.x - cx;
+  if (Math.abs(gx - pondX) > 136) return null;
+
+  const nextSkip = skipCount + 1;
+  const vy = -235 * Math.pow(0.78, nextSkip - 1);
+  return {
+    skipCount: nextSkip,
+    points: (CONSTANTS.POND_SKIP_BONUS || 45) * nextSkip,
+    hitX: gx,
+    y: CONSTANTS.GROUND_Y - 8,
+    vy,
+    vx: gift.vx + 92,
+  };
 }
 
 export function getScoreMultiplier(state) {
@@ -121,6 +196,12 @@ export function predictDropImpact(state, giftType = null) {
     impactY = body.y;
   }
 
+  let bankPreview = null;
+  if (hitType === 'ROOF' && type !== 'STAR_ORNAMENT') {
+    bankPreview = computeRoofBankShot({ x: impactWorldX, type, bounced: false }, impactY, state);
+  }
+  const slamZone = Boolean(type === 'HEAVY_GOLD' && state.inputState && state.inputState.holding);
+
   return {
     giftType: type,
     impactWorldX,
@@ -129,6 +210,8 @@ export function predictDropImpact(state, giftType = null) {
     hitType,
     isPerfectZone,
     flightTime,
+    bankPreview,
+    slamZone,
   };
 }
 
@@ -161,7 +244,7 @@ export function predictCameraArcPoints(state, giftType = null, maxDuration = 0.5
   return points;
 }
 
-export function spawnGift(state, giftType) {
+export function spawnGift(state, giftType, opts = null) {
   const spec = GIFT_SPECS[giftType] || GIFT_SPECS.STANDARD_RED;
   const gift = {
     id: getNextId(state),
@@ -171,7 +254,12 @@ export function spawnGift(state, giftType) {
     prevX: state.sleigh.worldX,
     prevY: CONSTANTS.RELEASE_Y,
     vx: state.scrollSpeed + state.sleigh.vx * CONSTANTS.K_INHERIT,
-    vy: CONSTANTS.VY0,
+    vy: (opts && opts.chargeDrop) ? (CONSTANTS.CHARGE_DROP_VY0 || 320) : CONSTANTS.VY0,
+    chargeDrop: Boolean(opts && opts.chargeDrop),
+    bankShot: false,
+    bankRoofStyle: 'chalet',
+    skipCount: 0,
+    trail: [],
     radius: spec.radius,
     rot: 0,
     vRot: state.sleigh.vx * 0.006 + (spec.type === 'HEAVY_GOLD' ? 0.8 : -0.4),
@@ -222,6 +310,30 @@ export function updateGiftsAndCollisions(state, dt) {
     g.prevY = g.y;
     const spec = GIFT_SPECS[g.type] || GIFT_SPECS.STANDARD_RED;
     stepGiftPhysics(g, spec, state.scrollSpeed, state.windAccel, dt);
+    if (g.bankShot || g.chargeDrop) {
+      if (!Array.isArray(g.trail)) g.trail = [];
+      g.trail.push({ x: g.x, y: g.y });
+      if (g.trail.length > 14) g.trail.shift();
+    }
+    const novaActive = Boolean(state.novaState && state.novaState.phase === 'ACTIVE');
+    const starMag = hasBlessing(state, 'STAR_MAGNET');
+    if ((novaActive || starMag) && Array.isArray(state.chimneys)) {
+      const mRange = (CONSTANTS.NOVA_MAGNET_RANGE || 175) * (starMag ? 1.38 : 1.0);
+      let magTarget = null;
+      let bestDx = Infinity;
+      for (let mi = 0; mi < state.chimneys.length; mi++) {
+        const ch = state.chimneys[mi];
+        if (!ch || ch.resolved) continue;
+        if (!novaActive && ch.type !== 'GOLDEN_WISH') continue;
+        if ((ch.type === 'CLOSED_LID' || ch.type === 'ICE_SEALED') && !ch.lidBroken && !novaActive) continue;
+        if (ch.topY < g.y) continue;
+        const d = Math.abs(ch.cx - g.x);
+        if (d < mRange && d < bestDx) { bestDx = d; magTarget = ch; }
+      }
+      if (magTarget) {
+        g.vx += (magTarget.cx - g.x) * (novaActive ? 3.8 : 2.1) * dt;
+      }
+    }
     g.rot += g.vRot * dt;
 
     let hitSomething = false;
@@ -347,6 +459,49 @@ export function updateGiftsAndCollisions(state, dt) {
         const crossX = lerp(g.prevX, g.x, frac);
         const dx = Math.abs(crossX - c.cx);
 
+        if (c.type === 'ICE_SEALED' && !c.lidBroken) {
+          if (dx <= c.openW * 0.5 + g.radius * 0.25) {
+            const novaOn = Boolean(state.novaState && state.novaState.phase === 'ACTIVE');
+            if (g.chargeDrop || g.type === 'HEAVY_GOLD' || g.bankShot || novaOn) {
+              c.lidBroken = true;
+              c.resolved = true;
+              c.glowTimer = 0.75;
+              state.consecutiveMisses = 0;
+              state.combo += 1;
+              if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+              const pts = Math.round(ICE_SHATTER_SCORE * getScoreMultiplier(state));
+              state.score += pts;
+              if (state.score > state.bestScore) state.bestScore = state.score;
+              const novaMult = hasBlessing(state, 'AURORA_BATTERY') ? 1.5 : 1.0;
+              addNovaCharge(state, Math.round(25 * novaMult));
+              const cracked = crackAdjacentLid(state, c, hasBlessing(state, 'ICE_HAMMER') ? 480 : 360);
+              state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_CHARGE_SLAM || 0.045);
+              pushEvent(state, 'ICE_SHATTER', { x: c.cx, y: c.topY, points: pts, crackedNeighbor: Boolean(cracked) });
+              g.alive = false;
+              hitSomething = true;
+              break;
+            } else {
+              // Ordinary tap drop bounces cleanly off ice (no life lost, breaks combo unless EMBER_SHIELD)
+              c.bounceTimer = 0.35;
+              g.vy = -245;
+              g.vx = state.scrollSpeed + (g.x < c.cx ? -140 : 140);
+              g.y = c.topY - g.radius - 2;
+              g.bounced = true;
+              let shielded = false;
+              if ((state.blessingShield || 0) > 0) {
+                state.blessingShield -= 1;
+                shielded = true;
+              } else {
+                state.combo = 0;
+              }
+              pushEvent(state, 'ICE_BOUNCE', { x: crossX, y: c.topY, shielded });
+              hitSomething = false;
+              break;
+            }
+          }
+          continue;
+        }
+
         if (c.type === 'CLOSED_LID' && !c.lidBroken) {
           if (dx <= c.openW * 0.5 + g.radius * 0.25) {
             if (g.type === 'HEAVY_GOLD') {
@@ -419,7 +574,20 @@ export function updateGiftsAndCollisions(state, dt) {
           const isSquallScore = g.type === 'HEAVY_GOLD' && Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
           const wbScore = isSquallScore ? (CONSTANTS.POLAR_SQUALL_BONUS || 50) : 0;
           const chainBonus = c.goldenChainTimer > 0 ? (CONSTANTS.CHIMNEY_CHAIN_BONUS || 40) : 0;
-          const pts = Math.round(base * getScoreMultiplier(state)) + wbScore + chainBonus;
+          const bankBase = g.bankRoofStyle === 'chalet' ? (CONSTANTS.BANK_SHOT_BONUS || 80) : (CONSTANTS.BANK_SHOT_FLAT_BONUS || 40);
+          const bankMult = hasBlessing(state, 'TWIN_BOUNCE') ? 2 : 1;
+          const bankBonus = g.bankShot ? bankBase * bankMult : 0;
+          const pts = Math.round(base * getScoreMultiplier(state)) + wbScore + chainBonus + bankBonus;
+          const nMult = hasBlessing(state, 'AURORA_BATTERY') ? 1.5 : 1.0;
+          addNovaCharge(state, Math.round((isPerfect ? 20 : (g.bankShot ? 24 : 12)) * nMult));
+          if (state.novaState && state.novaState.phase === 'ACTIVE') state.novaState.burstScore += Math.round(pts * 0.5);
+          if (g.bankShot) {
+            state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_BANK_SHOT || 0.032);
+            pushEvent(state, 'BANK_SHOT', { x: c.cx, y: c.topY, points: bankBonus, chalet: g.bankRoofStyle === 'chalet' });
+          } else if (g.chargeDrop) {
+            state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_CHARGE_SLAM || 0.045);
+            pushEvent(state, 'CHARGE_SLAM', { x: c.cx, y: c.topY, points: pts });
+          }
           state.score += pts;
           if (state.score > state.bestScore) state.bestScore = state.score;
 
@@ -462,7 +630,43 @@ export function updateGiftsAndCollisions(state, dt) {
 
     const roofY = getRoofTopYAt(state, g.x);
     if (g.y + g.radius * 0.5 >= roofY) {
+      if (roofY >= CONSTANTS.GROUND_Y - 2) {
+        const skip = tryPondSkip(g, state);
+        if (skip) {
+          g.skipCount = skip.skipCount;
+          g.y = skip.y;
+          g.vy = skip.vy;
+          g.vx = skip.vx;
+          g.bounced = true;
+          state.score += skip.points;
+          if (state.score > state.bestScore) state.bestScore = state.score;
+          const nMult = hasBlessing(state, 'AURORA_BATTERY') ? 1.5 : 1.0;
+          addNovaCharge(state, Math.round(15 * nMult));
+          pushEvent(state, 'POND_SKIP', { x: g.x, hitX: skip.hitX, y: CONSTANTS.GROUND_Y, skipCount: skip.skipCount, points: skip.points });
+          state.gifts[w++] = g;
+          continue;
+        }
+      }
+      if (roofY < CONSTANTS.GROUND_Y - 2 && !g.bounced && g.type !== 'STAR_ORNAMENT') {
+        const bank = computeRoofBankShot(g, roofY, state);
+        if (bank) {
+          g.bounced = true;
+          g.bankShot = true;
+          g.bankRoofStyle = bank.roofStyle || 'cottage';
+          g.y = roofY - g.radius * 0.5 - 2;
+          g.vx = bank.vx;
+          g.vy = bank.vy;
+          g.vRot = (bank.targetX >= g.x ? 1 : -1) * 9.0;
+          pushEvent(state, 'BANK_BOUNCE', { x: g.x, y: roofY, targetX: bank.targetX, targetY: bank.targetY });
+          state.gifts[w++] = g;
+          continue;
+        }
+      }
       g.alive = false;
+      if (g.chargeDrop) {
+        state.hitstopTimer = Math.max(state.hitstopTimer || 0, CONSTANTS.HITSTOP_CHARGE_SLAM || 0.045);
+        pushEvent(state, 'CHARGE_SLAM', { x: g.x, y: roofY, points: 0 });
+      }
       if (g.type === 'STAR_ORNAMENT') {
         state.combo = 0;
         pushEvent(state, 'ORNAMENT_SHATTER', { x: g.x, y: roofY });

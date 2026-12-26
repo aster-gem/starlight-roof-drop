@@ -1,11 +1,20 @@
 :root {
-  --sky-zenith: #0B1026;
-  --snow: #EEF4FA;
-  --star-gold: #FFE066;
-  --aurora-mint: #5CE6C0;
-  --danger: #FF7A7A;
-  --glass: rgba(11, 16, 38, 0.56);
-  --border: rgba(238, 244, 250, 0.22);
+  --sky-zenith: #0D182E;
+  --sky-mid: #1A2D4A;
+  --sky-horizon: #4A3F52;
+  --snow: #F3EDE2;
+  --parchment: #F6EFE2;
+  --ink: #162238;
+  --star-gold: #FFE6A7;
+  --amber: #FFA947;
+  --brass: #C8A25A;
+  --wax: #C93B4B;
+  --wax-deep: #962634;
+  --aurora-mint: #6BCFC4;
+  --aurora-indigo: #7B8CE0;
+  --danger: #D8757E;
+  --glass: rgba(13, 24, 46, 0.68);
+  --border: rgba(255, 230, 167, 0.34);
 }
 
 * {
@@ -22,7 +31,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: var(--sky-zenith);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', 'Songti SC', serif;
   color: var(--snow);
   touch-action: none;
 }
@@ -988,4 +997,377 @@ body.portrait .emote-bar {
   animation: rematchPulse 1.15s ease-in-out infinite;
   background: linear-gradient(90deg, #5CE6C0, #FFE066);
   color: #0B1026;
+}
+
+/* =====================================================================
+   P2: Gouache & Brass Foil Storybook — Diegetic Mail-Carrier Artifacts
+   (Micro-animations strictly transform / opacity only)
+   ===================================================================== */
+
+/* Postage-stamp Score Plaque & Crimson Wax-Seal Combo */
+#hud-score {
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--parchment);
+  text-shadow: 0 2px 0 rgba(13, 24, 46, 0.72), 0 4px 14px rgba(13, 24, 46, 0.55);
+  padding: 2px 12px 3px;
+  background: rgba(13, 24, 46, 0.42);
+  border: 1px dashed rgba(255, 230, 167, 0.46);
+  border-radius: 3px;
+}
+
+#hud-combo {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #FFF6E5;
+  background: linear-gradient(150deg, var(--wax), var(--wax-deep));
+  border: 1.5px solid var(--star-gold);
+  border-radius: 50% 48% 52% 49%;
+  padding: 3px 10px;
+  box-shadow: 0 3px 8px rgba(13, 24, 46, 0.52);
+  transform: rotate(-4deg);
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+/* Brass-capped Glass Tube Charge Gauge */
+.fever-track {
+  position: relative;
+  height: 9px;
+  border-radius: 3px;
+  background: rgba(13, 24, 46, 0.62);
+  border: 1.5px solid var(--brass);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(13, 24, 46, 0.35);
+  overflow: hidden;
+}
+
+#hud-fever-bar {
+  background: linear-gradient(90deg, var(--aurora-indigo), var(--aurora-mint), var(--star-gold));
+  border-radius: 2px;
+}
+
+/* Brass Compass Wind Vane */
+.wind-widget {
+  background: rgba(13, 24, 46, 0.66);
+  border: 1.5px solid var(--brass);
+  border-radius: 50%;
+  padding: 7px 11px;
+  box-shadow: inset 0 0 0 1px rgba(255, 230, 167, 0.16), 0 3px 10px rgba(13, 24, 46, 0.45);
+  color: var(--star-gold);
+}
+
+.icon-btn {
+  background: rgba(13, 24, 46, 0.66);
+  border: 1.5px solid rgba(200, 162, 90, 0.62);
+  border-radius: 6px;
+  color: var(--parchment);
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.icon-btn:active { transform: scale(0.93); }
+
+/* Weather Badge as Wax-Trimmed Postal Tag */
+.weather-badge {
+  background: rgba(13, 24, 46, 0.78);
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  color: var(--parchment);
+}
+
+/* Frameless Title Overlay: Brass Foil & Sealing Wax */
+.title-glow {
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', 'Songti SC', serif;
+  color: var(--parchment);
+  text-shadow: 0 3px 0 rgba(13, 24, 46, 0.8), 0 8px 26px rgba(13, 24, 46, 0.65);
+  letter-spacing: 0.14em;
+}
+.title-float .sub {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  letter-spacing: 0.28em;
+  color: var(--star-gold);
+  opacity: 0.92;
+}
+
+.primary-btn,
+.primary-btn.title-play {
+  background: linear-gradient(155deg, var(--wax) 0%, var(--wax-deep) 100%);
+  color: #FFF7EA;
+  border: 1.5px solid var(--star-gold);
+  border-radius: 999px;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  letter-spacing: 0.16em;
+  box-shadow: 0 5px 16px rgba(13, 24, 46, 0.56), inset 0 1px 0 rgba(255, 230, 167, 0.35);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.primary-btn:hover { transform: translateY(-1px) scale(1.02); }
+.primary-btn:active { transform: scale(0.96); }
+
+/* Crimson Sealing-Wax Drop Button & Transparent Mobile Touch Dock */
+#touch-dock {
+  background: linear-gradient(180deg, rgba(13, 24, 46, 0) 0%, rgba(13, 24, 46, 0.42) 100%);
+  border-top: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.rail-track {
+  background: rgba(246, 239, 226, 0.18);
+  border: 1px solid rgba(200, 162, 90, 0.58);
+}
+
+.rail-knob {
+  background: linear-gradient(145deg, #E2C27E, #9C7838);
+  border: 1.5px solid #FFF2CE;
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgba(13, 24, 46, 0.55);
+}
+
+.drop-btn {
+  background: radial-gradient(circle at 35% 32%, #E04B5C 0%, var(--wax) 48%, var(--wax-deep) 100%);
+  border: 2px solid var(--star-gold);
+  box-shadow: 0 6px 18px rgba(13, 24, 46, 0.58), inset 0 1px 2px rgba(255, 240, 210, 0.4);
+  color: #FFF7EA;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.drop-btn:active { transform: scale(0.92); }
+
+/* Frameless Dawn Postcard on Game Over (remove .modal-card box!) */
+#gameover-overlay {
+  background: rgba(13, 24, 46, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+#gameover-overlay .gameover-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 12px 16px;
+}
+#gameover-overlay #go-heading {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  color: var(--star-gold);
+  letter-spacing: 0.18em;
+  text-shadow: 0 2px 10px rgba(13, 24, 46, 0.85);
+}
+.postcard-preview {
+  border: 3px solid var(--parchment);
+  box-shadow: 0 14px 36px rgba(6, 10, 22, 0.68), 0 0 0 1px var(--brass);
+  border-radius: 4px;
+}
+.stats-grid .stat {
+  background: rgba(13, 24, 46, 0.64);
+  border: 1px solid rgba(200, 162, 90, 0.48);
+  border-radius: 4px;
+}
+.stats-grid .stat strong {
+  color: var(--star-gold);
+  font-family: Georgia, 'Palatino Linotype', serif;
+}
+
+/* Quick Emote Bar styled as tiny brass-trimmed ink stamps */
+#emote-bar {
+  background: rgba(13, 24, 46, 0.78);
+  border: 1px solid var(--brass);
+  border-radius: 6px;
+}
+
+/* =====================================================================
+   P3: Asymmetric Storybook Living Cover + M23 #btn-nova + M24 Wax Blessings
+   ===================================================================== */
+@media (min-width: 781px) {
+  .title-frameless {
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding: 11vh 0 0 8vw;
+  }
+  .title-float {
+    align-items: flex-start;
+    text-align: left;
+    max-width: 440px;
+  }
+  .title-actions {
+    justify-content: flex-start;
+  }
+  .livery-strip {
+    justify-content: flex-start;
+  }
+}
+
+.sub-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.wax-sub-stamp {
+  display: inline-block;
+  padding: 2px 9px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #FFF7EA;
+  background: linear-gradient(150deg, var(--wax), var(--wax-deep));
+  border: 1px solid var(--star-gold);
+  border-radius: 3px;
+  transform: rotate(-4deg);
+  box-shadow: 0 3px 8px rgba(13, 24, 46, 0.5);
+}
+
+/* M23 #btn-nova minimal symbol button */
+.nova-btn {
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid rgba(200, 162, 90, 0.45);
+  margin-left: 2px;
+  color: rgba(255, 230, 167, 0.55);
+}
+.nova-glyph { position: relative; z-index: 2; }
+.nova-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: rgba(107, 207, 196, 0.34);
+  z-index: 1;
+  transition: height 0.15s ease;
+}
+.nova-btn.ready {
+  color: var(--star-gold);
+  border-color: var(--star-gold);
+  animation: novaBreath 1.2s ease-in-out infinite;
+}
+.nova-btn.active {
+  color: #E8FFF9;
+  background: rgba(107, 207, 196, 0.28);
+  border-color: var(--aurora-mint);
+}
+@keyframes novaBreath {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+/* M24 3-Pick Wax-Seal Gilded Blessing Draft */
+#blessing-overlay {
+  background: rgba(13, 24, 46, 0.68);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 40;
+}
+.blessing-sheet {
+  width: min(640px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.blessing-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.blessing-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, var(--wax), var(--wax-deep));
+  border: 1.5px solid var(--star-gold);
+  color: var(--star-gold);
+  font-size: 14px;
+}
+.blessing-timer-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(13, 24, 46, 0.72);
+  border: 1px solid var(--brass);
+  overflow: hidden;
+}
+.blessing-timer-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--wax), var(--amber), var(--star-gold));
+  transform-origin: left center;
+  transition: transform 0.08s linear;
+}
+.blessing-cards {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 560px) {
+  .blessing-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .blessing-card {
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    padding: 14px 18px !important;
+    text-align: left !important;
+  }
+}
+.blessing-card {
+  position: relative;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(165deg, rgba(246, 239, 226, 0.96), rgba(232, 220, 198, 0.94));
+  color: var(--ink);
+  border: 2px solid var(--brass);
+  border-radius: 6px;
+  padding: 20px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(6, 10, 22, 0.56), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.blessing-card:hover { transform: translateY(-3px); }
+.blessing-card:active { transform: scale(0.96); }
+.blessing-key {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(22, 34, 56, 0.52);
+  border: 1px solid rgba(22, 34, 56, 0.25);
+  border-radius: 3px;
+  padding: 0 5px;
+}
+.blessing-glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  color: #FFF7EA;
+  background: linear-gradient(150deg, var(--wax), var(--wax-deep));
+  border: 2px solid var(--star-gold);
+  box-shadow: 0 4px 10px rgba(22, 34, 56, 0.35);
+}
+.blessing-name {
+  font-family: Georgia, 'Palatino Linotype', 'Songti SC', serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.blessing-tag {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(22, 34, 56, 0.09);
+  color: #7D2632;
 }
