@@ -51,19 +51,20 @@ export function createFxController(seed = 9001) {
   let nextShootingStarTimer = 3.2;
 
   function spawnShootingStar(viewW = 1280, worldTopY = 0, customOpts = null) {
-    const startX = customOpts?.x ?? rng.range(viewW * 0.28, viewW * 0.94);
-    const startY = customOpts?.y ?? (worldTopY + rng.range(24, 130));
-    const speed = customOpts?.speed ?? rng.range(420, 560);
+    const startX = customOpts?.x ?? rng.range(viewW * 0.18, viewW * 0.98);
+    const startY = customOpts?.y ?? (worldTopY + rng.range(16, 150));
+    const speed = customOpts?.speed ?? rng.range(420, 580);
     const angle = customOpts?.angle ?? rng.range(Math.PI * 0.74, Math.PI * 0.83); // Graceful diagonal left-downward
+    const color = customOpts?.color ?? (rng.next() < 0.35 ? PALETTE.auroraMint : '#FFF3B0');
     shootingStars.push({
       x: startX,
       y: startY,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      tailLen: customOpts?.tailLen ?? rng.range(115, 165),
+      tailLen: customOpts?.tailLen ?? rng.range(115, 175),
       life: customOpts?.life ?? 1.05,
       maxLife: customOpts?.life ?? 1.05,
-      color: rng.next() < 0.35 ? PALETTE.auroraMint : '#FFF3B0',
+      color,
     });
   }
 
@@ -135,11 +136,24 @@ export function createFxController(seed = 9001) {
       const safeDt = clamp(dt, 0, CONSTANTS.MAX_FRAME_DT);
       feverPulsePhase += safeDt * 3.8;
 
-      // Periodic graceful wish-bearing shooting stars
+      const weatherId = state.weatherEvent ? state.weatherEvent.id : null;
+      const isStarfall = weatherId === 'SILVER_STARFALL';
+      const isSquall = weatherId === 'POLAR_SQUALL';
+
+      // Periodic graceful wish-bearing shooting stars (cascading silver-gold in SILVER_STARFALL!)
       nextShootingStarTimer -= safeDt;
       if (nextShootingStarTimer <= 0) {
-        spawnShootingStar(state.viewW || 1280, state.viewportMode === 'portrait' ? -220 : 0);
-        nextShootingStarTimer = state.feverActive ? rng.range(2.6, 4.4) : rng.range(5.8, 9.2);
+        const starColor = isStarfall
+          ? (rng.next() < 0.52 ? '#E8F2FF' : '#FFE484')
+          : undefined;
+        spawnShootingStar(
+          state.viewW || 1280,
+          state.viewportMode === 'portrait' ? -220 : 0,
+          isStarfall ? { color: starColor, tailLen: rng.range(150, 235), speed: rng.range(480, 660), life: 1.15 } : null
+        );
+        nextShootingStarTimer = isStarfall
+          ? rng.range(0.24, 0.48)
+          : (state.feverActive ? rng.range(2.6, 4.4) : rng.range(5.8, 9.2));
       }
 
       // Ambient parallax snow bokeh
@@ -177,6 +191,39 @@ export function createFxController(seed = 9001) {
               life: rng.range(1.6, 2.5),
               maxLife: 2.5,
               gold: c.type === 'GOLDEN_WISH' || state.feverActive,
+            });
+          }
+        }
+      }
+
+      // Falling gift trails: shimmering star sparks for STAR_ORNAMENT, wind-breaker gold streaks for HEAVY_GOLD in POLAR_SQUALL
+      if (Array.isArray(state.gifts) && state.gifts.length > 0) {
+        for (let i = 0; i < state.gifts.length; i++) {
+          const g = state.gifts[i];
+          if (!g.alive) continue;
+          if ((g.type === 'STAR_ORNAMENT' || isStarfall) && rng.next() < (isStarfall ? 0.85 : 0.45)) {
+            particles.push({
+              x: g.x + rng.range(-8, 8),
+              y: g.y - rng.range(2, 10),
+              vx: rng.range(-24, 24),
+              vy: rng.range(-30, 12),
+              size: rng.range(2.0, 4.0),
+              color: rng.next() < 0.5 ? '#E8F2FF' : PALETTE.starGold,
+              life: rng.range(0.28, 0.52),
+              maxLife: 0.52,
+              gravity: 40,
+            });
+          } else if (g.type === 'HEAVY_GOLD' && isSquall && rng.next() < 0.92) {
+            particles.push({
+              x: g.x + rng.range(-10, 10),
+              y: g.y - rng.range(4, 14),
+              vx: -state.windAccel * 0.35 + rng.range(-30, 30),
+              vy: rng.range(-95, -25),
+              size: rng.range(2.2, 4.5),
+              color: rng.next() < 0.65 ? PALETTE.starGold : '#FFF6CC',
+              life: rng.range(0.22, 0.42),
+              maxLife: 0.42,
+              gravity: 80,
             });
           }
         }
@@ -239,10 +286,17 @@ export function createFxController(seed = 9001) {
             case 'FORGE_READY':
               forgeBloom = 1.0;
               break;
+            case 'WEATHER_START': {
+              const label = ev.id === 'SILVER_STARFALL' ? '✦ 银色星雨' : (ev.id === 'POLAR_SQUALL' ? '❄ 极地疾风' : '♪ 烟囱高峰');
+              const clr = ev.id === 'SILVER_STARFALL' ? '#DCE8FF' : (ev.id === 'POLAR_SQUALL' ? '#7FC8F8' : PALETTE.starGold);
+              auroraFlash = Math.max(auroraFlash, 0.55);
+              addFloater(state.camX + (state.viewW || 1280) * 0.5, 168, label, clr, 1.32);
+              break;
+            }
             case 'GIFT_SCORED':
               spawnBurst(ev.x, ev.y, 12, PALETTE.starGold, 45, 160, 2.5, 5, 0.35, 0.7);
               spawnSnowCapPuff(ev.x, ev.y, 7);
-              addFloater(ev.x, ev.y - 26, `+${ev.points}`, PALETTE.snow, 1.0);
+              addFloater(ev.x, ev.y - 26, ev.windBreakerBonus ? `⚡ +${ev.points}` : `+${ev.points}`, ev.windBreakerBonus ? PALETTE.starGold : PALETTE.snow, ev.windBreakerBonus ? 1.15 : 1.0);
               break;
             case 'PERFECT_DROP':
               spawnBurst(ev.x, ev.y, 22, PALETTE.auroraMint, 75, 230, 3, 6, 0.45, 0.85);
@@ -751,18 +805,41 @@ export function createFxController(seed = 9001) {
     },
 
     drawSnowAndConfetti(ctx, state) {
-      const windTilt = (state.windAccel * 0.08) + (state.windTelegraphTimer > 0 ? state.windDir * 5.5 : 0);
+      const isSquall = Boolean(state.weatherEvent && state.weatherEvent.id === 'POLAR_SQUALL');
+      const windTilt = (state.windAccel * 0.08) + (state.windTelegraphTimer > 0 ? state.windDir * 5.5 : 0) + (isSquall ? (state.windDir || 1) * 7.5 : 0);
+
+      // Dramatic diagonal wind-slanted aurora snowsheets during POLAR_SQUALL
+      if (isSquall) {
+        const dir = state.windDir || 1;
+        const vw = state.viewW || 1280;
+        const t = state.elapsedSec || 0;
+        ctx.save();
+        for (let i = 0; i < 18; i++) {
+          const sx = ((i * 113.7 - t * dir * 320) % (vw + 360) + (vw + 360)) % (vw + 360) - 180;
+          const sy = ((i * 97.3 + t * 240) % 980) - 220;
+          const len = 85 + (i % 4) * 28;
+          ctx.globalAlpha = 0.22 + (i % 3) * 0.09;
+          ctx.strokeStyle = i % 3 === 0 ? PALETTE.auroraMint : (i % 3 === 1 ? PALETTE.auroraCyan : PALETTE.snow);
+          ctx.lineWidth = i % 4 === 0 ? 2.6 : 1.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx - dir * len, sy - len * 0.42);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       for (let i = 0; i < snow.length; i++) {
         const s = snow[i];
         ctx.save();
-        ctx.globalAlpha = s.alpha;
+        ctx.globalAlpha = isSquall ? Math.min(0.95, s.alpha * 1.25) : s.alpha;
         if (Math.abs(windTilt) > 2.2) {
-          ctx.strokeStyle = PALETTE.snow;
-          ctx.lineWidth = s.r * 0.55;
+          ctx.strokeStyle = isSquall && i % 3 === 0 ? PALETTE.auroraCyan : PALETTE.snow;
+          ctx.lineWidth = s.r * (isSquall ? 0.68 : 0.55);
           ctx.beginPath();
           ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x - windTilt * 1.4, s.y - 7);
+          ctx.lineTo(s.x - windTilt * (isSquall ? 2.2 : 1.4), s.y - (isSquall ? 13 : 7));
           ctx.stroke();
         } else {
           ctx.fillStyle = PALETTE.snow;

@@ -11,6 +11,7 @@ import {
   resetRunState,
   transitionMode,
   createLoop,
+  WEATHER_META,
   getTodayUtcKey,
   getDailySeed,
 } from './core.js';
@@ -23,6 +24,7 @@ import {
   chargeStarBridge,
   triggerAuroraNova,
   enterEndlessMode,
+  rollWeatherEvent,
 } from './world/index.js';
 import {
   createFxController,
@@ -141,6 +143,10 @@ const hudBridgeBar = document.getElementById('hud-bridge-bar');
 const roomCoopToggle = document.getElementById('room-coop-toggle');
 const goHeading = document.getElementById('go-heading');
 const btnEndless = document.getElementById('btn-endless');
+const hudWeatherBadge = document.getElementById('hud-weather-badge');
+const hudWeatherIcon = document.getElementById('hud-weather-icon');
+const hudWeatherLabel = document.getElementById('hud-weather-label');
+const hudWeatherBar = document.getElementById('hud-weather-bar');
 
 const viewport = {
   cssW: 1280,
@@ -431,7 +437,15 @@ function syncOverlays() {
   roomWidget.classList.toggle('hidden', state.mode !== 'TITLE');
   if (state.mode !== 'TITLE') roomPopover.classList.add('hidden');
   if (hudDailyPill) {
-    hudDailyPill.classList.toggle('hidden', !dailyMode || activeRoomCode !== '' || state.mode === 'TITLE');
+    const showDaily = dailyMode && activeRoomCode === '' && state.mode !== 'TITLE';
+    const showEndless = Boolean(state.endlessMode) && state.mode !== 'TITLE';
+    hudDailyPill.classList.toggle('hidden', !showDaily && !showEndless);
+    hudDailyPill.classList.toggle('endless', showEndless);
+    if (showEndless) {
+      hudDailyPill.textContent = showDaily ? `DAILY ${getTodayUtcKey()} · ∞` : '∞';
+    } else if (showDaily) {
+      hudDailyPill.textContent = `DAILY ${getTodayUtcKey()}`;
+    }
   }
   if (state.mode === 'GAME_OVER') {
     const isDawnComplete = Boolean(state.dawnComplete);
@@ -565,6 +579,36 @@ function updateHud() {
   } else {
     hudVersus.classList.add('hidden');
     if (bridgeTrack) bridgeTrack.classList.add('hidden');
+  }
+
+  // M12 Dynamic Micro-Weather badge + Endless ∞ pill
+  if (hudDailyPill && state.mode !== 'TITLE') {
+    const showDaily = dailyMode && activeRoomCode === '';
+    const showEndless = Boolean(state.endlessMode);
+    hudDailyPill.classList.toggle('hidden', !showDaily && !showEndless);
+    hudDailyPill.classList.toggle('endless', showEndless);
+    if (showEndless) {
+      hudDailyPill.textContent = showDaily ? `DAILY ${getTodayUtcKey()} · ∞` : '∞';
+    } else if (showDaily) {
+      hudDailyPill.textContent = `DAILY ${getTodayUtcKey()}`;
+    }
+  }
+  if (hudWeatherBadge) {
+    const we = state.weatherEvent;
+    const active = Boolean(we && we.timer > 0 && state.mode === 'PLAYING');
+    hudWeatherBadge.classList.toggle('hidden', !active);
+    if (active) {
+      const meta = WEATHER_META[we.id] || WEATHER_META.SILVER_STARFALL;
+      hudWeatherBadge.classList.toggle('starfall', we.id === 'SILVER_STARFALL');
+      hudWeatherBadge.classList.toggle('rush', we.id === 'CHIMNEY_RUSH');
+      hudWeatherBadge.classList.toggle('squall', we.id === 'POLAR_SQUALL');
+      if (hudWeatherIcon) hudWeatherIcon.textContent = meta.icon;
+      if (hudWeatherLabel) hudWeatherLabel.textContent = meta.label;
+      if (hudWeatherBar) {
+        const pct = clamp(we.timer / Math.max(0.01, we.duration), 0, 1) * 100;
+        hudWeatherBar.style.width = `${pct}%`;
+      }
+    }
   }
 
   // Mobile drop button radial forge charge arc
@@ -872,6 +916,10 @@ window.__starlight = {
     lives: state.lives,
     combo: state.combo,
     waveId: state.waveId,
+    waveCycle: state.waveCycle,
+    dawnProgress: state.dawnProgress,
+    endlessMode: state.endlessMode,
+    weatherEvent: state.weatherEvent ? { ...state.weatherEvent } : null,
     feverActive: state.feverActive,
     giftsInFlight: state.gifts.length,
     chimneys: state.chimneys.length,
@@ -1000,5 +1048,28 @@ window.__starlight = {
     state.mode = 'GAME_OVER';
     fx.stepFx([{ type: 'DAWN_COMPLETE' }], state, 0.016);
     syncOverlays();
+  },
+  setWeatherForTest: (id, timer = CONSTANTS.WEATHER_DURATION) => {
+    rollWeatherEvent(state, id);
+    if (state.weatherEvent) {
+      state.weatherEvent.timer = timer;
+    }
+    if (id === 'POLAR_SQUALL') {
+      state.windDir = 1;
+      state.windAccel = 142;
+      state.windTarget = 142;
+    } else if (id === 'SILVER_STARFALL') {
+      state.windDir = 0;
+      state.windAccel = 0;
+      state.windTarget = 0;
+    }
+    updateHud();
+    return state.weatherEvent;
+  },
+  setEndlessForTest: (on = true, dawnProgress = 0.25) => {
+    state.endlessMode = Boolean(on);
+    state.dawnProgress = clamp(dawnProgress, 0, 1);
+    syncOverlays();
+    updateHud();
   },
 };

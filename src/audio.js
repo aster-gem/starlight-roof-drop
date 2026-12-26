@@ -28,10 +28,25 @@ const BASS_HZ = [
   110.00, null, null, null, 174.61, null, 196.00, null,
 ];
 
+// Warm decelerating harp-like Christmas Eve dawn resolution cadence (Cmaj9 -> Fmaj7 -> G9sus4 -> Cmaj7)
+const DAWN_CADENCE_HZ = [
+  523.25, 659.25, 783.99, 987.77,
+  349.23, 523.25, 659.25, 880.00,
+  392.00, 587.33, 783.99, 880.00,
+  523.25, 659.25, 783.99, 1046.50,
+];
+const DAWN_BASS_HZ = [
+  130.81, null, null, null,
+  174.61, null, null, null,
+  196.00, null, null, null,
+  130.81, null, null, null,
+];
+const DAWN_TOTAL_SEC = 3 * 92; // 276s
+
 /**
  * Pure musicbox sequencer step evaluator (safe for Node unit tests & browser).
  */
-export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive = false) {
+export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive = false, elapsedSec = 0, options = null) {
   const s = ((step | 0) % 16 + 16) % 16;
   const isGusty = waveId === 'GUSTY_RIDGE';
   const isFestival = waveId === 'FESTIVAL_RUSH';
@@ -52,6 +67,26 @@ export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive 
     ? (s % 2 === 0)
     : (isFestival ? (s % 2 === 1) : (isGusty && s % 4 === 2));
 
+  const endless = Boolean(options && options.endlessMode);
+  const weatherId = options && options.weatherId ? options.weatherId : null;
+  const inDawnCadence = !endless && Number.isFinite(elapsedSec) && elapsedSec >= DAWN_TOTAL_SEC - 10 && elapsedSec < DAWN_TOTAL_SEC + 1;
+  if (inDawnCadence) {
+    const p = Math.max(0, Math.min(1, (elapsedSec - (DAWN_TOTAL_SEC - 10)) / 10));
+    const cadenceStepSec = 0.31 + p * 0.25; // Smoothly decelerate 0.31s -> 0.56s
+    return {
+      step: s,
+      melodyHz: DAWN_CADENCE_HZ[s],
+      bassHz: DAWN_BASS_HZ[s],
+      counterHz: s >= 12 ? DAWN_CADENCE_HZ[s] * 1.5 : null,
+      hasSleighBell: s === 0 || s === 12,
+      octave: 1,
+      stepSec: cadenceStepSec,
+      shimmer: true,
+      cadence: true,
+      cadenceProgress: p,
+    };
+  }
+
   return {
     step: s,
     melodyHz,
@@ -59,8 +94,10 @@ export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive 
     counterHz,
     hasSleighBell,
     octave,
-    stepSec: feverActive ? 0.245 : (isFestival ? 0.265 : 0.295),
-    shimmer: Boolean(feverActive),
+    stepSec: feverActive ? 0.245 : (isFestival ? 0.265 : (weatherId === 'SILVER_STARFALL' ? 0.325 : 0.295)),
+    shimmer: Boolean(feverActive || weatherId === 'SILVER_STARFALL'),
+    cadence: false,
+    cadenceProgress: 0,
   };
 }
 
@@ -231,7 +268,10 @@ export function createAudioSynth() {
 
     const scheduleHorizon = now + 0.10;
     while (nextNoteTime < scheduleHorizon) {
-      const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
+      const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive, state.elapsedSec, {
+        endlessMode: state.endlessMode,
+        weatherId: state.weatherEvent ? state.weatherEvent.id : null,
+      });
       if (info.melodyHz !== null) {
         scheduleMusicboxBell(info.melodyHz, nextNoteTime, info.shimmer ? 0.046 : 0.052, info.shimmer);
       }
@@ -275,10 +315,22 @@ export function createAudioSynth() {
         ? Math.min(1, Math.abs(state.windAccel) / 145)
         : 0.05;
       const telegraphBoost = (active && state.windTelegraphTimer > 0) ? 0.35 : 0;
-      const level = muted ? 0.0001 : (0.018 + (windMag + telegraphBoost) * 0.11);
-      const targetFreq = 220 + (windMag + telegraphBoost) * 680;
+      const wId = active && state.weatherEvent ? state.weatherEvent.id : null;
+      let level = muted ? 0.0001 : (0.018 + (windMag + telegraphBoost) * 0.11);
+      let targetFreq = 220 + (windMag + telegraphBoost) * 680;
+      let targetQ = 1.6;
+      if (!muted && wId === 'POLAR_SQUALL') {
+        level = Math.min(0.18, level * 1.38 + 0.025);
+        targetFreq = Math.min(980, 380 + windMag * 560);
+        targetQ = 2.8;
+      } else if (!muted && wId === 'SILVER_STARFALL') {
+        level = 0.014;
+        targetFreq = 1100;
+        targetQ = 0.7;
+      }
       try {
-        windFilter.frequency.setTargetAtTime(Math.min(900, targetFreq), ctx.currentTime, 0.12);
+        windFilter.Q.setTargetAtTime(targetQ, ctx.currentTime, 0.16);
+        windFilter.frequency.setTargetAtTime(Math.min(1150, targetFreq), ctx.currentTime, 0.12);
         windGain.gain.setTargetAtTime(level, ctx.currentTime, 0.12);
       } catch {
         // Ignore
@@ -440,16 +492,32 @@ export function createAudioSynth() {
             tone(659.25, 1.3, 'sine', 0.14, null, 0.24);
             break;
 
+          case 'WEATHER_START':
+            if (ev.id === 'SILVER_STARFALL') {
+              tone(880.0, 0.32, 'sine', 0.14);
+              tone(1318.51, 0.42, 'sine', 0.13, null, 0.06);
+              tone(1760.0, 0.48, 'sine', 0.10, null, 0.13);
+            } else if (ev.id === 'POLAR_SQUALL') {
+              noiseBurst(0.55, 620, 2.6, 0.16);
+              tone(293.66, 0.30, 'triangle', 0.15, 220);
+            } else {
+              tone(659.25, 0.24, 'triangle', 0.16);
+              tone(987.77, 0.32, 'sine', 0.14, null, 0.07);
+            }
+            break;
+
           case 'DAWN_COMPLETE':
-            // Grand festive Christmas Eve sunrise closing chime chord
-            tone(261.63, 1.2, 'triangle', 0.18);
-            tone(329.63, 1.2, 'triangle', 0.16, null, 0.05);
-            tone(392.00, 1.2, 'triangle', 0.17, null, 0.10);
-            tone(523.25, 1.4, 'sine', 0.22, null, 0.16);
-            tone(659.25, 1.4, 'sine', 0.18, null, 0.22);
-            tone(783.99, 1.5, 'sine', 0.16, null, 0.28);
-            tone(1046.50, 1.6, 'sine', 0.20, null, 0.36);
-            noiseBurst(0.32, 4200, 2.2, 0.08, 0.12);
+            // Lush harp-arpeggiated Christmas Eve sunrise tonic chord (Cmaj9)
+            tone(130.81, 1.9, 'triangle', 0.16);
+            tone(261.63, 1.7, 'triangle', 0.18, null, 0.06);
+            tone(329.63, 1.6, 'triangle', 0.16, null, 0.13);
+            tone(392.00, 1.6, 'triangle', 0.16, null, 0.20);
+            tone(493.88, 1.6, 'sine', 0.14, null, 0.27);
+            tone(523.25, 1.8, 'sine', 0.22, null, 0.34);
+            tone(659.25, 1.8, 'sine', 0.18, null, 0.41);
+            tone(783.99, 1.9, 'sine', 0.16, null, 0.48);
+            tone(1046.50, 2.1, 'sine', 0.20, null, 0.56);
+            noiseBurst(0.36, 4400, 2.2, 0.08, 0.16);
             break;
 
           case 'GAME_OVER':
