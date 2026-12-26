@@ -48,7 +48,7 @@ html, body {
   top: 0;
   left: 0;
   right: 0;
-  padding: max(12px, env(safe-area-inset-top)) 16px 8px;
+  padding: max(8px, env(safe-area-inset-top)) 16px 4px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -100,10 +100,11 @@ html, body {
 }
 
 .spark-pip {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 224, 102, 0.5);
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 224, 102, 0.65);
   background: transparent;
 }
 .spark-pip.lit {
@@ -112,8 +113,8 @@ html, body {
 }
 
 .miss-pip {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: rgba(238, 244, 250, 0.2);
 }
@@ -126,7 +127,15 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+}
+.hud-score-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
 }
 
 #hud-score {
@@ -472,14 +481,17 @@ html, body {
 
 /* M4 Mobile Top-Left Spark/Miss Pip Contrast & 2/3 Miss Pulse */
 .spark-pip {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
   border-width: 1.5px;
   border-color: rgba(255, 224, 102, 0.78);
 }
 .miss-pip {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   border: 1px solid rgba(238, 244, 250, 0.45);
   background: rgba(238, 244, 250, 0.28);
 }
@@ -504,14 +516,20 @@ html, body {
 /* M6 — Frameless Room Chip & Compact Live Versus Badge */
 .room-widget {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(max(8px, env(safe-area-inset-top)) + 44px);
   right: 16px;
   z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  opacity: 0.78;
+  transition: opacity 0.16s ease, transform 0.16s ease;
   pointer-events: auto;
+}
+.room-widget:hover,
+.room-widget:focus-within {
+  opacity: 1;
 }
 .room-popover {
   display: inline-flex;
@@ -593,7 +611,8 @@ html, body {
   align-items: center;
   gap: 3px;
   margin-top: 2px;
-  padding: 3px 10px;
+  font-size: 12px;
+  padding: 1px 7px;
   border-radius: 12px;
   background: rgba(11, 16, 38, 0.66);
   border: 1px solid rgba(238, 244, 250, 0.22);
@@ -1007,17 +1026,19 @@ body.portrait .emote-bar {
    (Micro-animations strictly transform / opacity only)
    ===================================================================== */
 
-/* Postage-stamp Score Plaque & Crimson Wax-Seal Combo */
+/* Frameless Score Readout & Compact Crimson Wax-Seal Combo (R3-T03) */
 #hud-score {
   font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  font-size: clamp(26px, 2.5vw, 32px);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
   color: var(--parchment);
-  text-shadow: 0 2px 0 rgba(13, 24, 46, 0.72), 0 4px 14px rgba(13, 24, 46, 0.55);
-  padding: 2px 12px 3px;
-  background: rgba(13, 24, 46, 0.42);
-  border: 1px dashed rgba(255, 230, 167, 0.46);
-  border-radius: 3px;
+  text-shadow: 0 1px 0 rgba(13, 24, 46, 0.85), 0 3px 14px rgba(13, 24, 46, 0.72), 0 0 18px rgba(255, 230, 167, 0.22);
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
 }
 
 #hud-combo {
@@ -1034,14 +1055,16 @@ body.portrait .emote-bar {
   transition: transform 0.16s ease, opacity 0.16s ease;
 }
 
-/* Brass-capped Glass Tube Charge Gauge */
+/* Slim 4px Brass-rimmed Charge Gauge (R3-T03) */
 .fever-track {
   position: relative;
-  height: 9px;
-  border-radius: 3px;
-  background: rgba(13, 24, 46, 0.62);
-  border: 1.5px solid var(--brass);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(13, 24, 46, 0.35);
+  width: 108px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(13, 24, 46, 0.56);
+  border: 1px solid rgba(200, 162, 90, 0.42);
+  box-shadow: 0 1px 4px rgba(13, 24, 46, 0.35);
+  margin-top: 2px;
   overflow: hidden;
 }
 
@@ -1220,7 +1243,7 @@ body.portrait .emote-bar {
   margin-left: 2px;
   color: rgba(255, 230, 167, 0.55);
 }
-.nova-glyph { position: relative; z-index: 2; }
+.nova-glyph { position: relative; z-index: 2; display: grid; place-items: center; }
 .nova-fill {
   position: absolute;
   left: 0;
@@ -1463,6 +1486,9 @@ body.portrait .emote-bar {
   box-shadow: 0 6px 16px rgba(8, 12, 26, 0.45);
 }
 .toy-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -1473,6 +1499,21 @@ body.portrait .emote-bar {
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.toy-svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.toy-key {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  opacity: 0.65;
+  pointer-events: none;
 }
 .toy-btn.active {
   background: #C93B4B;
@@ -1490,6 +1531,9 @@ body.portrait .emote-bar {
     width: 30px;
     height: 30px;
     font-size: 14px;
+  }
+  .toy-key {
+    display: none;
   }
 }
 
@@ -1709,12 +1753,15 @@ body.portrait .emote-bar {
     font-size: 11px;
     padding: 1px 6px;
   }
+  .hud-score-row {
+    gap: 6px;
+  }
   .fever-track {
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    bottom: -6px;
-    width: 64px;
+    bottom: -5px;
+    width: 72px;
     height: 3px;
     border: none;
     border-radius: 99px;
@@ -1927,13 +1974,9 @@ body.portrait .emote-bar {
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
-  .hud-center {
-    margin-bottom: 12px;
-  }
   #hud-combo {
     max-height: 22px;
     line-height: 1.1;
-    margin-bottom: 12px; /* >= 12px clearance above reindeer/kitty leap zone y=112..160 */
     transform: rotate(-3deg);
   }
   #hud-combo.fever {
@@ -1952,6 +1995,7 @@ body.portrait .emote-bar {
   .weather-timer-bar,
   #hud-wind-arrow,
   #hud-combo,
+  .room-widget,
   .icon-btn {
     transition: none;
   }

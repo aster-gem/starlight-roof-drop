@@ -190,6 +190,31 @@ function drawCrownIcon(ctx, cx, cy, size, color) {
  * Sleek leaping lit-antler reindeer guide gliding ahead of Aster's sleigh during STARLIGHT_FEVER,
  * connected by a delicate golden glowing rein/sparkle ribbon.
  */
+const _reindeerGradCache = new WeakMap();
+
+function getReindeerBodyGradient(ctx) {
+  let grad = _reindeerGradCache.get(ctx);
+  if (grad) return grad;
+  if (typeof ctx.createLinearGradient === 'function') {
+    grad = ctx.createLinearGradient(-18, -14, 24, 14);
+    grad.addColorStop(0, '#4A3568');
+    grad.addColorStop(0.55, '#2E3F6E');
+    grad.addColorStop(1, '#222E54');
+    _reindeerGradCache.set(ctx, grad);
+    return grad;
+  }
+  return '#333C63';
+}
+
+function drawReindeerGlowOrb(ctx, sprite, x, y, r, alpha) {
+  if (!sprite) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
 function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
   const gallop = timeSec * 6.2;
   const bobY = Math.sin(gallop) * 5.5;
@@ -197,7 +222,7 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
   const rx = sx + 96;
   const ry = sy - 8 + bobY;
 
-  // Delicate golden glowing rein / sparkle ribbon from sleigh prow to reindeer collar
+  // Delicate champagne-gold glowing rein ribbon from sleigh prow to reindeer collar
   const prowX = sx + 30;
   const prowY = sy - 4;
   const collarX = rx - 8;
@@ -206,16 +231,14 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
   const ctrlY = Math.max(prowY, collarY) + 12 + Math.sin(gallop - 0.6) * 3;
 
   ctx.save();
-  
-  /* gouache: replaced shadowBlur with soft glow sprite */
-  ctx.strokeStyle = 'rgba(255, 224, 102, 0.78)';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(243, 217, 152, 0.80)';
+  ctx.lineWidth = 1.7;
   ctx.beginPath();
   ctx.moveTo(prowX, prowY);
   ctx.quadraticCurveTo(ctrlX, ctrlY, collarX, collarY);
   ctx.stroke();
 
-  // Traveling tiny golden sparkles along rein ribbon
+  // Traveling tiny sparkles along rein ribbon
   for (let i = 0; i < 3; i++) {
     const u = ((timeSec * 0.9 + i / 3) % 1);
     const inv = 1 - u;
@@ -223,149 +246,170 @@ function drawFeverReindeerGuide(ctx, sx, sy, timeSec, antlerOrbColor = null) {
     const spy = inv * inv * prowY + 2 * inv * u * ctrlY + u * u * collarY;
     ctx.fillStyle = i % 2 === 0 ? '#FFF3B0' : PALETTE.auroraMint;
     ctx.beginPath();
-    ctx.arc(spx, spy, 1.9, 0, Math.PI * 2);
+    ctx.arc(spx, spy, 1.8, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
-  // Reindeer twilight silhouette + warm gold rim + lit antlers
+  // Storybook plum-indigo -> twilight-blue gradient reindeer + champagne-gold contour
+  const bodyFill = getReindeerBodyGradient(ctx);
+  const champagne = '#EBD29B';
+  const glowSprites = getGlowSprites();
+  const amberGlow = glowSprites?.amber || null;
+  const iceGlow = glowSprites?.ice || null;
+
   ctx.save();
   ctx.translate(rx, ry);
   ctx.rotate(tilt);
-
-  const legSwing = Math.sin(gallop) * 0.48;
-  ctx.strokeStyle = PALETTE.starGold;
-  ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Rear leaping leg (dark twilight silhouette core + crisp gold outer rim)
+  const legSwing = Math.sin(gallop) * 0.46;
+
+  // Rear two-segment curved leaping leg (far side, slightly darker)
   ctx.save();
-  ctx.translate(-13, 5);
-  ctx.rotate(-0.42 - legSwing * 0.65);
-  ctx.fillStyle = '#12192B';
-  ctx.strokeStyle = PALETTE.starGold;
-  ctx.lineWidth = 1.4;
+  ctx.translate(-12, 4);
+  ctx.rotate(-0.38 - legSwing * 0.62);
+  ctx.fillStyle = '#2B2B50';
+  ctx.strokeStyle = champagne;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.moveTo(-4, -2);
-  ctx.lineTo(3, -1);
-  ctx.lineTo(-5, 10);
-  ctx.lineTo(-11, 18);
-  ctx.lineTo(-15, 17);
-  ctx.lineTo(-10, 8);
+  ctx.quadraticCurveTo(2, -1, 1.5, 4);
+  ctx.quadraticCurveTo(-2, 9, -7, 15);
+  ctx.quadraticCurveTo(-11, 19, -14, 17);
+  ctx.quadraticCurveTo(-12, 12, -9, 7);
+  ctx.quadraticCurveTo(-8, 2, -4, -2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 
-  // Front leaping leg (dark twilight silhouette core + crisp gold outer rim)
+  // Front two-segment curved leaping leg
   ctx.save();
-  ctx.translate(10, 4);
-  ctx.rotate(0.42 + legSwing * 0.7);
-  ctx.fillStyle = '#12192B';
-  ctx.strokeStyle = PALETTE.starGold;
+  ctx.translate(9, 4);
+  ctx.rotate(0.40 + legSwing * 0.68);
+  ctx.fillStyle = bodyFill;
+  ctx.strokeStyle = champagne;
+  ctx.lineWidth = 1.35;
+  ctx.beginPath();
+  ctx.moveTo(-3.5, -2);
+  ctx.quadraticCurveTo(3.5, -1, 6, 4);
+  ctx.quadraticCurveTo(10, 9, 15, 14.5);
+  ctx.quadraticCurveTo(15, 17.5, 11.5, 16.5);
+  ctx.quadraticCurveTo(6.5, 11.5, 3, 6.5);
+  ctx.quadraticCurveTo(-2, 2.5, -3.5, -2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Fluffy curved tail tuft
+  ctx.fillStyle = '#D9CBE6';
+  ctx.strokeStyle = champagne;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-16, 0);
+  ctx.quadraticCurveTo(-24, -4, -21, -8);
+  ctx.quadraticCurveTo(-16, -6, -15, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Rounded storybook torso
+  ctx.fillStyle = bodyFill;
+  ctx.strokeStyle = champagne;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(-2, 1.5, 16.5, 7.8, -0.07, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle warm belly highlight arc (source-over, no shadowBlur)
+  ctx.strokeStyle = 'rgba(255, 232, 184, 0.28)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(-3, -2);
-  ctx.lineTo(4, -1);
-  ctx.lineTo(11, 8);
-  ctx.lineTo(16, 16);
-  ctx.lineTo(12, 17);
-  ctx.lineTo(7, 9);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // Sleek torso silhouette
-  ctx.fillStyle = '#12192B';
-  ctx.strokeStyle = PALETTE.starGold;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(-2, 2, 16, 7.5, -0.08, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(-2, 2.5, 11.5, 0.25, Math.PI - 0.35);
   ctx.stroke();
 
-  // Graceful neck & head
+  // Graceful S-curved neck & rounded muzzle head
+  ctx.fillStyle = bodyFill;
+  ctx.strokeStyle = champagne;
+  ctx.lineWidth = 1.45;
   ctx.beginPath();
   ctx.moveTo(8, -2);
-  ctx.quadraticCurveTo(16, -12, 21, -13);
-  ctx.lineTo(28, -9);
-  ctx.lineTo(22, -4);
-  ctx.quadraticCurveTo(16, 2, 10, 5);
+  ctx.bezierCurveTo(13, -10, 17, -14, 22, -13.5);
+  ctx.quadraticCurveTo(28.5, -12, 29, -8.5);
+  ctx.quadraticCurveTo(27.5, -4.5, 21.5, -4.5);
+  ctx.bezierCurveTo(16.5, -2.5, 13.5, 3, 9.5, 5.2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Perky ear + fluffy tail
+  // Soft curved ear
   ctx.beginPath();
-  ctx.moveTo(-17, -1);
-  ctx.lineTo(-22, -5);
-  ctx.lineTo(-16, 4);
+  ctx.moveTo(19, -12.5);
+  ctx.quadraticCurveTo(14.5, -20.5, 18, -20);
+  ctx.quadraticCurveTo(21.5, -17.5, 21, -13);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  // Tiny calm eye highlight
+  ctx.fillStyle = '#F6E8C8';
   ctx.beginPath();
-  ctx.moveTo(19, -12);
-  ctx.lineTo(16, -19);
-  ctx.lineTo(21, -14);
-  ctx.closePath();
+  ctx.arc(23.5, -9.8, 1.0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Glowing starlight nose beacon
-  ctx.save();
-  
-  /* gouache: replaced shadowBlur with soft glow sprite */
-  ctx.fillStyle = '#FFE066';
+  // Glowing starlight nose beacon via glow sprite ('source-over')
+  drawReindeerGlowOrb(ctx, amberGlow, 28.5, -8.8, 6.5, 0.42);
+  ctx.fillStyle = '#FFE484';
   ctx.beginPath();
-  ctx.arc(28, -9, 2.8, 0, Math.PI * 2);
+  ctx.arc(28.5, -8.8, 2.4, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
 
-  // Golden collar bell charm
+  // Mint collar band & tiny gold bell charm
   ctx.fillStyle = PALETTE.auroraMint;
   ctx.beginPath();
-  ctx.arc(10, 3, 2.6, 0, Math.PI * 2);
+  ctx.arc(10.5, 3.2, 2.4, 0, Math.PI * 2);
   ctx.fill();
-
-  // Lit branched antlers with glowing light orbs!
-  ctx.save();
-  
-  /* gouache: replaced shadowBlur with soft glow sprite */
-  ctx.strokeStyle = '#FFE066';
-  ctx.lineWidth = 1.9;
-  ctx.beginPath();
-  // Main beam
-  ctx.moveTo(20, -13);
-  ctx.quadraticCurveTo(16, -24, 9, -31);
-  ctx.moveTo(16, -21);
-  ctx.lineTo(22, -26);
-  ctx.moveTo(13, -26);
-  ctx.lineTo(15, -33);
-  // Secondary branch
-  ctx.moveTo(22, -13);
-  ctx.quadraticCurveTo(25, -21, 30, -25);
+  ctx.strokeStyle = champagne;
+  ctx.lineWidth = 0.9;
   ctx.stroke();
 
-  // Warm fairy-light tips on antlers (frost-mint keepsake override when equipped)
+  // Lit branched antlers with glowing fairy-light orbs ('source-over')
+  ctx.save();
+  ctx.strokeStyle = '#F4DA9B';
+  ctx.lineWidth = 1.75;
+  ctx.beginPath();
+  ctx.moveTo(20, -13.5);
+  ctx.quadraticCurveTo(16, -24, 9, -31);
+  ctx.moveTo(16, -21);
+  ctx.quadraticCurveTo(19.5, -24, 22, -26);
+  ctx.moveTo(13, -26);
+  ctx.quadraticCurveTo(13.5, -29.5, 15, -33);
+  ctx.moveTo(22, -13);
+  ctx.quadraticCurveTo(25.5, -20.5, 30, -25);
+  ctx.stroke();
+
   const tips = antlerOrbColor
     ? [
-        [9, -31, antlerOrbColor],
-        [15, -33, '#C4FFF0'],
-        [22, -26, antlerOrbColor],
-        [30, -25, '#89FFE0'],
+        [9, -31, antlerOrbColor, iceGlow],
+        [15, -33, '#C4FFF0', iceGlow],
+        [22, -26, antlerOrbColor, iceGlow],
+        [30, -25, '#89FFE0', iceGlow],
       ]
     : [
-        [9, -31, PALETTE.starGold],
-        [15, -33, PALETTE.auroraMint],
-        [22, -26, '#FFF3B0'],
-        [30, -25, PALETTE.starGold],
+        [9, -31, PALETTE.starGold, amberGlow],
+        [15, -33, PALETTE.auroraMint, iceGlow],
+        [22, -26, '#FFF3B0', amberGlow],
+        [30, -25, PALETTE.starGold, amberGlow],
       ];
   for (let i = 0; i < tips.length; i++) {
+    drawReindeerGlowOrb(ctx, tips[i][3], tips[i][0], tips[i][1], 5.2, 0.34);
     ctx.fillStyle = tips[i][2];
     ctx.beginPath();
-    ctx.arc(tips[i][0], tips[i][1], 2.2, 0, Math.PI * 2);
+    ctx.arc(tips[i][0], tips[i][1], 2.1, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -469,47 +513,61 @@ export function drawGhostSleigh(ctx, ghost, timeSec = 0, isLeading = false, view
   ctx.bezierCurveTo(29, 17, 32, 9, 27, 3);
   ctx.stroke();
 
-  // Translucent sleigh hull
+  // Smooth storybook Bezier ghost sleigh hull (keeps R14-T11 zero-kitty-cache guard intact)
   ctx.fillStyle = ghost.fever
     ? 'rgba(255, 224, 102, 0.24)'
     : (ghostLiv && ghostLiv.id === 'VELVET_BERRY' ? 'rgba(138, 36, 70, 0.36)' : 'rgba(92, 230, 192, 0.22)');
   ctx.strokeStyle = trimTint;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(-23, 12);
-  ctx.lineTo(20, 12);
-  ctx.lineTo(27, -3);
-  ctx.lineTo(16, -2);
-  ctx.lineTo(12, 4);
-  ctx.lineTo(-16, 4);
-  ctx.lineTo(-26, -6);
+  ctx.moveTo(-22, 12);
+  ctx.quadraticCurveTo(0, 13.5, 19, 11.5);
+  ctx.bezierCurveTo(26, 10, 29, 2, 27, -3.5);
+  ctx.quadraticCurveTo(21, -2.5, 17, 1.5);
+  ctx.quadraticCurveTo(13, 4.5, 8, 4.2);
+  ctx.lineTo(-13, 4.2);
+  ctx.bezierCurveTo(-20, 4.2, -25, 0, -26.5, -5.5);
+  ctx.quadraticCurveTo(-29, 3, -22, 12);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Cat-ear rider ghost silhouette
+  // Subtle curved hull rail highlight
+  ctx.strokeStyle = 'rgba(255, 244, 214, 0.42)';
+  ctx.lineWidth = 1.0;
   ctx.beginPath();
-  ctx.ellipse(-5, 0, 8, 9, -0.1, 0, Math.PI * 2);
+  ctx.moveTo(-20, 9.2);
+  ctx.quadraticCurveTo(2, 10.2, 22, 7.6);
+  ctx.stroke();
+
+  // Rounded storybook cat-ear rider ghost silhouette
+  ctx.fillStyle = ghost.fever
+    ? 'rgba(255, 224, 102, 0.26)'
+    : (ghostLiv && ghostLiv.id === 'VELVET_BERRY' ? 'rgba(138, 36, 70, 0.38)' : 'rgba(92, 230, 192, 0.24)');
+  ctx.strokeStyle = trimTint;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(-5, 0.5, 8.2, 8.8, -0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(-4, -10, 9, 0, Math.PI * 2);
+  ctx.arc(-4, -9.5, 8.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Ears
+  // Soft curved ears
   ctx.beginPath();
-  ctx.moveTo(-11, -15);
-  ctx.lineTo(-14, -27);
-  ctx.lineTo(-4, -18);
+  ctx.moveTo(-11, -14.5);
+  ctx.quadraticCurveTo(-15.5, -24.5, -12, -25.5);
+  ctx.quadraticCurveTo(-7.5, -22.5, -4.5, -17.5);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(2, -15);
-  ctx.lineTo(6, -27);
-  ctx.lineTo(-1, -18);
+  ctx.moveTo(1.5, -14.5);
+  ctx.quadraticCurveTo(5.8, -24.5, 3.2, -25.5);
+  ctx.quadraticCurveTo(-0.5, -22.5, -1.5, -17.5);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
