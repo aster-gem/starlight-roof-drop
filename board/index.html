@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>项目开发看板 · 谁在干什么</title>
-  <meta name="description" content="Starlight Roof Drop 在线自动刷新开发看板">
+  <meta name="description" content="Starlight Roof Drop 在线自动刷新时间线开发看板">
   <style>
     :root {
       --bg: #0D182E;
@@ -13,6 +13,7 @@
       --card-hover: #1A2E54;
       --done-card: #11203B;
       --done-card-hover: #16294A;
+      --axis: rgba(168, 200, 255, 0.16);
       --border: rgba(168, 200, 255, 0.14);
       --border-card: rgba(168, 200, 255, 0.16);
       --border-strong: rgba(168, 200, 255, 0.30);
@@ -20,6 +21,8 @@
       --text-body: #D6E4FF;
       --text-muted: #8EA6CC;
       --text-dim: #7E94BC;
+      --all: #A8C8FF;
+      --all-soft: rgba(168, 200, 255, 0.13);
       --running: #7CC4FF;
       --running-soft: rgba(124, 196, 255, 0.13);
       --todo: #F5CE74;
@@ -28,7 +31,6 @@
       --blocked-soft: rgba(255, 148, 122, 0.14);
       --done: #5CE0B0;
       --done-soft: rgba(92, 224, 176, 0.13);
-      --shadow: 0 8px 22px rgba(4, 9, 22, 0.28);
       --radius: 14px;
       --radius-card: 12px;
     }
@@ -57,7 +59,7 @@
     }
 
     .container {
-      max-width: 1320px;
+      max-width: 1040px;
       margin: 0 auto;
       padding: 20px 18px 44px;
       min-width: 0;
@@ -79,7 +81,7 @@
 
     .title-group h1 {
       margin: 0;
-      font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+      font-size: clamp(1.25rem, 2.2vw, 1.58rem);
       font-weight: 700;
       letter-spacing: 0.01em;
     }
@@ -206,16 +208,16 @@
       display: block;
     }
 
-    /* Slim Stat Strip (BL-R2-T01) */
-    .stat-strip {
+    /* Single-Row Merged Stat + Filter Strip (BL-R3-T01) */
+    .filter-strip {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
 
-    .stat-pill {
+    .filter-pill {
       appearance: none;
       display: inline-flex;
       align-items: center;
@@ -228,93 +230,235 @@
       color: var(--text-body);
       font-size: 0.82rem;
       font-weight: 500;
-      text-decoration: none;
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
     }
 
-    .stat-pill:hover {
+    .filter-pill:hover {
       background: var(--card);
       border-color: var(--border-strong);
     }
 
-    .stat-pill .sem-dot {
+    .filter-pill:focus-visible {
+      outline: 2px solid var(--running);
+      outline-offset: 2px;
+    }
+
+    .filter-pill .pill-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-pill .sem-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .stat-pill .stat-num {
+    .filter-pill .pill-num {
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
 
-    .stat-pill[data-target="running"] .sem-dot { background: var(--running); }
-    .stat-pill[data-target="running"] .stat-num { color: var(--running); }
-    .stat-pill[data-target="todo"] .sem-dot { background: var(--todo); }
-    .stat-pill[data-target="todo"] .stat-num { color: var(--todo); }
-    .stat-pill[data-target="blocked"] .sem-dot { background: var(--blocked); }
-    .stat-pill[data-target="blocked"] .stat-num { color: var(--blocked); }
-    .stat-pill[data-target="done"] .sem-dot { background: var(--done); }
-    .stat-pill[data-target="done"] .stat-num { color: var(--done); }
+    .filter-pill[data-filter="all"] .sem-dot { background: var(--all); }
+    .filter-pill[data-filter="all"] .pill-num { color: var(--all); }
+    .filter-pill[data-filter="running"] .sem-dot { background: var(--running); }
+    .filter-pill[data-filter="running"] .pill-num { color: var(--running); }
+    .filter-pill[data-filter="blocked"] .sem-dot { background: var(--blocked); }
+    .filter-pill[data-filter="blocked"] .pill-num { color: var(--blocked); }
+    .filter-pill[data-filter="todo"] .sem-dot { background: var(--todo); }
+    .filter-pill[data-filter="todo"] .pill-num { color: var(--todo); }
+    .filter-pill[data-filter="done"] .sem-dot { background: var(--done); }
+    .filter-pill[data-filter="done"] .pill-num { color: var(--done); }
 
-    /* Highlight animation for anchor jump */
-    @keyframes lane-highlight {
-      0% { border-color: var(--running); box-shadow: 0 0 0 2px rgba(124, 196, 255, 0.36); }
-      100% { border-color: var(--border); box-shadow: none; }
+    .filter-pill[aria-pressed="true"] {
+      color: var(--text);
+      font-weight: 600;
+      background: var(--card);
+      border-color: var(--border-strong);
     }
 
-    .is-highlight {
-      animation: lane-highlight 0.9s ease-out;
+    .filter-pill[data-filter="all"][aria-pressed="true"] {
+      background: var(--all-soft);
+      border-color: rgba(168, 200, 255, 0.50);
     }
 
-    /* 3-Column Active Kanban Grid (BL-R2-T02) */
-    .kanban-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      align-items: start;
-      margin-bottom: 20px;
+    .filter-pill[data-filter="running"][aria-pressed="true"] {
+      background: var(--running-soft);
+      border-color: rgba(124, 196, 255, 0.55);
     }
 
-    .lane {
+    .filter-pill[data-filter="blocked"][aria-pressed="true"] {
+      background: var(--blocked-soft);
+      border-color: rgba(255, 148, 122, 0.55);
+    }
+
+    .filter-pill[data-filter="todo"][aria-pressed="true"] {
+      background: var(--todo-soft);
+      border-color: rgba(245, 206, 116, 0.55);
+    }
+
+    .filter-pill[data-filter="done"][aria-pressed="true"] {
+      background: var(--done-soft);
+      border-color: rgba(92, 224, 176, 0.55);
+    }
+
+    /* Active Focus Strip (BL-R3-T03) */
+    .focus-strip {
       background: var(--lane);
       border: 1px solid var(--border);
-      border-top-width: 3px;
       border-radius: var(--radius);
-      padding: 12px 14px 14px;
+      padding: 13px 15px 14px;
+      margin-bottom: 20px;
       min-width: 0;
-      scroll-margin-top: 14px;
     }
 
-    .lane[data-id="running"] { border-top-color: var(--running); }
-    .lane[data-id="todo"] { border-top-color: var(--todo); }
-    .lane[data-id="blocked"] { border-top-color: var(--blocked); }
+    .focus-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      margin-bottom: 11px;
+    }
 
-    .lane-header {
+    .focus-title-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .focus-title {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .focus-desc {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .focus-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .focus-card {
+      background: var(--card);
+      border: 1px solid var(--border-card);
+      border-left: 3px solid var(--running);
+      border-radius: var(--radius-card);
+      padding: 11px 14px;
+      min-width: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .focus-card:hover {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .focus-card[data-kind="running"] { border-left-color: var(--running); }
+    .focus-card[data-kind="blocked"] { border-left-color: var(--blocked); }
+    .focus-card[data-kind="todo"] { border-left-color: var(--todo); }
+
+    .focus-archive {
+      margin-top: 10px;
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+    }
+
+    .focus-archive-toggle {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 0;
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .focus-archive-toggle:hover {
+      color: var(--text-body);
+    }
+
+    .focus-archive-toggle:focus-visible {
+      outline: 2px solid var(--running);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .focus-archive-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .focus-archive.is-collapsed .focus-archive-list {
+      display: none;
+    }
+
+    .focus-card.is-archive {
+      background: var(--done-card);
+      opacity: 0.88;
+    }
+
+    .focus-card.is-archive:hover {
+      background: var(--done-card-hover);
+      opacity: 1;
+    }
+
+    /* Timeline Groups (BL-R3-T05) */
+    .timeline-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .tl-group {
+      background: var(--lane);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 14px 12px;
+      min-width: 0;
+    }
+
+    .tl-group.is-collapsed {
+      padding-bottom: 8px;
+    }
+
+    .tl-group.is-collapsed .timeline {
+      display: none;
+    }
+
+    .tl-group-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 10px;
     }
 
-    .lane.is-collapsed .lane-header {
-      margin-bottom: 0;
-    }
-
-    .lane.is-collapsed .lane-cards {
-      display: none;
-    }
-
-    .section-toggle {
+    .tl-group-toggle {
       appearance: none;
       border: none;
       background: transparent;
       color: inherit;
-      padding: 2px 0;
+      padding: 4px 0;
       min-height: 36px;
       display: inline-flex;
       align-items: center;
@@ -323,12 +467,50 @@
       font: inherit;
       text-align: left;
       min-width: 0;
+      width: 100%;
     }
 
-    .section-toggle:focus-visible {
+    .tl-group-toggle:focus-visible {
       outline: 2px solid var(--running);
       outline-offset: 2px;
       border-radius: 6px;
+    }
+
+    .tl-group-title {
+      margin: 0;
+      font-size: 0.90rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .tl-group-hint {
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .count-badge {
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      background: var(--all-soft);
+      color: var(--text-body);
+    }
+
+    .tl-group[data-kind="running"] .count-badge { background: var(--running-soft); color: var(--running); }
+    .tl-group[data-kind="todo"] .count-badge { background: var(--todo-soft); color: var(--todo); }
+    .tl-group[data-kind="blocked"] .count-badge { background: var(--blocked-soft); color: var(--blocked); }
+    .tl-group[data-kind="done"] .count-badge { background: var(--done-soft); color: var(--done); }
+
+    .caret {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      flex-shrink: 0;
     }
 
     .sem-dot-lg {
@@ -336,76 +518,143 @@
       height: 8px;
       border-radius: 50%;
       flex-shrink: 0;
+      background: var(--done);
     }
 
-    .lane[data-id="running"] .sem-dot-lg { background: var(--running); }
-    .lane[data-id="todo"] .sem-dot-lg { background: var(--todo); }
-    .lane[data-id="blocked"] .sem-dot-lg { background: var(--blocked); }
-    .done-section .sem-dot-lg { background: var(--done); }
+    .sem-dot-lg[data-kind="running"] { background: var(--running); }
+    .sem-dot-lg[data-kind="todo"] { background: var(--todo); }
+    .sem-dot-lg[data-kind="blocked"] { background: var(--blocked); }
+    .sem-dot-lg[data-kind="done"] { background: var(--done); }
+    .sem-dot-lg[data-kind="archive"] { background: var(--text-dim); }
+    .sem-dot-lg[data-kind="focus"] { background: var(--running); }
 
-    .lane-title {
-      margin: 0;
-      font-size: 0.96rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .count-badge {
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 1px 8px;
-      border-radius: 999px;
-      font-variant-numeric: tabular-nums;
-      background: var(--running-soft);
-      color: var(--running);
-    }
-
-    .lane[data-id="todo"] .count-badge { background: var(--todo-soft); color: var(--todo); }
-    .lane[data-id="blocked"] .count-badge { background: var(--blocked-soft); color: var(--blocked); }
-    .done-section .count-badge { background: var(--done-soft); color: var(--done); }
-
-    .caret {
-      font-size: 0.78rem;
-      color: var(--text-dim);
-      margin-left: 2px;
-    }
-
-    .lane-desc {
-      font-size: 0.74rem;
-      color: var(--text-dim);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .lane-cards {
+    /* Vertical Timeline Axis & Rows (BL-R3-T04) */
+    .timeline {
+      margin-top: 8px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
       min-width: 0;
     }
 
-    /* Task Card (BL-R2-T03) */
-    .task-card {
-      background: var(--card);
+    .tl-row {
+      display: grid;
+      grid-template-columns: 92px 26px minmax(0, 1fr);
+      column-gap: 8px;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    .tl-time-col {
+      padding-top: 13px;
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+
+    .tl-axis {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .tl-axis::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: var(--axis);
+    }
+
+    .tl-row:first-child .tl-axis::before {
+      top: 17px;
+    }
+
+    .tl-row:last-child .tl-axis::before {
+      bottom: calc(100% - 17px);
+    }
+
+    .tl-row:only-child .tl-axis::before {
+      display: none;
+    }
+
+    .tl-node {
+      position: relative;
+      z-index: 1;
+      width: 10px;
+      height: 10px;
+      margin-top: 14px;
+      border-radius: 50%;
+      background: var(--done);
+      border: 2px solid var(--lane);
+      flex-shrink: 0;
+    }
+
+    .tl-row[data-kind="running"] .tl-node { background: var(--running); }
+    .tl-row[data-kind="blocked"] .tl-node { background: var(--blocked); }
+    .tl-row[data-kind="todo"] .tl-node { background: var(--todo); }
+    .tl-row[data-kind="done"] .tl-node { background: var(--done); }
+    .tl-row[data-kind="archive"] .tl-node { background: var(--text-dim); }
+
+    .tl-card {
+      margin: 0 0 10px;
+      background: var(--done-card);
       border: 1px solid var(--border-card);
       border-radius: var(--radius-card);
-      padding: 13px 15px;
+      padding: 11px 14px;
       min-width: 0;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
-    .task-card:hover {
-      background: var(--card-hover);
+    .tl-row:last-child .tl-card {
+      margin-bottom: 2px;
+    }
+
+    .tl-row[data-kind="running"] .tl-card,
+    .tl-row[data-kind="blocked"] .tl-card,
+    .tl-row[data-kind="todo"] .tl-card {
+      background: var(--card);
+    }
+
+    .tl-card:hover {
+      background: var(--done-card-hover);
       border-color: var(--border-strong);
     }
 
+    .tl-row[data-kind="running"] .tl-card:hover,
+    .tl-row[data-kind="blocked"] .tl-card:hover,
+    .tl-row[data-kind="todo"] .tl-card:hover {
+      background: var(--card-hover);
+    }
+
+    /* Card Content */
     .card-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: space-between;
+      gap: 4px 8px;
+      margin-bottom: 5px;
+    }
+
+    .card-badges {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
-      margin-bottom: 6px;
+      min-width: 0;
+    }
+
+    .card-kind-label {
+      font-size: 0.72rem;
+      color: var(--text-dim);
     }
 
     .status-dot {
@@ -413,44 +662,63 @@
       height: 7px;
       border-radius: 50%;
       flex-shrink: 0;
+      background: var(--done);
     }
 
-    .lane[data-id="running"] .status-dot { background: var(--running); }
-    .lane[data-id="todo"] .status-dot { background: var(--todo); }
-    .lane[data-id="blocked"] .status-dot { background: var(--blocked); }
-    .done-section .status-dot { background: var(--done); }
+    [data-kind="running"] > .card-head .status-dot,
+    .tl-row[data-kind="running"] .status-dot { background: var(--running); }
+    [data-kind="todo"] > .card-head .status-dot,
+    .tl-row[data-kind="todo"] .status-dot { background: var(--todo); }
+    [data-kind="blocked"] > .card-head .status-dot,
+    .tl-row[data-kind="blocked"] .status-dot { background: var(--blocked); }
+    [data-kind="done"] > .card-head .status-dot,
+    .tl-row[data-kind="done"] .status-dot { background: var(--done); }
 
     .card-status-tag {
       font-size: 0.72rem;
       font-weight: 600;
       padding: 1px 7px;
       border-radius: 999px;
-      background: var(--running-soft);
-      color: #B6E1FF;
+      background: var(--done-soft);
+      color: #A6F2D4;
     }
 
-    .lane[data-id="todo"] .card-status-tag { background: var(--todo-soft); color: #FBE3A1; }
-    .lane[data-id="blocked"] .card-status-tag { background: var(--blocked-soft); color: #FFC6B8; }
-    .done-section .card-status-tag { background: var(--done-soft); color: #A6F2D4; }
+    [data-kind="running"] .card-status-tag { background: var(--running-soft); color: #B6E1FF; }
+    [data-kind="todo"] .card-status-tag { background: var(--todo-soft); color: #FBE3A1; }
+    [data-kind="blocked"] .card-status-tag { background: var(--blocked-soft); color: #FFC6B8; }
+    [data-kind="done"] .card-status-tag { background: var(--done-soft); color: #A6F2D4; }
+
+    .card-time-inline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+      margin-left: auto;
+    }
+
+    /* Hide inline time on desktop/tablet timeline rows (shown in left column) */
+    .tl-card .card-time-inline {
+      display: none;
+    }
 
     .card-who {
       font-size: 0.92rem;
       font-weight: 600;
       color: var(--text);
-      margin: 0 0 4px;
+      margin: 0 0 3px;
       overflow-wrap: anywhere;
     }
 
     .card-task {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-body);
-      margin: 0 0 8px;
+      margin: 0 0 6px;
       line-height: 1.5;
       overflow-wrap: anywhere;
     }
 
     .card-note-wrap {
-      margin-bottom: 8px;
       min-width: 0;
     }
 
@@ -476,7 +744,7 @@
       color: var(--running);
       font-size: 0.74rem;
       font-weight: 600;
-      padding: 3px 0 0;
+      padding: 4px 0 0;
       cursor: pointer;
     }
 
@@ -484,104 +752,13 @@
       text-decoration: underline;
     }
 
-    .card-foot {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      margin-top: 4px;
-    }
-
-    .card-time {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      font-variant-numeric: tabular-nums;
-      font-size: 0.74rem;
-      color: var(--text-dim);
-      white-space: nowrap;
-    }
-
     .empty-state {
       font-size: 0.82rem;
       color: var(--text-dim);
       text-align: center;
-      padding: 20px 10px;
+      padding: 18px 12px;
       border: 1px dashed var(--border);
       border-radius: var(--radius-card);
-    }
-
-    /* Done Compact Achievement Grid (BL-R2-T04) */
-    .done-section {
-      background: var(--lane);
-      border: 1px solid var(--border);
-      border-top: 3px solid var(--done);
-      border-radius: var(--radius);
-      padding: 12px 14px 16px;
-      margin-bottom: 18px;
-      scroll-margin-top: 14px;
-      min-width: 0;
-    }
-
-    .done-section.is-collapsed .done-grid {
-      display: none;
-    }
-
-    .done-section.is-collapsed .lane-header {
-      margin-bottom: 0;
-    }
-
-    .done-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .done-card {
-      background: var(--done-card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 13px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      min-width: 0;
-      transition: background 0.14s ease, border-color 0.14s ease;
-    }
-
-    .done-card:hover {
-      background: var(--done-card-hover);
-      border-color: var(--border-strong);
-    }
-
-    .done-card .card-head {
-      margin-bottom: 2px;
-    }
-
-    .done-card .card-who {
-      font-size: 0.86rem;
-      margin-bottom: 1px;
-    }
-
-    .done-card .card-task {
-      font-size: 0.79rem;
-      color: var(--text-muted);
-      margin-bottom: 2px;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .done-card .card-note-wrap {
-      margin-bottom: 2px;
-    }
-
-    .done-card .card-note {
-      font-size: 0.76rem;
-    }
-
-    .done-card .card-foot {
-      margin-top: auto;
-      padding-top: 2px;
     }
 
     /* Maintenance & Footer */
@@ -590,7 +767,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 12px 16px;
-      margin-top: 16px;
+      margin-top: 18px;
     }
 
     .maintenance h2 {
@@ -634,24 +811,15 @@
       text-decoration: underline;
     }
 
-    /* Narrow Desktop / Tablet (768px - 1099px) */
+    /* Tablet / Narrow Desktop (768px - 1099px) */
     @media (min-width: 768px) and (max-width: 1099px) {
-      .kanban-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      .tl-row {
+        grid-template-columns: 88px 24px minmax(0, 1fr);
+        column-gap: 6px;
       }
 
-      .lane[data-id="blocked"] {
-        grid-column: 1 / -1;
-      }
-
-      .lane[data-id="blocked"] .lane-cards {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-      }
-
-      .done-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      .tl-time-col {
+        font-size: 0.74rem;
       }
     }
 
@@ -678,28 +846,47 @@
         justify-content: space-between;
       }
 
-      .stat-strip {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      .filter-strip {
         gap: 8px;
       }
 
-      .stat-pill {
-        justify-content: space-between;
-        padding: 7px 12px;
+      .filter-pill {
+        min-height: 36px;
+        padding: 6px 11px;
+        font-size: 0.80rem;
       }
 
-      .kanban-grid {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
+      .focus-strip {
+        padding: 11px 12px 12px;
       }
 
-      .done-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .lane-desc {
+      .focus-desc {
         display: none;
+      }
+
+      .tl-group {
+        padding: 8px 10px 10px;
+      }
+
+      .tl-group-hint {
+        display: none;
+      }
+
+      .tl-row {
+        grid-template-columns: 20px minmax(0, 1fr);
+        column-gap: 8px;
+      }
+
+      .tl-time-col {
+        display: none;
+      }
+
+      .tl-card .card-time-inline {
+        display: inline;
+      }
+
+      .tl-card {
+        padding: 10px 12px;
       }
     }
   </style>
@@ -730,22 +917,26 @@
 
     <div id="error-banner" class="banner" role="alert"></div>
 
-    <nav class="stat-strip" aria-label="四栏快速定位">
-      <button class="stat-pill" type="button" data-target="running">
-        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>正在跑</span>
-        <span class="stat-num" id="count-running">-</span>
+    <nav class="filter-strip" aria-label="状态筛选与计数">
+      <button class="filter-pill" type="button" data-filter="all" aria-pressed="true">
+        <span class="pill-label"><span class="sem-dot"></span>全部</span>
+        <span class="pill-num" id="count-all">-</span>
       </button>
-      <button class="stat-pill" type="button" data-target="todo">
-        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>待办</span>
-        <span class="stat-num" id="count-todo">-</span>
+      <button class="filter-pill" type="button" data-filter="running" aria-pressed="false">
+        <span class="pill-label"><span class="sem-dot"></span>正在跑</span>
+        <span class="pill-num" id="count-running">-</span>
       </button>
-      <button class="stat-pill" type="button" data-target="blocked">
-        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>卡住</span>
-        <span class="stat-num" id="count-blocked">-</span>
+      <button class="filter-pill" type="button" data-filter="blocked" aria-pressed="false">
+        <span class="pill-label"><span class="sem-dot"></span>卡住</span>
+        <span class="pill-num" id="count-blocked">-</span>
       </button>
-      <button class="stat-pill" type="button" data-target="done">
-        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="sem-dot"></span>刚完工</span>
-        <span class="stat-num" id="count-done">-</span>
+      <button class="filter-pill" type="button" data-filter="todo" aria-pressed="false">
+        <span class="pill-label"><span class="sem-dot"></span>待办</span>
+        <span class="pill-num" id="count-todo">-</span>
+      </button>
+      <button class="filter-pill" type="button" data-filter="done" aria-pressed="false">
+        <span class="pill-label"><span class="sem-dot"></span>刚完工</span>
+        <span class="pill-num" id="count-done">-</span>
       </button>
     </nav>
 
@@ -770,13 +961,25 @@
       const FETCH_TIMEOUT_MS = 8000;
       const STALE_THRESHOLD_MIN = 60;
       const EXPAND_THRESHOLD = 52;
-      const ACTIVE_ORDER = ['running', 'todo', 'blocked'];
+      const CST_TIMEZONE = 'Asia/Shanghai';
+      const FOCUS_ORDER = ['running', 'blocked', 'todo'];
+      const VALID_FILTERS = ['all', 'running', 'blocked', 'todo', 'done'];
+      const SECTION_LABELS = {
+        running: '正在跑',
+        blocked: '卡住',
+        todo: '待办',
+        done: '刚完工'
+      };
       const COUNT_IDS = {
+        all: 'count-all',
         running: 'count-running',
-        todo: 'count-todo',
         blocked: 'count-blocked',
+        todo: 'count-todo',
         done: 'count-done'
       };
+
+      const COLLAPSE_STORAGE_KEY = 'starlight_board_collapsed_v1';
+      const FILTER_STORAGE_KEY = 'starlight_board_filter_v1';
 
       const elTitle = document.getElementById('board-title');
       const elSubtitle = document.getElementById('board-subtitle');
@@ -794,14 +997,17 @@
 
       let hasRenderedData = false;
       let isFetching = false;
-      const COLLAPSE_STORAGE_KEY = 'starlight_board_collapsed_v1';
+      let lastBoardData = null;
+      let activeFilter = 'all';
+      let hasCollapsePref = false;
       const collapsedSections = new Set();
       const expandedCards = new Set();
 
       function loadCollapsedSections() {
         try {
           const raw = window.sessionStorage && window.sessionStorage.getItem(COLLAPSE_STORAGE_KEY);
-          if (!raw) return;
+          if (raw == null) return;
+          hasCollapsePref = true;
           const arr = JSON.parse(raw);
           if (Array.isArray(arr)) {
             arr.forEach((id) => {
@@ -814,6 +1020,7 @@
       }
 
       function saveCollapsedSections() {
+        hasCollapsePref = true;
         try {
           if (window.sessionStorage) {
             window.sessionStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(Array.from(collapsedSections)));
@@ -823,13 +1030,41 @@
         }
       }
 
+      function loadActiveFilter() {
+        try {
+          const raw = window.sessionStorage && window.sessionStorage.getItem(FILTER_STORAGE_KEY);
+          if (raw && VALID_FILTERS.indexOf(raw) !== -1) {
+            activeFilter = raw;
+          }
+        } catch (_err) {
+          // ignore storage errors in restricted environments
+        }
+      }
+
+      function saveActiveFilter(value) {
+        try {
+          if (window.sessionStorage) {
+            window.sessionStorage.setItem(FILTER_STORAGE_KEY, value);
+          }
+        } catch (_err) {
+          // ignore storage errors in restricted environments
+        }
+      }
+
+      function syncFilterButtons() {
+        document.querySelectorAll('.filter-pill[data-filter]').forEach((btn) => {
+          const f = btn.getAttribute('data-filter');
+          btn.setAttribute('aria-pressed', f === activeFilter ? 'true' : 'false');
+        });
+      }
+
       loadCollapsedSections();
+      loadActiveFilter();
+      syncFilterButtons();
 
       function pad2(n) {
         return String(n).padStart(2, '0');
       }
-
-      const CST_TIMEZONE = 'Asia/Shanghai';
 
       function getCstParts(date) {
         try {
@@ -876,14 +1111,49 @@
         return secId + '::' + (who || 'anon') + '::' + (task || String(idx));
       }
 
-      function formatItemTime(item) {
-        const raw = item && (item.updated_at || item.timestamp || item.time || '');
-        if (!raw) return { text: '--', title: '未提供时间戳' };
-        const str = String(raw).trim();
-        if (!str) return { text: '--', title: '未提供时间戳' };
-        if (/^\d{2}-\d{2}\s+\d{2}:\d{2}$/.test(str)) {
-          return { text: str, title: str + '（东八区）' };
+      function getBoardYear(data) {
+        if (data && data.updated_at) {
+          const ms = Date.parse(String(data.updated_at));
+          if (Number.isFinite(ms)) {
+            return getCstParts(new Date(ms)).year;
+          }
         }
+        return getCstParts(new Date()).year;
+      }
+
+      /* BL-R3-T02: CST timestamp parser + stable descending sort + hour-segment grouping */
+      function parseTimelineSortKey(item, fallbackYear) {
+        const raw = item && (item.updated_at || item.timestamp || item.time || '');
+        const str = raw == null ? '' : String(raw).trim();
+        const yearStr = fallbackYear || getCstParts(new Date()).year;
+
+        if (!str) {
+          return {
+            sortMs: -Infinity,
+            groupKey: 'archive',
+            groupLabel: '历史归档',
+            timeText: '--',
+            timeTitle: '未提供时间戳',
+            isArchive: true
+          };
+        }
+
+        const mmddMatch = /^(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(str);
+        if (mmddMatch) {
+          const iso = yearStr + '-' + mmddMatch[1] + '-' + mmddMatch[2] + 'T' + mmddMatch[3] + ':' + mmddMatch[4] + ':00+08:00';
+          const ms = Date.parse(iso);
+          if (Number.isFinite(ms)) {
+            return {
+              sortMs: ms,
+              groupKey: yearStr + '-' + mmddMatch[1] + '-' + mmddMatch[2] + '-' + mmddMatch[3],
+              groupLabel: mmddMatch[1] + '-' + mmddMatch[2] + ' · ' + mmddMatch[3] + ':00 段',
+              timeText: str,
+              timeTitle: yearStr + '-' + str + '（东八区）',
+              isArchive: false
+            };
+          }
+        }
+
         const ms = Date.parse(str);
         if (Number.isFinite(ms)) {
           const d = new Date(ms);
@@ -891,12 +1161,57 @@
           const nowP = getCstParts(new Date());
           const base = p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute;
           return {
-            text: p.year !== nowP.year ? p.year + '-' + base : base,
-            title: d.toLocaleString('zh-CN', { timeZone: CST_TIMEZONE, hour12: false }) + '（东八区）'
+            sortMs: ms,
+            groupKey: p.year + '-' + p.month + '-' + p.day + '-' + p.hour,
+            groupLabel: p.month + '-' + p.day + ' · ' + p.hour + ':00 段',
+            timeText: p.year !== nowP.year ? p.year + '-' + base : base,
+            timeTitle: d.toLocaleString('zh-CN', { timeZone: CST_TIMEZONE, hour12: false }) + '（东八区）',
+            isArchive: false
           };
         }
-        if (str.length <= 16) return { text: str, title: str };
-        return { text: '--', title: str };
+
+        return {
+          sortMs: -Infinity,
+          groupKey: 'archive',
+          groupLabel: '历史归档',
+          timeText: str.length <= 16 ? str : '--',
+          timeTitle: str,
+          isArchive: true
+        };
+      }
+
+      function buildTimelineGroups(entries) {
+        const sorted = entries.slice().sort(function (a, b) {
+          const aArch = a.meta.isArchive;
+          const bArch = b.meta.isArchive;
+          if (aArch !== bArch) return aArch ? 1 : -1;
+          if (b.meta.sortMs !== a.meta.sortMs) return b.meta.sortMs - a.meta.sortMs;
+          return a.origIdx - b.origIdx;
+        });
+
+        const groupMap = new Map();
+        const groups = [];
+        let archiveGroup = null;
+
+        sorted.forEach(function (entry) {
+          const key = entry.meta.groupKey;
+          let g = groupMap.get(key);
+          if (!g) {
+            g = {
+              key: key,
+              label: entry.meta.groupLabel,
+              isArchive: entry.meta.isArchive,
+              items: []
+            };
+            groupMap.set(key, g);
+            if (g.isArchive) archiveGroup = g;
+            else groups.push(g);
+          }
+          g.items.push(entry);
+        });
+
+        if (archiveGroup) groups.push(archiveGroup);
+        return groups;
       }
 
       function formatFreshness(raw) {
@@ -928,57 +1243,53 @@
         elErrorBanner.classList.remove('show');
       }
 
-      function focusSection(secId) {
-        const el = document.getElementById('section-' + secId);
-        if (!el) return;
-        if (collapsedSections.has(secId)) {
-          collapsedSections.delete(secId);
-          saveCollapsedSections();
-          el.classList.remove('is-collapsed');
-          const btn = el.querySelector('.section-toggle');
-          if (btn) {
-            btn.setAttribute('aria-expanded', 'true');
-            const caret = btn.querySelector('.caret');
-            if (caret) caret.textContent = '▾';
-          }
-        }
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        el.classList.remove('is-highlight');
-        void el.offsetWidth;
-        el.classList.add('is-highlight');
-      }
-
-      document.querySelectorAll('.stat-pill[data-target]').forEach((btn) => {
-        btn.addEventListener('click', function () {
-          focusSection(btn.getAttribute('data-target'));
-        });
-      });
-
-      function createCardElement(item, secId, idx, isDone) {
-        const card = document.createElement('article');
-        card.className = isDone ? 'done-card' : 'task-card';
-
+      function populateCardBody(container, entry, showInlineTime, showKindLabel) {
+        const item = entry.item;
+        const secId = entry.secId;
         const head = document.createElement('div');
         head.className = 'card-head';
+
+        const badges = document.createElement('div');
+        badges.className = 'card-badges';
+
         const dot = document.createElement('span');
         dot.className = 'status-dot';
+        badges.appendChild(dot);
+
         const tag = document.createElement('span');
         tag.className = 'card-status-tag';
-        tag.textContent = escapeText(item.status || (isDone ? '已完工' : '进行中'));
-        head.appendChild(dot);
-        head.appendChild(tag);
-        card.appendChild(head);
+        tag.textContent = escapeText(item.status || SECTION_LABELS[secId] || '记录');
+        badges.appendChild(tag);
+
+        if (showKindLabel && entry.secName) {
+          const kind = document.createElement('span');
+          kind.className = 'card-kind-label';
+          kind.textContent = escapeText(entry.secName);
+          badges.appendChild(kind);
+        }
+
+        head.appendChild(badges);
+
+        if (showInlineTime) {
+          const timeEl = document.createElement('time');
+          timeEl.className = 'card-time-inline';
+          timeEl.textContent = entry.meta.timeText;
+          timeEl.title = entry.meta.timeTitle;
+          head.appendChild(timeEl);
+        }
+
+        container.appendChild(head);
 
         const who = document.createElement('h3');
         who.className = 'card-who';
         who.textContent = escapeText(item.who || '未命名任务');
-        card.appendChild(who);
+        container.appendChild(who);
 
         if (item.task) {
           const task = document.createElement('p');
           task.className = 'card-task';
           task.textContent = escapeText(item.task);
-          card.appendChild(task);
+          container.appendChild(task);
         }
 
         const noteText = escapeText(item.output_or_blocker).trim();
@@ -986,7 +1297,7 @@
           const noteWrap = document.createElement('div');
           noteWrap.className = 'card-note-wrap';
 
-          const key = makeCardKey(secId, item, idx);
+          const key = makeCardKey(secId, item, entry.origIdx);
           const isLong = noteText.length > EXPAND_THRESHOLD || noteText.indexOf('\n') !== -1;
           const isExpanded = expandedCards.has(key);
 
@@ -1018,68 +1329,222 @@
             noteWrap.appendChild(expBtn);
           }
 
-          card.appendChild(noteWrap);
+          container.appendChild(noteWrap);
         }
+      }
 
-        const foot = document.createElement('div');
-        foot.className = 'card-foot';
-        const formatted = formatItemTime(item);
-        const timeEl = document.createElement('time');
-        timeEl.className = 'card-time';
-        timeEl.textContent = formatted.text;
-        timeEl.title = formatted.title;
-        foot.appendChild(timeEl);
-        card.appendChild(foot);
+      /* BL-R3-T04: Vertical timeline row (left CST time col + axis dot + node card) */
+      function createTimelineRow(entry, showKindLabel) {
+        const row = document.createElement('div');
+        row.className = 'tl-row';
+        row.setAttribute('data-kind', entry.meta.isArchive ? 'archive' : entry.secId);
 
+        const timeCol = document.createElement('time');
+        timeCol.className = 'tl-time-col';
+        timeCol.textContent = entry.meta.timeText;
+        timeCol.title = entry.meta.timeTitle;
+        row.appendChild(timeCol);
+
+        const axis = document.createElement('div');
+        axis.className = 'tl-axis';
+        axis.setAttribute('aria-hidden', 'true');
+        const node = document.createElement('span');
+        node.className = 'tl-node';
+        axis.appendChild(node);
+        row.appendChild(axis);
+
+        const card = document.createElement('article');
+        card.className = 'tl-card';
+        card.setAttribute('data-kind', entry.secId);
+        populateCardBody(card, entry, true, showKindLabel);
+        row.appendChild(card);
+
+        return row;
+      }
+
+      /* BL-R3-T03: Focus strip card for active running / blocked / todo items */
+      function createFocusCard(entry, isArchive) {
+        const card = document.createElement('article');
+        card.className = isArchive ? 'focus-card is-archive' : 'focus-card';
+        card.setAttribute('data-kind', entry.secId);
+        populateCardBody(card, entry, true, true);
         return card;
       }
 
-      function createSectionHeader(sec, secId, count) {
-        const isCollapsed = collapsedSections.has(secId);
+      function createFocusStrip(activeEntries) {
+        const strip = document.createElement('section');
+        strip.className = 'focus-strip';
+        strip.setAttribute('aria-label', '置顶活跃关注区');
+
         const header = document.createElement('div');
-        header.className = 'lane-header';
+        header.className = 'focus-header';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'focus-title-row';
+
+        const dot = document.createElement('span');
+        dot.className = 'sem-dot-lg';
+        dot.setAttribute('data-kind', 'focus');
+        titleRow.appendChild(dot);
+
+        const h2 = document.createElement('h2');
+        h2.className = 'focus-title';
+        h2.textContent = '置顶关注';
+        titleRow.appendChild(h2);
+
+        const badge = document.createElement('span');
+        badge.className = 'count-badge';
+        badge.textContent = String(activeEntries.length);
+        titleRow.appendChild(badge);
+
+        header.appendChild(titleRow);
+
+        const desc = document.createElement('span');
+        desc.className = 'focus-desc';
+        desc.textContent = '正在跑 → 卡住 → 待办（不与下方时间轴重复）';
+        header.appendChild(desc);
+
+        strip.appendChild(header);
+
+        if (activeEntries.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = '当前无活跃待办/卡住事项';
+          strip.appendChild(empty);
+          return strip;
+        }
+
+        const fresh = activeEntries.filter(function (e) { return !e.meta.isArchive; });
+        const archive = activeEntries.filter(function (e) { return e.meta.isArchive; });
+
+        if (fresh.length > 0) {
+          const list = document.createElement('div');
+          list.className = 'focus-list';
+          fresh.forEach(function (entry) {
+            list.appendChild(createFocusCard(entry, false));
+          });
+          strip.appendChild(list);
+        } else {
+          const emptyFresh = document.createElement('div');
+          emptyFresh.className = 'empty-state';
+          emptyFresh.textContent = '当前无最新活跃事项';
+          strip.appendChild(emptyFresh);
+        }
+
+        if (archive.length > 0) {
+          const archKey = 'focus-archive';
+          const isCollapsed = hasCollapsePref ? collapsedSections.has(archKey) : true;
+          const archWrap = document.createElement('div');
+          archWrap.className = isCollapsed ? 'focus-archive is-collapsed' : 'focus-archive';
+
+          const archBtn = document.createElement('button');
+          archBtn.type = 'button';
+          archBtn.className = 'focus-archive-toggle';
+          archBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+
+          const archCaret = document.createElement('span');
+          archCaret.className = 'caret';
+          archCaret.textContent = isCollapsed ? '▸' : '▾';
+          archBtn.appendChild(archCaret);
+
+          const archLabel = document.createElement('span');
+          archLabel.textContent = '历史旧账提醒（' + archive.length + '）';
+          archBtn.appendChild(archLabel);
+
+          archBtn.addEventListener('click', function () {
+            const nowCollapsed = archWrap.classList.toggle('is-collapsed');
+            if (nowCollapsed) collapsedSections.add(archKey);
+            else collapsedSections.delete(archKey);
+            saveCollapsedSections();
+            archBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+            archCaret.textContent = nowCollapsed ? '▸' : '▾';
+          });
+
+          archWrap.appendChild(archBtn);
+
+          const archList = document.createElement('div');
+          archList.className = 'focus-archive-list';
+          archive.forEach(function (entry) {
+            archList.appendChild(createFocusCard(entry, true));
+          });
+          archWrap.appendChild(archList);
+          strip.appendChild(archWrap);
+        }
+
+        return strip;
+      }
+
+      function createTimelineGroupSection(group, kind, defaultCollapsed, showKindLabel, hintText) {
+        const storageKey = 'tl::' + kind + '::' + group.key;
+        const isCollapsed = hasCollapsePref ? collapsedSections.has(storageKey) : defaultCollapsed;
+
+        const sec = document.createElement('section');
+        sec.className = isCollapsed ? 'tl-group is-collapsed' : 'tl-group';
+        sec.setAttribute('data-kind', group.isArchive ? 'archive' : kind);
+
+        const head = document.createElement('div');
+        head.className = 'tl-group-head';
 
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
-        toggleBtn.className = 'section-toggle';
+        toggleBtn.className = 'tl-group-toggle';
         toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
 
         const dot = document.createElement('span');
         dot.className = 'sem-dot-lg';
+        dot.setAttribute('data-kind', group.isArchive ? 'archive' : kind);
+        toggleBtn.appendChild(dot);
 
         const h2 = document.createElement('h2');
-        h2.className = 'lane-title';
-        h2.textContent = escapeText(sec.name || secId);
+        h2.className = 'tl-group-title';
+        h2.textContent = group.label;
+        toggleBtn.appendChild(h2);
 
         const badge = document.createElement('span');
         badge.className = 'count-badge';
-        badge.textContent = String(count);
+        badge.textContent = String(group.items.length);
+        toggleBtn.appendChild(badge);
+
+        const hint = document.createElement('span');
+        hint.className = 'tl-group-hint';
+        hint.textContent = hintText || (isCollapsed ? '点击展开' : '点击收起');
+        toggleBtn.appendChild(hint);
 
         const caret = document.createElement('span');
         caret.className = 'caret';
         caret.textContent = isCollapsed ? '▸' : '▾';
-
-        toggleBtn.appendChild(dot);
-        toggleBtn.appendChild(h2);
-        toggleBtn.appendChild(badge);
         toggleBtn.appendChild(caret);
 
-        header.appendChild(toggleBtn);
+        toggleBtn.addEventListener('click', function () {
+          const nowCollapsed = sec.classList.toggle('is-collapsed');
+          if (nowCollapsed) collapsedSections.add(storageKey);
+          else collapsedSections.delete(storageKey);
+          saveCollapsedSections();
+          toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+          caret.textContent = nowCollapsed ? '▸' : '▾';
+          if (!hintText) {
+            hint.textContent = nowCollapsed ? '点击展开' : '点击收起';
+          }
+        });
 
-        if (sec.description) {
-          const desc = document.createElement('span');
-          desc.className = 'lane-desc';
-          desc.textContent = escapeText(sec.description);
-          header.appendChild(desc);
-        }
+        head.appendChild(toggleBtn);
+        sec.appendChild(head);
 
-        return { header, toggleBtn, caret };
+        const tl = document.createElement('div');
+        tl.className = 'timeline';
+        group.items.forEach(function (entry) {
+          tl.appendChild(createTimelineRow(entry, showKindLabel));
+        });
+        sec.appendChild(tl);
+
+        return sec;
       }
 
       function renderBoard(data) {
         if (!data || typeof data !== 'object' || !Array.isArray(data.sections)) {
           throw new Error('board.json 数据格式不符合预期');
         }
+        lastBoardData = data;
 
         if (data.title) {
           elTitle.textContent = escapeText(data.title);
@@ -1108,127 +1573,115 @@
         elFreshness.className = fresh.stale ? 'freshness-tag fresh-stale' : 'freshness-tag';
         elDataUpdated.textContent = '数据源更新时间：' + (data.updated_label || data.updated_at || '--') + (fresh.text ? '（' + fresh.text + '）' : '');
 
-        Object.values(COUNT_IDS).forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) el.textContent = '0';
-        });
-
+        const fallbackYear = getBoardYear(data);
         const byId = new Map();
         const extras = [];
-        data.sections.forEach((sec) => {
+        let totalCount = 0;
+
+        data.sections.forEach(function (sec) {
           if (!sec || typeof sec !== 'object') return;
           const sid = escapeText(sec.id || 'other');
-          if (ACTIVE_ORDER.indexOf(sid) !== -1 || sid === 'done') {
-            byId.set(sid, sec);
+          const rawItems = Array.isArray(sec.items) ? sec.items : [];
+          const entries = rawItems
+            .filter(function (it) { return it && typeof it === 'object'; })
+            .map(function (item, origIdx) {
+              return {
+                secId: sid,
+                secName: escapeText(sec.name || SECTION_LABELS[sid] || sid),
+                item: item,
+                origIdx: origIdx,
+                meta: parseTimelineSortKey(item, fallbackYear)
+              };
+            });
+          totalCount += entries.length;
+          if (FOCUS_ORDER.indexOf(sid) !== -1 || sid === 'done') {
+            byId.set(sid, entries);
           } else {
-            extras.push(sec);
+            extras.push({ id: sid, name: escapeText(sec.name || sid), entries: entries });
           }
         });
+
+        Object.keys(COUNT_IDS).forEach(function (key) {
+          const el = document.getElementById(COUNT_IDS[key]);
+          if (!el) return;
+          if (key === 'all') {
+            el.textContent = String(totalCount);
+          } else {
+            el.textContent = String((byId.get(key) || []).length);
+          }
+        });
+
+        syncFilterButtons();
 
         const fragment = document.createDocumentFragment();
 
-        // Upper 3-column active board: running -> todo -> blocked
-        const kanbanGrid = document.createElement('section');
-        kanbanGrid.className = 'kanban-grid';
-        kanbanGrid.setAttribute('aria-label', '活跃任务看板');
-
-        ACTIVE_ORDER.forEach((secId) => {
-          const sec = byId.get(secId) || { id: secId, name: secId, items: [] };
-          const rawItems = Array.isArray(sec.items) ? sec.items : [];
-          const items = rawItems.filter((it) => it && typeof it === 'object');
-
-          if (COUNT_IDS[secId]) {
-            const countEl = document.getElementById(COUNT_IDS[secId]);
-            if (countEl) countEl.textContent = String(items.length);
-          }
-
-          const isCollapsed = collapsedSections.has(secId);
-          const lane = document.createElement('section');
-          lane.className = isCollapsed ? 'lane is-collapsed' : 'lane';
-          lane.id = 'section-' + secId;
-          lane.setAttribute('data-id', secId);
-
-          const { header, toggleBtn, caret } = createSectionHeader(sec, secId, items.length);
-          toggleBtn.addEventListener('click', function () {
-            const nowCollapsed = lane.classList.toggle('is-collapsed');
-            if (nowCollapsed) collapsedSections.add(secId);
-            else collapsedSections.delete(secId);
-            saveCollapsedSections();
-            toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
-            caret.textContent = nowCollapsed ? '▸' : '▾';
+        if (activeFilter === 'all') {
+          // 1) Active Focus Strip: running -> blocked -> todo
+          const activeEntries = [];
+          FOCUS_ORDER.forEach(function (sid) {
+            const list = (byId.get(sid) || []).slice().sort(function (a, b) {
+              if (a.meta.isArchive !== b.meta.isArchive) return a.meta.isArchive ? 1 : -1;
+              if (b.meta.sortMs !== a.meta.sortMs) return b.meta.sortMs - a.meta.sortMs;
+              return a.origIdx - b.origIdx;
+            });
+            list.forEach(function (e) { activeEntries.push(e); });
           });
-          lane.appendChild(header);
+          fragment.appendChild(createFocusStrip(activeEntries));
 
-          const cardsWrap = document.createElement('div');
-          cardsWrap.className = 'lane-cards';
-          if (items.length === 0) {
+          // 2) History Vertical Timeline: done + any future extra sections (zero duplication)
+          let historyEntries = (byId.get('done') || []).slice();
+          extras.forEach(function (ex) {
+            ex.entries.forEach(function (e) { historyEntries.push(e); });
+          });
+
+          const tlShell = document.createElement('div');
+          tlShell.className = 'timeline-shell';
+
+          if (historyEntries.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'empty-state';
-            empty.textContent = '目前没有' + escapeText(sec.name || secId) + '事项';
-            cardsWrap.appendChild(empty);
+            empty.textContent = '暂无已完工历史记录';
+            tlShell.appendChild(empty);
           } else {
-            items.forEach((item, idx) => {
-              cardsWrap.appendChild(createCardElement(item, secId, idx, false));
+            const groups = buildTimelineGroups(historyEntries);
+            groups.forEach(function (group, idx) {
+              const defaultCollapsed = idx > 0;
+              tlShell.appendChild(createTimelineGroupSection(group, 'done', defaultCollapsed, false, idx === 0 && !group.isArchive ? '最新时段 · 默认展开' : ''));
             });
           }
-          lane.appendChild(cardsWrap);
-          kanbanGrid.appendChild(lane);
-        });
-        fragment.appendChild(kanbanGrid);
+          fragment.appendChild(tlShell);
+        } else {
+          // Single-status filter view
+          const entries = byId.get(activeFilter) || [];
+          const tlShell = document.createElement('div');
+          tlShell.className = 'timeline-shell';
 
-        // Lower compact Done achievement grid + any future extra sections
-        const lowerList = [];
-        if (byId.has('done')) lowerList.push(byId.get('done'));
-        extras.forEach((s) => lowerList.push(s));
-
-        lowerList.forEach((sec) => {
-          const secId = escapeText(sec.id || 'other');
-          const rawItems = Array.isArray(sec.items) ? sec.items : [];
-          const items = rawItems.filter((it) => it && typeof it === 'object');
-
-          if (COUNT_IDS[secId]) {
-            const countEl = document.getElementById(COUNT_IDS[secId]);
-            if (countEl) countEl.textContent = String(items.length);
-          }
-
-          const isCollapsed = collapsedSections.has(secId);
-          const doneSec = document.createElement('section');
-          doneSec.className = isCollapsed ? 'done-section is-collapsed' : 'done-section';
-          doneSec.id = 'section-' + secId;
-          doneSec.setAttribute('data-id', secId);
-
-          const { header, toggleBtn, caret } = createSectionHeader(sec, secId, items.length);
-          toggleBtn.addEventListener('click', function () {
-            const nowCollapsed = doneSec.classList.toggle('is-collapsed');
-            if (nowCollapsed) collapsedSections.add(secId);
-            else collapsedSections.delete(secId);
-            saveCollapsedSections();
-            toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
-            caret.textContent = nowCollapsed ? '▸' : '▾';
-          });
-          doneSec.appendChild(header);
-
-          const grid = document.createElement('div');
-          grid.className = 'done-grid';
-          if (items.length === 0) {
+          if (entries.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'empty-state';
-            empty.textContent = '目前这一栏没有事项';
-            grid.appendChild(empty);
+            empty.textContent = '当前没有「' + (SECTION_LABELS[activeFilter] || activeFilter) + '」事项';
+            tlShell.appendChild(empty);
+          } else if (activeFilter === 'done') {
+            const groups = buildTimelineGroups(entries);
+            groups.forEach(function (group, idx) {
+              const defaultCollapsed = idx > 0;
+              tlShell.appendChild(createTimelineGroupSection(group, 'done', defaultCollapsed, false, idx === 0 && !group.isArchive ? '最新时段 · 默认展开' : ''));
+            });
           } else {
-            items.forEach((item, idx) => {
-              grid.appendChild(createCardElement(item, secId, idx, true));
+            const groups = buildTimelineGroups(entries);
+            groups.forEach(function (group) {
+              tlShell.appendChild(createTimelineGroupSection(group, activeFilter, false, false, ''));
             });
           }
-          doneSec.appendChild(grid);
-          fragment.appendChild(doneSec);
-        });
+
+          fragment.appendChild(tlShell);
+        }
 
         elBoardRoot.replaceChildren(fragment);
 
         if (Array.isArray(data.maintenance) && data.maintenance.length > 0) {
           elMaintenanceList.replaceChildren();
-          data.maintenance.forEach((rule) => {
+          data.maintenance.forEach(function (rule) {
             if (rule == null) return;
             const li = document.createElement('li');
             li.textContent = escapeText(rule);
@@ -1241,6 +1694,19 @@
 
         hasRenderedData = true;
       }
+
+      document.querySelectorAll('.filter-pill[data-filter]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const next = btn.getAttribute('data-filter');
+          if (!next || VALID_FILTERS.indexOf(next) === -1) return;
+          activeFilter = next;
+          saveActiveFilter(next);
+          syncFilterButtons();
+          if (lastBoardData) {
+            renderBoard(lastBoardData);
+          }
+        });
+      });
 
       async function fetchBoard(isManual) {
         if (isFetching) return;
