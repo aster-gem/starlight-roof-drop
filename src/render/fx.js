@@ -783,22 +783,43 @@ export function createFxController(seed = 9001) {
       const reduced = reducedMotion;
 
       ctx.save();
-      const tailLen = ws.trail.length;
-      if (tailLen > 1) {
-        for (let i = 0; i < tailLen - 1; i++) {
-          const a = ws.trail[i];
-          const b = ws.trail[i + 1];
-          const frac = 1 - i / tailLen;
-          ctx.strokeStyle = i < 4
-            ? `rgba(255, 246, 200, ${(frac * 0.85).toFixed(3)})`
-            : `rgba(255, 212, 92, ${(frac * 0.52).toFixed(3)})`;
-          ctx.lineWidth = Math.max(1.2, frac * (reduced ? 5.5 : 8.5));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
+      // Dramatic velocity-aligned tapered golden-ivory ribbon tail + 3 micro-sparkles
+      const dirX = ws.vx >= 0 ? -1 : 1;
+      const ribbonLen = reduced ? 92 : 148;
+      const tailEndX = ws.screenX + dirX * ribbonLen;
+      const tailEndY = ws.y + Math.sin(t * 2.2) * 4 - 8;
+      const rg = ctx.createLinearGradient(ws.screenX, ws.y, tailEndX, tailEndY);
+      rg.addColorStop(0, 'rgba(255, 240, 180, 0.85)');
+      rg.addColorStop(0.35, 'rgba(255, 216, 108, 0.48)');
+      rg.addColorStop(0.75, 'rgba(255, 198, 72, 0.16)');
+      rg.addColorStop(1, 'rgba(255, 192, 64, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(ws.screenX, ws.y - 6.5);
+      ctx.quadraticCurveTo(ws.screenX + dirX * ribbonLen * 0.45, ws.y - 2.5, tailEndX, tailEndY);
+      ctx.quadraticCurveTo(ws.screenX + dirX * ribbonLen * 0.45, ws.y + 3.5, ws.screenX, ws.y + 6.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner bright silk filament core
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ws.screenX, ws.y);
+      ctx.lineTo(tailEndX + dirX * 8, tailEndY);
+      ctx.stroke();
+
+      // 3 trailing micro-sparkles along the ribbon
+      for (let m = 0; m < 3; m++) {
+        const u = 0.24 + m * 0.25;
+        const sx = ws.screenX + dirX * ribbonLen * u;
+        const sy = ws.y + (tailEndY - ws.y) * u + Math.sin(t * 7 + m * 2.1) * 5;
+        const sa = (reduced ? 0.55 : (0.5 + 0.5 * Math.sin(t * 11 + m * 1.9))) * (1 - u * 0.5);
+        ctx.fillStyle = `rgba(255, 248, 214, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 - m * 0.35, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       const haloR = (reduced ? 22 : 28) + pulse * 6;

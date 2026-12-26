@@ -54,6 +54,9 @@ import {
   createHaptics,
 } from './haptics.js';
 import {
+  createRematchController,
+} from './net/rematch.js';
+import {
   loadPbGhost,
   savePbGhost,
   createPbGhostRecorder,
@@ -202,6 +205,22 @@ const pbRecorder = createPbGhostRecorder();
 const emoteBar = document.getElementById('emote-bar');
 let lastLocalEmoteAt = -Infinity;
 let lastRemoteEmoteAt = -Infinity;
+const rematchCtrl = createRematchController({
+  onTick: (count) => {
+    audio.handleEvents([{ type: 'REMATCH_TICK', count }], state);
+    syncRematchButton();
+  },
+  onRestart: () => {
+    startRun();
+  },
+});
+
+function syncRematchButton() {
+  if (!btnRestart) return;
+  const st = rematchCtrl.getStatus();
+  btnRestart.textContent = st.label;
+  btnRestart.classList.toggle('rematch-pulse', st.peerReady && !st.selfReady);
+}
 
 // Accessibility: respect prefers-reduced-motion safely
 try {
@@ -291,6 +310,13 @@ function makeClient(code) {
     onRemoteEvent(pkt) {
       fx.triggerGhostEvent(pkt);
       if (!coopMode || !pkt) return;
+      if (pkt.eventType === 'REMATCH_READY') {
+        if (state.mode === 'GAME_OVER') {
+          rematchCtrl.onPeerReady();
+          syncRematchButton();
+        }
+        return;
+      }
       if (pkt.eventType === 'EMOTE' && pkt.emote && typeof fx.spawnEmote === 'function') {
         const ghosts = roomClient.getGhosts();
         const partner = ghosts.find((g) => g.id === pkt.id) || ghosts[0];
@@ -601,6 +627,8 @@ function startRun() {
     : (dailyMode ? getDailySeed(getTodayUtcKey()) : ((Date.now() ^ 0x5A5A5A) >>> 0));
   resetRunState(state, seed);
   state.mode = 'PLAYING';
+  rematchCtrl.reset();
+  syncRematchButton();
   pbRecorder.reset();
   fx.reset();
   ensureWorldAhead(state);
@@ -897,7 +925,15 @@ dropBtn.addEventListener('pointercancel', releaseDropBtn);
 // UI buttons
 btnStart.addEventListener('click', startRun);
 btnResume.addEventListener('click', togglePause);
-btnRestart.addEventListener('click', startRun);
+btnRestart.addEventListener('click', () => {
+  const inCoop = Boolean(activeRoomCode && coopMode);
+  const hasLivePeer = inCoop && roomClient.getGhosts().length > 0;
+  const res = rematchCtrl.requestLocalRestart({ inCoopRoom: inCoop, hasLivePeer });
+  if (inCoop && (res.mode === 'WAITING_PEER' || res.mode === 'COUNTDOWN')) {
+    roomClient.sendEvent('REMATCH_READY', state.sleigh.screenX, state.sleigh.y, 0);
+  }
+  syncRematchButton();
+});
 if (btnEndless) {
   btnEndless.addEventListener('click', () => {
     audio.unlock();
@@ -950,6 +986,10 @@ const loop = createLoop({
     input.dropReleased = false;
     input.heavyInstant = false;
 
+    if (state.mode === 'GAME_OVER') {
+      rematchCtrl.tick(dt);
+      syncRematchButton();
+    }
     if (state.mode === 'PLAYING') {
       pbRecorder.record(state.elapsedSec, state.sleigh.screenX, state.sleigh.y, state.score, dt);
     }
