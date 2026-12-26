@@ -17,6 +17,8 @@ Captures:
   5. desktop_ghost_sleigh_1280x720.png
   6. portrait_title_390x844.png
   7. portrait_play_390x844.png
+  8. portrait_village_specials_390x844.png
+  9. portrait_gameover_390x844.png
 
 Verifies image variance (std > 5.0), console errors, PLAYING rAF FPS,
 sceneChecks anti-fake receipts, and 3-layer asset authenticity:
@@ -573,6 +575,128 @@ def capture_extra_desktop_scenes(
     return scene_checks
 
 
+def capture_extra_portrait_scenes(
+    driver: webdriver.Chrome,
+    out_dir: Path,
+    screenshots: dict[str, dict],
+) -> dict[str, dict]:
+    """Capture portrait special village houses and portrait game over modal with anti-fake receipts."""
+    scene_checks: dict[str, dict] = {}
+
+    # 8) Portrait village specials: bellhouse + GOLDEN_WISH + CLOSED_LID inside 390x844
+    p_specials_receipt = driver.execute_script(
+        """
+        const api = window.__starlight;
+        if (!api || typeof api.setHousesForShowcase !== 'function') {
+          return { ok: false, error: 'setHousesForShowcase missing' };
+        }
+        const houses = [
+          { id: 921, style: 'bellhouse', x:   8, w: 120, eaveY: 600, peakY: 505, spirePeakY: 455, baseY: 844 },
+          { id: 922, style: 'cottage',   x: 136, w: 120, eaveY: 605, peakY: 520, baseY: 844 },
+          { id: 923, style: 'dormer',    x: 264, w: 118, eaveY: 602, peakY: 512, baseY: 844 },
+        ];
+        const chimneys = [
+          {
+            id: 9301, cx: 196, topY: 494, baseY: 590, openW: 56, outerW: 70,
+            type: 'GOLDEN_WISH', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
+            goldenChainTimer: 2.2, urgencyPhase: 1.1, rimForgiveness: 8,
+          },
+          {
+            id: 9302, cx: 323, topY: 488, baseY: 586, openW: 56, outerW: 70,
+            type: 'CLOSED_LID', resolved: false, lidBroken: false, bounceTimer: 0, glowTimer: 0,
+            urgencyPhase: 0.8, rimForgiveness: 8,
+          },
+        ];
+        api.setHousesForShowcase(houses, chimneys);
+        const hSnap = typeof api.getHousesSnapshot === 'function' ? api.getHousesSnapshot() : [];
+        const cSnap = typeof api.getChimneysScreen === 'function' ? api.getChimneysScreen() : [];
+        const hasBellhouse = hSnap.some((h) => h.style === 'bellhouse');
+        const hasGolden = cSnap.some((c) => c.type === 'GOLDEN_WISH');
+        const hasClosed = cSnap.some((c) => c.type === 'CLOSED_LID');
+        const vw = window.innerWidth || 390;
+        const housesInViewport = hSnap.length >= 3 && hSnap.every((h) => h.x >= 0 && (h.x + h.w) <= vw);
+        const chimneysInViewport = cSnap.length >= 2 && cSnap.every((c) => c.sx >= 0 && c.sx <= vw);
+        return {
+          ok: Boolean(hasBellhouse && hasGolden && hasClosed && housesInViewport && chimneysInViewport),
+          hasBellhouse,
+          hasGoldenWish: hasGolden,
+          hasClosedLid: hasClosed,
+          housesInViewport,
+          chimneysInViewport,
+          viewportW: vw,
+          houses: hSnap.map((h) => ({ style: h.style, x: h.x, w: h.w })),
+          chimneys: cSnap.map((c) => ({ type: c.type, sx: c.sx, topY: c.topY })),
+        };
+        """
+    )
+    _wait_frames(driver, 10)
+    p_specials_path = out_dir / "portrait_village_specials_390x844.png"
+    driver.save_screenshot(str(p_specials_path))
+    screenshots["portrait_village_specials"] = {
+        "path": str(p_specials_path),
+        **measure_image_std(p_specials_path),
+    }
+    scene_checks["portraitVillageSpecials"] = p_specials_receipt
+
+    # 9) Portrait game over modal preview via triggerGameOverPreview
+    p_gameover_receipt = driver.execute_script(
+        """
+        const api = window.__starlight;
+        if (!api || typeof api.triggerGameOverPreview !== 'function') {
+          return { ok: false, error: 'triggerGameOverPreview missing' };
+        }
+        api.triggerGameOverPreview({
+          score: 2480,
+          bestScore: 2880,
+          perfectDrops: 9,
+          lidsShattered: 4,
+          bellsRung: 3,
+          lanternsRung: 5,
+          goldenWishHits: 2,
+          maxCombo: 11,
+        });
+        const overlay = document.getElementById('gameover-overlay');
+        const style = overlay ? window.getComputedStyle(overlay) : null;
+        const overlayVisible = Boolean(
+          overlay &&
+          !overlay.classList.contains('hidden') &&
+          style &&
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          style.opacity !== '0'
+        );
+        const goScoreEl = document.getElementById('go-score');
+        const goBestEl = document.getElementById('go-best');
+        const postcard = document.getElementById('postcard-preview');
+        const goScoreText = goScoreEl ? String(goScoreEl.textContent || '').trim() : '';
+        const goBestText = goBestEl ? String(goBestEl.textContent || '').trim() : '';
+        const goScoreVal = Number(goScoreText.replace(/[^0-9.-]/g, ''));
+        const goBestVal = Number(goBestText.replace(/[^0-9.-]/g, ''));
+        const postcardOk = Boolean(postcard && postcard.width > 0 && postcard.height > 0);
+        const st = typeof api.getState === 'function' ? api.getState() : {};
+        const modeOk = !st.mode || st.mode === 'GAME_OVER';
+        return {
+          ok: Boolean(overlayVisible && goScoreVal >= 2480 && goBestVal >= 2880 && postcardOk && modeOk),
+          overlayVisible,
+          mode: st.mode ?? null,
+          goScoreText,
+          goBestText,
+          postcardOk,
+        };
+        """
+    )
+    _wait_frames(driver, 8)
+    p_gameover_path = out_dir / "portrait_gameover_390x844.png"
+    driver.save_screenshot(str(p_gameover_path))
+    screenshots["portrait_gameover"] = {
+        "path": str(p_gameover_path),
+        **measure_image_std(p_gameover_path),
+    }
+    scene_checks["portraitGameOver"] = p_gameover_receipt
+
+    return scene_checks
+
+
 def _resolve_target_url(
     root_dir: Path,
     url_override: str | None,
@@ -696,6 +820,10 @@ def run_probe(
                 **measure_image_std(portrait_play),
             }
 
+            # Extra 2 portrait scene captures with anti-fake receipts
+            portrait_scene_checks = capture_extra_portrait_scenes(p_driver, out_dir, screenshots)
+            scene_checks.update(portrait_scene_checks)
+
             console_errors.extend(collect_console_errors(p_driver))
         finally:
             p_driver.quit()
@@ -713,7 +841,7 @@ def run_probe(
     asset_ok = bool(asset_truthfulness.get("passed"))
     asset_degraded = bool(asset_truthfulness.get("assetDegradedWarning")) or (http_fallback_reason is not None)
 
-    ok = std_ok and console_ok and started_ok and scenes_ok and asset_ok and len(screenshots) >= 7
+    ok = std_ok and console_ok and started_ok and scenes_ok and asset_ok and len(screenshots) >= 9
 
     report = {
         "ok": ok,

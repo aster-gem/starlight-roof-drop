@@ -2014,7 +2014,7 @@ body.portrait .emote-bar {
 }
 
 #hud-combo.combo-pop {
-  animation: r2HudScorePop 0.18s ease-out;
+  animation: r2HudScorePop 160ms ease-out;
   will-change: transform, opacity;
 }
 
@@ -2037,10 +2037,50 @@ body.portrait .emote-bar {
   }
 }
 
+/* R5-T04: Pure transform/opacity micro-pulses (zero box-shadow animation, zero backdrop-filter, zero width transition) */
+@keyframes r5DropRingReadyPop {
+  0% { transform: scale(1); opacity: 0.94; }
+  42% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes r5DropRingWarnPop {
+  0% { transform: scale(1); opacity: 0.92; }
+  30% { transform: scale(1.09); opacity: 1; }
+  62% { transform: scale(0.97); opacity: 0.98; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes r5GoSettlePop {
+  0% { transform: translateY(8px) scale(0.92); opacity: 0; }
+  55% { transform: translateY(-2px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.drop-btn.ring-ready {
+  animation: r5DropRingReadyPop 160ms ease-out;
+  will-change: transform, opacity;
+}
+
+.drop-btn.ring-warn {
+  animation: r5DropRingWarnPop 160ms ease-out;
+  will-change: transform, opacity;
+}
+
+#go-score.settle-pop,
+#go-best.settle-pop {
+  animation: r5GoSettlePop 260ms ease-out;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #hud-score.pulse,
   #hud-combo.fever,
   #hud-combo.combo-pop,
+  .drop-btn.ring-ready,
+  .drop-btn.ring-warn,
+  #go-score.settle-pop,
+  #go-best.settle-pop,
   .toy-btn.active {
     animation: none;
   }
