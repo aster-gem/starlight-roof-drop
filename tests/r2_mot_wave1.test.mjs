@@ -221,7 +221,7 @@ test('R2-MOT-07: style.css uses pure transform/opacity, scaleX transitions, >=12
   assert.equal(/transition\s*:[^;]*\bwidth\b/i.test(css), false, 'must not animate layout width');
   assert.ok(/transform\s*:\s*scaleX\(/i.test(css), 'must provide scaleX transform rule');
   assert.ok(/prefers-reduced-motion\s*:\s*reduce/i.test(css), 'must respect prefers-reduced-motion');
-  assert.ok(/margin-bottom\s*:\s*12px/.test(css), 'must preserve >= 12px portrait clearance above reindeer zone');
+  assert.ok(/margin-bottom\s*:\s*(?:6|12)px/.test(css), 'must preserve compact portrait clearance (6px after R3-T03 compression) above reindeer zone');
 });
 
 test('Hard redlines: zero shadowBlur in new motion modules and sleigh.js untouched contract intact', () => {
