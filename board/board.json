@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T14:18:00+08:00",
-  "updated_label": "2026-12-26 14:18（东八区）",
+  "updated_at": "2026-12-26T14:19:00+08:00",
+  "updated_label": "2026-12-26 14:19（东八区）",
   "kitty_totals": {
-    "workers": 473,
+    "workers": 474,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -15,11 +15,11 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Round 13 第二关 · 双人原子拆分闸门 A+B（第 473 只）",
-          "task": "拆分 11 条定稿需求并写清逐件验收清单与依赖",
+          "who": "Round 13 第三关 · Wave 1（第 474 只）",
+          "task": "执行 R13-T01..R13-T05 五张底层零冲突原子卡",
           "status": "进行中",
-          "timestamp": "12-26 14:18",
-          "output_or_blocker": "按 1A:3、1B:3、1C:2、1D:3 拆出互不冲突的原子工单"
+          "timestamp": "12-26 14:19",
+          "output_or_blocker": "按 round_13_gate2_atomic_tickets.md 推进 Wave 1（5/12 张原子卡）"
         }
       ]
     },
@@ -28,6 +28,13 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "Round 13 第二关 · 双人原子拆分闸门 A+B（第 473 只）",
+          "task": "拆分 11 条定稿需求并写清逐件验收清单与依赖",
+          "status": "第二关通关",
+          "timestamp": "12-26 14:19",
+          "output_or_blocker": "0 分歧定稿 12 张零冲突原子卡（R13-T01..R13-T12）、4 个波次，否定官 B 拦截修正 6 处隐患，落盘 /tmp/starlight_m2/tickets/round_13_gate2_atomic_tickets.md"
+        },
         {
           "who": "Round 13 第一关通关 · 2 号冷血否决官审 1D（第 472 只）",
           "task": "一对一串行反驳 4 条 1D 稳健性提案并汇总四柱定稿",
@@ -337,11 +344,11 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "Round 13 第三关并行实现 → 第四关验收 → 边推边改推 main",
-          "task": "Round 13 第三关原子并行实现 → 第四关独立逐件串行验收 → 边推边改推上 main",
+          "who": "Round 13 Wave 2–4 → 第四关独立验收 → 边推边改推 main",
+          "task": "Wave 2（串行修 roof_flag_room.js）→ Wave 3 → Wave 4（集成单测与双端实拍）→ 第四关独立逐件串行验收 → 边推边改推上 main",
           "status": "待推进",
-          "timestamp": "12-26 14:18",
-          "output_or_blocker": "等第二关双人原子拆分闸门 A+B（第 473 只）落盘"
+          "timestamp": "12-26 14:19",
+          "output_or_blocker": "当前 Wave 1（第 474 只）执行中"
         }
       ]
     }
