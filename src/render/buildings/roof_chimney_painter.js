@@ -288,12 +288,11 @@ export function computeChimneyAnchor(house, chimney) {
  */
 export function computeVisualShaftWidths(chimney) {
   const openW = Math.max(16, safeNum(chimney?.openW, 48));
-  const shaftW = openW + 10;
   const isWide = chimney?.type === 'WIDE';
   const minTopW = isWide ? Math.max(86, openW * 0.88) : openW * 0.88;
   const minBotW = isWide ? Math.max(86, openW * 0.84) : openW * 0.84;
-  const topW = Math.max(minTopW, shaftW * 0.94);
-  const botW = Math.max(minBotW, Math.min(topW, shaftW * 0.88));
+  const topW = Math.max(minTopW, openW * 0.92);
+  const botW = Math.max(minBotW, Math.min(topW, openW * 0.85));
   return { topW, botW, isWide };
 }
 
@@ -657,7 +656,7 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
   const maxBrickY = seatY + 4;
   for (let by = shaftTop + 2, row = 0; by < maxBrickY; by += courseH, row++) {
     const isStagger = (row & 1) === 1;
-    const brickW = Math.max(14, Math.round(shaftW / 3));
+    const brickW = Math.max(12, Math.round((shaftRight - shaftLeft) / 4));
     const offsetX = isStagger ? -brickW * 0.5 : 0;
 
     for (let bx = shaftLeft + offsetX, col = 0; bx < shaftRight + 4; bx += brickW, col++) {
@@ -697,17 +696,17 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
 
   // Right-side cylindrical shade wash & left rim highlight
   const shadeWash = ctx.createLinearGradient(shaftLeft, 0, shaftRight, 0);
-  shadeWash.addColorStop(0, 'rgba(255, 236, 206, 0.12)');
-  shadeWash.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-  shadeWash.addColorStop(0.70, 'rgba(10, 12, 22, 0.06)');
-  shadeWash.addColorStop(1, 'rgba(8, 10, 20, 0.34)');
+  shadeWash.addColorStop(0, 'rgba(255, 236, 206, 0.16)');
+  shadeWash.addColorStop(0.30, 'rgba(255, 255, 255, 0)');
+  shadeWash.addColorStop(0.66, 'rgba(10, 12, 22, 0.10)');
+  shadeWash.addColorStop(1, 'rgba(8, 10, 20, 0.42)');
   ctx.fillStyle = shadeWash;
-  ctx.fillRect(shaftLeft, shaftTop, shaftW, seatY - shaftTop + 8);
+  ctx.fillRect(shaftLeft, shaftTop, shaftRight - shaftLeft, seatY - shaftTop + 8);
 
-  // Thin vertical lit stone rim along left flank
+  // Vertical lit stone rim along left flank for cylindrical readability
   ctx.fillStyle = pal.highlight;
-  ctx.globalAlpha = 0.28;
-  ctx.fillRect(shaftLeft + 2.5, shaftTop + 2, 2.2, seatY - shaftTop);
+  ctx.globalAlpha = 0.36;
+  ctx.fillRect(shaftLeft + 2.0, shaftTop + 2, 2.8, seatY - shaftTop);
   ctx.globalAlpha = 1;
 
   ctx.restore();
@@ -831,21 +830,21 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.strokeStyle = INK_COLOR;
     ctx.lineWidth = inkW;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5, topY, outerW, 13, 3);
+    ctx.roundRect(cx - outerW * 0.5, topY + 0.5, outerW, 10, 3);
     ctx.fill();
     ctx.stroke();
 
-    // Thick pillowy snow rim cap
+    // Slim trimmed snow rim cap
     ctx.fillStyle = '#9BB4CE';
     ctx.strokeStyle = '#2F3658';
     ctx.lineWidth = innerLineW;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5 - 3, topY - 3, outerW + 6, 8, 4);
+    ctx.roundRect(cx - outerW * 0.5 - 1.5, topY - 2.2, outerW + 3, 6, 3);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = PALETTE.snow;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5 - 2, topY - 2.5, outerW + 4, 5, 2.5);
+    ctx.roundRect(cx - outerW * 0.5 - 1, topY - 1.8, outerW + 2, 3.8, 1.9);
     ctx.fill();
   } else if (c.type === 'ICE_SEALED' && !c.lidBroken) {
     ctx.save();
@@ -941,21 +940,21 @@ export function drawGouacheChimney(ctx, c, camX, state, prediction, fx = null, a
     ctx.strokeStyle = INK_WARM;
     ctx.lineWidth = inkW;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5, topY, outerW, 12.5, 3);
+    ctx.roundRect(cx - outerW * 0.5, topY + 0.5, outerW, 9.5, 3);
     ctx.fill();
     ctx.stroke();
 
-    // Rounded thick snow lip matching HB-17 snow sills
+    // Slim trimmed snow lip matching HB-17 snow sills
     ctx.fillStyle = '#9BB4CE';
     ctx.strokeStyle = '#2F3658';
     ctx.lineWidth = innerLineW;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5 - 2.5 - puff * 0.5, topY - 3 - puff * 0.4, outerW + 5 + puff, 7.5 + puff * 0.6, 3.8);
+    ctx.roundRect(cx - outerW * 0.5 - 1.5 - puff * 0.5, topY - 2.2 - puff * 0.4, outerW + 3 + puff, 5.5 + puff * 0.6, 2.8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = PALETTE.snow;
     ctx.beginPath();
-    ctx.roundRect(cx - outerW * 0.5 - 1.5 - puff * 0.5, topY - 2.5 - puff * 0.4, outerW + 3 + puff, 4.6 + puff * 0.5, 2.3);
+    ctx.roundRect(cx - outerW * 0.5 - 1 - puff * 0.5, topY - 1.8 - puff * 0.4, outerW + 2 + puff, 3.4 + puff * 0.5, 1.7);
     ctx.fill();
   }
 
