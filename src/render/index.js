@@ -96,6 +96,7 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   drawLanterns(ctx, state, camX, state.elapsedSec + state.titleTime, cameraArc);
   drawCameraGuideStub(ctx, state, cameraArc);
   if (typeof fx.drawGhostGifts === 'function') fx.drawGhostGifts(ctx);
+  if (typeof fx.drawEchoGifts === 'function') fx.drawEchoGifts(ctx, state);
   drawGiftsAndDebris(ctx, state, camX, alpha);
   fx.drawTrail(ctx);
   fx.drawFeverRings(ctx);
