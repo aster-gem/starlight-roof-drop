@@ -1,0 +1,502 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-01-grad-hair-main" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6072E8"/>
+      <stop offset="52%" stop-color="#9B6CE6"/>
+      <stop offset="100%" stop-color="#E89EE2"/>
+    </linearGradient>
+    <linearGradient id="sk-01-grad-hair-shadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#434CB2"/>
+      <stop offset="60%" stop-color="#764BB8"/>
+      <stop offset="100%" stop-color="#C270C4"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-02-grad-tail" x1="158" y1="218" x2="226" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A58C8"/>
+      <stop offset="50%" stop-color="#8B5CD6"/>
+      <stop offset="100%" stop-color="#E08ED9"/>
+    </linearGradient>
+    <linearGradient id="sk-02-grad-tail-tip" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2B8E8"/>
+      <stop offset="100%" stop-color="#E08ED9"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-03-grad-cape-back" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#631F3E"/>
+      <stop offset="70%" stop-color="#4A1731"/>
+      <stop offset="100%" stop-color="#35183C"/>
+    </linearGradient>
+    <linearGradient id="sk-03-grad-skirt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#31295E"/>
+      <stop offset="100%" stop-color="#4A3F8C"/>
+    </linearGradient>
+  
+    <radialGradient id="sk-04-grad-skin" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#FFF5F0"/>
+      <stop offset="78%" stop-color="#FFF0E8"/>
+      <stop offset="100%" stop-color="#F6DDD6"/>
+    </radialGradient>
+    <radialGradient id="sk-04-grad-blush-l" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F29EB8" stop-opacity="0.40"/>
+      <stop offset="65%" stop-color="#F29EB8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F29EB8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sk-04-grad-blush-r" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F29EB8" stop-opacity="0.40"/>
+      <stop offset="65%" stop-color="#F29EB8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F29EB8" stop-opacity="0"/>
+    </radialGradient>
+  
+    <linearGradient id="sk-05a-grad-iris" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D93682"/>
+      <stop offset="52%" stop-color="#EE4D96"/>
+      <stop offset="100%" stop-color="#FF9FC8"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-05b-grad-iris" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D4880D"/>
+      <stop offset="52%" stop-color="#E6A118"/>
+      <stop offset="100%" stop-color="#FFE26A"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-06a-grad-bun" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6072E8"/>
+      <stop offset="55%" stop-color="#9B6CE6"/>
+      <stop offset="100%" stop-color="#E89EE2"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-06b-grad-bangs" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6072E8"/>
+      <stop offset="52%" stop-color="#9B6CE6"/>
+      <stop offset="100%" stop-color="#E89EE2"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-06c-grad-ahoge" x1="128" y1="60" x2="142" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A58C8"/>
+      <stop offset="55%" stop-color="#8B5CD6"/>
+      <stop offset="100%" stop-color="#E08ED9"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-07-grad-ear-outer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4A58C8"/>
+      <stop offset="100%" stop-color="#8B5CD6"/>
+    </linearGradient>
+    <linearGradient id="sk-07-grad-ear-inner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6B6CF"/>
+      <stop offset="100%" stop-color="#E28CB3"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-08a-grad-band" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E3578"/>
+      <stop offset="55%" stop-color="#31295E"/>
+      <stop offset="100%" stop-color="#221C44"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-08b-grad-star" x1="149" y1="51" x2="191" y2="93" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6C8CFF"/>
+      <stop offset="34%" stop-color="#78DCF8"/>
+      <stop offset="68%" stop-color="#B578F0"/>
+      <stop offset="100%" stop-color="#F49AD0"/>
+    </linearGradient>
+    <linearGradient id="sk-08b-grad-facet-light" x1="170" y1="51" x2="189" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6F6FF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#FBF5EC" stop-opacity="0.22"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-09a-grad-hat" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8F2E56"/>
+      <stop offset="100%" stop-color="#631F3E"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-09b-grad-cream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBF5EC"/>
+      <stop offset="100%" stop-color="#E8DDD0"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-10a-grad-cape" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9A3660"/>
+      <stop offset="65%" stop-color="#8F2E56"/>
+      <stop offset="100%" stop-color="#631F3E"/>
+    </linearGradient>
+    <linearGradient id="sk-10a-grad-cream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBF5EC"/>
+      <stop offset="100%" stop-color="#E8DDD0"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-10b-grad-bell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E9C15A"/>
+      <stop offset="100%" stop-color="#B87E24"/>
+    </linearGradient>
+  
+    <linearGradient id="sk-11a-grad-box-front" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B8E1F6"/>
+      <stop offset="100%" stop-color="#7EBCE4"/>
+    </linearGradient>
+    <linearGradient id="sk-11a-grad-box-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#98CCE9"/>
+      <stop offset="100%" stop-color="#69A7D1"/>
+    </linearGradient>
+  
+  </defs>
+  <g id="sk-layer-back-hair" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-01-back-hair-main"
+          d="M 128,54
+             C 92,54 64,74 56,108
+             C 48,142 38,166 28,186
+             C 36,192 48,186 52,178
+             C 46,198 44,214 54,224
+             C 66,222 74,210 80,198
+             C 82,212 92,226 108,228
+             C 118,228 123,222 128,218
+             C 133,222 138,228 148,228
+             C 164,226 174,212 176,198
+             C 182,210 190,222 202,224
+             C 212,214 210,198 204,178
+             C 208,186 220,192 228,186
+             C 218,166 208,142 200,108
+             C 192,74 164,54 128,54 Z"
+          fill="url(#sk-01-grad-hair-main)" stroke="#2E1F4F" stroke-width="2.8"/>
+    <path id="sk-01-back-hair-shadow"
+          d="M 64,126
+             C 60,152 54,180 58,210
+             C 68,208 78,194 84,182
+             C 92,196 108,206 128,206
+             C 148,206 164,196 172,182
+             C 178,194 188,208 198,210
+             C 202,180 196,152 192,126
+             C 174,142 152,150 128,150
+             C 104,150 82,142 64,126 Z"
+          fill="url(#sk-01-grad-hair-shadow)" opacity="0.52"/>
+    <path id="sk-01-curl-left"
+          d="M 56,120 C 48,144 44,166 48,182 M 66,136 C 60,162 60,188 68,212"
+          fill="none" stroke="#2E1F4F" stroke-width="1.6"/>
+    <path id="sk-01-curl-right"
+          d="M 200,120 C 208,144 212,166 208,182 M 190,136 C 196,162 196,188 188,212"
+          fill="none" stroke="#2E1F4F" stroke-width="1.6"/>
+  
+  </g>
+  <g id="sk-layer-tail" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-02-tail-body"
+          d="M 164,202
+             C 178,220 206,222 216,204
+             C 226,186 228,166 218,158
+             C 210,152 198,158 198,170
+             C 198,180 204,186 196,194
+             C 188,202 174,196 164,186 Z"
+          fill="url(#sk-02-grad-tail)" stroke="#2E1F4F" stroke-width="2.7"/>
+    <path id="sk-02-tail-tip-highlight"
+          d="M 218,158
+             C 212,154 203,158 201,168
+             C 205,166 211,168 216,174
+             C 222,168 222,161 218,158 Z"
+          fill="url(#sk-02-grad-tail-tip)" opacity="0.9"/>
+    <path id="sk-02-tail-fur-detail"
+          d="M 178,210 C 192,216 206,210 212,196"
+          fill="none" stroke="#E08ED9" stroke-width="1.5" opacity="0.7"/>
+  
+  </g>
+  <g id="sk-layer-body-cape-back" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-03-body-skirt"
+          d="M 88,196
+             L 168,196
+             C 172,214 172,226 164,232
+             C 146,236 110,236 92,232
+             C 84,226 84,214 88,196 Z"
+          fill="url(#sk-03-grad-skirt)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-03-cape-back-main"
+          d="M 96,150
+             C 82,158 72,178 68,204
+             C 78,214 96,220 128,220
+             C 160,220 178,214 188,204
+             C 184,178 174,158 160,150 Z"
+          fill="url(#sk-03-grad-cape-back)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-03-cape-back-lining"
+          d="M 80,196 C 98,208 158,208 176,196"
+          fill="none" stroke="#2E1F4F" stroke-width="1.6" opacity="0.65"/>
+  
+  </g>
+  <g id="sk-layer-face-base" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-04-neck-shadow"
+          d="M 118,146 L 138,146 L 140,156 C 132,158 124,158 116,156 Z"
+          fill="#EED0C8" stroke="#2E1F4F" stroke-width="2.0"/>
+    <path id="sk-04-face-outline"
+          d="M 128,74
+             C 96,74 76,92 76,116
+             C 76,140 98,154 128,154
+             C 158,154 180,140 180,116
+             C 180,92 160,74 128,74 Z"
+          fill="url(#sk-04-grad-skin)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <ellipse id="sk-04-blush-left" cx="92" cy="128" rx="13" ry="7.5" fill="url(#sk-04-grad-blush-l)"/>
+    <ellipse id="sk-04-blush-right" cx="164" cy="128" rx="13" ry="7.5" fill="url(#sk-04-grad-blush-r)"/>
+  
+  </g>
+  <g id="sk-layer-eyes-mouth" stroke-linecap="round" stroke-linejoin="round">
+    <g id="sk-05a-eye-left-group">
+      <ellipse id="sk-05a-sclera" cx="106" cy="116" rx="12.6" ry="11.6" fill="#FBF8FC" stroke="#2E1F4F" stroke-width="1.6"/>
+      <ellipse id="sk-05a-iris" cx="106" cy="116.8" rx="10.2" ry="9.8" fill="url(#sk-05a-grad-iris)" stroke="#2E1F4F" stroke-width="1.4"/>
+      <ellipse id="sk-05a-pupil" cx="106" cy="116.2" rx="4.4" ry="4.8" fill="#7B1D4E"/>
+      <circle id="sk-05a-highlight-main" cx="102.0" cy="112.0" r="2.6" fill="#FBF5EC"/>
+      <circle id="sk-05a-highlight-sub" cx="110.4" cy="120.8" r="1.4" fill="#FBF5EC"/>
+      <path id="sk-05a-lash-upper"
+            d="M 91.2,107.8 C 96,102.2 113,102.2 119.2,109.2"
+            fill="none" stroke="#2E1F4F" stroke-width="3.0"/>
+      <path id="sk-05a-lash-lower"
+            d="M 97.5,126.8 C 103,128.6 110,128.6 114.5,126.4"
+            fill="none" stroke="#2E1F4F" stroke-width="1.4"/>
+    </g>
+  
+    <g id="sk-05b-eye-right-group">
+      <ellipse id="sk-05b-sclera" cx="150" cy="116" rx="12.6" ry="11.6" fill="#FBF8FC" stroke="#2E1F4F" stroke-width="1.6"/>
+      <ellipse id="sk-05b-iris" cx="150" cy="116.8" rx="10.2" ry="9.8" fill="url(#sk-05b-grad-iris)" stroke="#2E1F4F" stroke-width="1.4"/>
+      <ellipse id="sk-05b-pupil" cx="150" cy="116.2" rx="4.4" ry="4.8" fill="#6E440C"/>
+      <circle id="sk-05b-highlight-main" cx="146.0" cy="112.0" r="2.6" fill="#FBF5EC"/>
+      <circle id="sk-05b-highlight-sub" cx="154.4" cy="120.8" r="1.4" fill="#FBF5EC"/>
+      <path id="sk-05b-lash-upper"
+            d="M 136.8,109.2 C 143,102.2 160,102.2 164.8,107.8"
+            fill="none" stroke="#2E1F4F" stroke-width="3.0"/>
+      <path id="sk-05b-lash-lower"
+            d="M 141.5,126.4 C 146,128.6 153,128.6 158.5,126.8"
+            fill="none" stroke="#2E1F4F" stroke-width="1.4"/>
+    </g>
+  
+    <path id="sk-05c-mouth-inner"
+          d="M 124.5,134.5 Q 128,139.0 131.5,134.5 Q 128,132.8 124.5,134.5 Z"
+          fill="#F4A6BA"/>
+    <path id="sk-05c-mouth-line"
+          d="M 120.5,132.2 C 122,135.8 126.2,135.6 128,132.2 C 129.8,135.6 134,135.8 135.5,132.2"
+          fill="none" stroke="#2E1F4F" stroke-width="1.7"/>
+  
+  </g>
+  <g id="sk-layer-buns-bangs" stroke-linecap="round" stroke-linejoin="round">
+    <circle id="sk-06a-bun-left" cx="74" cy="74" r="16.5" fill="url(#sk-06a-grad-bun)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <path id="sk-06a-bun-left-hl" d="M 65,67 C 70,62 78,62 83,66" fill="none" stroke="#E8D8FF" stroke-width="2.2" opacity="0.75"/>
+    <path id="sk-06a-bun-left-coil" d="M 62,76 C 66,81 74,83 82,78" fill="none" stroke="#2E1F4F" stroke-width="1.25" opacity="0.42"/>
+    <circle id="sk-06a-bun-right" cx="182" cy="74" r="16.5" fill="url(#sk-06a-grad-bun)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <path id="sk-06a-bun-right-hl" d="M 173,66 C 178,62 186,62 191,67" fill="none" stroke="#E8D8FF" stroke-width="2.2" opacity="0.75"/>
+    <path id="sk-06a-bun-right-coil" d="M 174,78 C 182,83 190,81 194,76" fill="none" stroke="#2E1F4F" stroke-width="1.25" opacity="0.42"/>
+  
+    <path id="sk-06b-sidelock-left"
+          d="M 80,76 C 64,92 60,122 66,154 C 69,165 77,171 84,165 C 86,162 84,154 81,148 C 77,132 79,110 89,90 Z"
+          fill="url(#sk-06b-grad-bangs)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-06b-sidelock-right"
+          d="M 176,76 C 192,92 196,122 190,154 C 187,165 179,171 172,165 C 170,162 172,154 175,148 C 179,132 177,110 167,90 Z"
+          fill="url(#sk-06b-grad-bangs)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-06b-sidelock-hl"
+          d="M 73,108 C 70,126 70,142 75,156 M 183,108 C 186,126 186,142 181,156"
+          fill="none" stroke="#F3E2FF" stroke-width="1.6" opacity="0.55"/>
+    <path id="sk-06b-bangs-main"
+          d="M 76,94
+             C 76,68 98,54 128,54
+             C 158,54 180,68 180,94
+             L 172,102
+             C 167,97 163,91 160,92
+             C 157,94 156,100 152,101
+             C 148,99 146,92 142,92
+             C 138,93 135,101 131,102
+             C 129,98 128,93 127,93
+             C 124,95 121,102 117,102
+             C 113,99 110,92 106,92
+             C 102,93 100,99 96,101
+             C 92,98 89,93 84,102 Z"
+          fill="url(#sk-06b-grad-bangs)" stroke="#2E1F4F" stroke-width="2.4"/>
+    <path id="sk-06b-angel-ring"
+          d="M 90,78 C 110,70 146,70 166,78"
+          fill="none" stroke="#F4D8FF" stroke-width="3.2" opacity="0.68"/>
+    <path id="sk-06b-bang-parting"
+          d="M 109,79 Q 106,86 105,94 M 128,77 Q 127,85 127,93 M 147,79 Q 150,86 151,94"
+          fill="none" stroke="#2E1F4F" stroke-width="1.35" opacity="0.50"/>
+  
+    <path id="sk-06c-ahoge-body"
+          d="M 127,59
+             C 127,44 132,30 144,29
+             C 138,34 135,44 135,58 Z"
+          fill="url(#sk-06c-grad-ahoge)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-06c-ahoge-hl"
+          d="M 130,51 C 131,42 134,35 139,32"
+          fill="none" stroke="#F4D8FF" stroke-width="1.4" opacity="0.75"/>
+  
+  </g>
+  <g id="sk-layer-cat-ears" stroke-linecap="round" stroke-linejoin="round">
+    <g id="sk-07-ear-left">
+      <path id="sk-07-ear-left-outer"
+            d="M 56,64 C 48,46 46,26 52,22 C 62,20 78,34 86,52 C 74,58 64,62 56,64 Z"
+            fill="url(#sk-07-grad-ear-outer)" stroke="#2E1F4F" stroke-width="2.6"/>
+      <path id="sk-07-ear-left-inner"
+            d="M 59,56 C 54,44 53,33 56,30 C 63,30 73,40 78,50 C 70,53 64,55 59,56 Z"
+            fill="url(#sk-07-grad-ear-inner)" stroke="#2E1F4F" stroke-width="1.5"/>
+      <path id="sk-07-ear-left-fluff"
+            d="M 60,55 C 62,50 66,49 69,54"
+            fill="#FBF5EC" stroke="#2E1F4F" stroke-width="1.2"/>
+    </g>
+    <g id="sk-07-ear-right">
+      <path id="sk-07-ear-right-outer"
+            d="M 200,64 C 208,46 210,26 204,22 C 194,20 178,34 170,52 C 182,58 192,62 200,64 Z"
+            fill="url(#sk-07-grad-ear-outer)" stroke="#2E1F4F" stroke-width="2.6"/>
+      <path id="sk-07-ear-right-inner"
+            d="M 197,56 C 202,44 203,33 200,30 C 193,30 183,40 178,50 C 186,53 192,55 197,56 Z"
+            fill="url(#sk-07-grad-ear-inner)" stroke="#2E1F4F" stroke-width="1.5"/>
+      <path id="sk-07-ear-right-fluff"
+            d="M 196,55 C 194,50 190,49 187,54"
+            fill="#FBF5EC" stroke="#2E1F4F" stroke-width="1.2"/>
+    </g>
+  
+  </g>
+  <g id="sk-layer-headband-star" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-08a-band-body"
+          d="M 150,62 C 162,56 178,60 190,74 L 184,82 C 174,70 162,67 151,71 Z"
+          fill="url(#sk-08a-grad-band)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <path id="sk-08a-band-gold-top"
+          d="M 151,63.5 C 162,58 177,61.8 188,74.5"
+          fill="none" stroke="#D9A73E" stroke-width="1.7"/>
+    <path id="sk-08a-band-gold-bottom"
+          d="M 151.5,69.5 C 162,65.5 174,69 183.5,80.5"
+          fill="none" stroke="#D9A73E" stroke-width="1.6"/>
+  
+    <g id="sk-08b-star-group" transform="rotate(16 170 72)">
+      <path id="sk-08b-star-outline-outer"
+            d="M 170.00,51.00 Q 175.20,66.80 191.00,72.00 Q 175.20,77.20 170.00,93.00 Q 164.80,77.20 149.00,72.00 Q 164.80,66.80 170.00,51.00 Z"
+            fill="none" stroke="#2E1F4F" stroke-width="2.3"/>
+      <path id="sk-08b-star-fill"
+            d="M 170.00,51.00 Q 175.20,66.80 191.00,72.00 Q 175.20,77.20 170.00,93.00 Q 164.80,77.20 149.00,72.00 Q 164.80,66.80 170.00,51.00 Z"
+            fill="url(#sk-08b-grad-star)" stroke="#D9A73E" stroke-width="2.0"/>
+      <path id="sk-08b-star-facet-top"
+            d="M 170,52.5 Q 174.5,67.5 189.5,72 L 170,72 Z"
+            fill="url(#sk-08b-grad-facet-light)"/>
+      <path id="sk-08b-star-facet-left"
+            d="M 170,52.5 Q 165.5,67.5 150.5,72 L 170,72 Z"
+            fill="#E6F6FF" opacity="0.28"/>
+      <path id="sk-08b-star-facet-bottom"
+            d="M 170,91.5 Q 174.5,76.5 189.5,72 L 170,72 Z"
+            fill="#FBF5EC" opacity="0.20"/>
+    </g>
+  
+  </g>
+  <g id="sk-layer-santa-hat" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-09a-hat-body"
+          d="M 86,58
+             C 88,36 96,22 106,20
+             C 114,20 118,32 119,48
+             L 86,58 Z"
+          fill="url(#sk-09a-grad-hat)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <path id="sk-09a-hat-flop"
+          d="M 106,20
+             C 94,16 83,20 77,29
+             C 82,30 88,33 91,37
+             C 94,29 100,23 106,20 Z"
+          fill="#631F3E" stroke="#2E1F4F" stroke-width="2.4"/>
+    <path id="sk-09a-hat-highlight"
+          d="M 96,46 C 98,34 103,26 109,25"
+          fill="none" stroke="#C5628B" stroke-width="1.8" opacity="0.65"/>
+  
+    <path id="sk-09b-hat-trim"
+          d="M 82,58
+             C 80,52 86,48 92,50
+             C 95,46 102,45 106,48
+             C 112,44 120,46 120,52
+             C 120,57 115,61 109,59
+             C 104,63 97,64 92,62
+             C 86,65 82,63 82,58 Z"
+          fill="url(#sk-09b-grad-cream)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <circle id="sk-09b-hat-pom" cx="76" cy="28" r="5.5" fill="url(#sk-09b-grad-cream)" stroke="#2E1F4F" stroke-width="2.1"/>
+    <path id="sk-09b-hat-pom-ao" d="M 72,30 C 73.5,33 78.5,33 80,30" fill="none" stroke="#D5C8BB" stroke-width="1.3"/>
+  
+  </g>
+  <g id="sk-layer-cape-front-bell" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-10a-cape-left"
+          d="M 118,154
+             C 96,154 78,168 68,194
+             C 82,202 104,206 122,206
+             L 124,158 Z"
+          fill="url(#sk-10a-grad-cape)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-10a-cape-right"
+          d="M 138,154
+             C 160,154 178,168 188,194
+             C 174,202 152,206 134,206
+             L 132,158 Z"
+          fill="url(#sk-10a-grad-cape)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-10a-fold-lines"
+          d="M 98,170 C 92,182 88,192 86,200 M 158,170 C 164,182 168,192 170,200"
+          fill="none" stroke="#531733" stroke-width="1.5"/>
+    <path id="sk-10a-trim-bottom"
+          d="M 66,195
+             C 76,204 94,209 112,210
+             C 122,210 128,205 128,205
+             C 128,205 134,210 144,210
+             C 162,209 180,204 190,195
+             C 192,200 186,208 176,210
+             C 164,214 148,216 128,214
+             C 108,216 92,214 80,210
+             C 70,208 64,200 66,195 Z"
+          fill="url(#sk-10a-grad-cream)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-10a-collar-cream"
+          d="M 104,151
+             C 112,158 122,160 128,160
+             C 134,160 144,158 152,151
+             C 155,156 148,164 138,166
+             C 132,167 124,167 118,166
+             C 108,164 101,156 104,151 Z"
+          fill="url(#sk-10a-grad-cream)" stroke="#2E1F4F" stroke-width="2.2"/>
+  
+    <path id="sk-10b-tie-left"
+          d="M 124,162 C 118,168 112,174 108,180 L 114,182 C 118,176 122,170 126,164 Z"
+          fill="#31295E" stroke="#2E1F4F" stroke-width="1.9"/>
+    <path id="sk-10b-tie-right"
+          d="M 132,162 C 138,168 144,174 148,180 L 142,182 C 138,176 134,170 130,164 Z"
+          fill="#31295E" stroke="#2E1F4F" stroke-width="1.9"/>
+    <path id="sk-10b-tie-gold"
+          d="M 123,164 L 111,179 M 133,164 L 145,179"
+          fill="none" stroke="#D9A73E" stroke-width="1.1"/>
+    <path id="sk-10b-mini-star-left"
+          d="M 112.00,155.80 Q 113.10,158.90 116.20,160.00 Q 113.10,161.10 112.00,164.20 Q 110.90,161.10 107.80,160.00 Q 110.90,158.90 112.00,155.80 Z"
+          fill="#9B86C4" stroke="#B59348" stroke-width="1.2"/>
+    <path id="sk-10b-mini-star-right"
+          d="M 144.00,155.80 Q 145.10,158.90 148.20,160.00 Q 145.10,161.10 144.00,164.20 Q 142.90,161.10 139.80,160.00 Q 142.90,158.90 144.00,155.80 Z"
+          fill="#9B86C4" stroke="#B59348" stroke-width="1.2"/>
+    <g id="sk-10b-bell-group" transform="rotate(-10 128 163)">
+      <circle id="sk-10b-bell-body" cx="128" cy="163" r="6.8" fill="url(#sk-10b-grad-bell)" stroke="#2E1F4F" stroke-width="2.1"/>
+      <path id="sk-10b-bell-slot" d="M 123.5,166.5 L 132.5,166.5" fill="none" stroke="#5A3908" stroke-width="1.6"/>
+      <circle id="sk-10b-bell-hole" cx="128" cy="166.5" r="1.4" fill="#5A3908"/>
+      <path id="sk-10b-bell-hl" d="M 124.2,160.2 C 125.5,158.6 127.8,158.2 129.4,158.8" fill="none" stroke="#FFF1BE" stroke-width="1.5"/>
+    </g>
+  
+  </g>
+  <g id="sk-layer-gift-prop" stroke-linecap="round" stroke-linejoin="round">
+    <polygon id="sk-11a-box-front"
+             points="64,190 96,192 96,226 64,224"
+             fill="url(#sk-11a-grad-box-front)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-box-side"
+             points="96,192 110,185 110,218 96,226"
+             fill="url(#sk-11a-grad-box-side)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-lid-top"
+             points="60,183 76,176 112,178 96,185"
+             fill="#C8ECFA" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-lid-front"
+             points="60,183 96,185 96,193 60,191"
+             fill="url(#sk-11a-grad-box-front)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-lid-side"
+             points="96,185 112,178 112,186 96,193"
+             fill="url(#sk-11a-grad-box-side)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <line id="sk-11a-lid-ao" x1="64" y1="192.5" x2="96" y2="194.5" stroke="#5389B0" stroke-width="1.6" opacity="0.65"/>
+  
+    <polygon id="sk-11b-ribbon-v-front"
+             points="77,184 83,184.5 83,225 77,224.5"
+             fill="#31295E" stroke="#2E1F4F" stroke-width="1.6"/>
+    <polygon id="sk-11b-ribbon-h-front"
+             points="64,205 96,207 96,213 64,211"
+             fill="#31295E" stroke="#2E1F4F" stroke-width="1.6"/>
+    <polygon id="sk-11b-ribbon-v-top"
+             points="77,184 93,177 99,177.5 83,184.5"
+             fill="#3E3578" stroke="#2E1F4F" stroke-width="1.6"/>
+    <polygon id="sk-11b-ribbon-h-side"
+             points="96,207 110,200 110,206 96,213"
+             fill="#2A2250" stroke="#2E1F4F" stroke-width="1.6"/>
+    <path id="sk-11b-ribbon-gold-edges"
+          d="M 80,185 L 80,224.5 M 64,208 L 96,210 M 96,210 L 110,203"
+          fill="none" stroke="#D9A73E" stroke-width="1.1"/>
+    <path id="sk-11b-seal-star"
+          d="M 86.00,176.60 Q 87.00,179.50 89.90,180.50 Q 87.00,181.50 86.00,184.40 Q 85.00,181.50 82.10,180.50 Q 85.00,179.50 86.00,176.60 Z"
+          fill="#B578F0" stroke="#D9A73E" stroke-width="1.2"/>
+  
+  </g>
+</svg>

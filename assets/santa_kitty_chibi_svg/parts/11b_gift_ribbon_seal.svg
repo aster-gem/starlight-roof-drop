@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g id="sk-11b__sk-layer-gift-prop" stroke-linecap="round" stroke-linejoin="round">
+    <polygon id="sk-11b-ribbon-v-front"
+             points="77,184 83,184.5 83,225 77,224.5"
+             fill="#31295E" stroke="#2E1F4F" stroke-width="1.6"/>
+    <polygon id="sk-11b-ribbon-h-front"
+             points="64,205 96,207 96,213 64,211"
+             fill="#31295E" stroke="#2E1F4F" stroke-width="1.6"/>
+    <polygon id="sk-11b-ribbon-v-top"
+             points="77,184 93,177 99,177.5 83,184.5"
+             fill="#3E3578" stroke="#2E1F4F" stroke-width="1.6"/>
+    <polygon id="sk-11b-ribbon-h-side"
+             points="96,207 110,200 110,206 96,213"
+             fill="#2A2250" stroke="#2E1F4F" stroke-width="1.6"/>
+    <path id="sk-11b-ribbon-gold-edges"
+          d="M 80,185 L 80,224.5 M 64,208 L 96,210 M 96,210 L 110,203"
+          fill="none" stroke="#D9A73E" stroke-width="1.1"/>
+    <path id="sk-11b-seal-star"
+          d="M 86.00,176.60 Q 87.00,179.50 89.90,180.50 Q 87.00,181.50 86.00,184.40 Q 85.00,181.50 82.10,180.50 Q 85.00,179.50 86.00,176.60 Z"
+          fill="#B578F0" stroke="#D9A73E" stroke-width="1.2"/>
+  </g>
+</svg>

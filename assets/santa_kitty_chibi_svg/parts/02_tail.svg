@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-02-grad-tail" x1="158" y1="218" x2="226" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A58C8"/>
+      <stop offset="50%" stop-color="#8B5CD6"/>
+      <stop offset="100%" stop-color="#E08ED9"/>
+    </linearGradient>
+    <linearGradient id="sk-02-grad-tail-tip" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2B8E8"/>
+      <stop offset="100%" stop-color="#E08ED9"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-layer-tail" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-02-tail-body"
+          d="M 164,202
+             C 178,220 206,222 216,204
+             C 226,186 228,166 218,158
+             C 210,152 198,158 198,170
+             C 198,180 204,186 196,194
+             C 188,202 174,196 164,186 Z"
+          fill="url(#sk-02-grad-tail)" stroke="#2E1F4F" stroke-width="2.7"/>
+    <path id="sk-02-tail-tip-highlight"
+          d="M 218,158
+             C 212,154 203,158 201,168
+             C 205,166 211,168 216,174
+             C 222,168 222,161 218,158 Z"
+          fill="url(#sk-02-grad-tail-tip)" opacity="0.9"/>
+    <path id="sk-02-tail-fur-detail"
+          d="M 178,210 C 192,216 206,210 212,196"
+          fill="none" stroke="#E08ED9" stroke-width="1.5" opacity="0.7"/>
+  </g>
+</svg>

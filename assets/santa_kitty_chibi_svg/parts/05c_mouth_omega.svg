@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g id="sk-05c__sk-layer-eyes-mouth" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-05c-mouth-inner"
+          d="M 124.5,134.5 Q 128,139.0 131.5,134.5 Q 128,132.8 124.5,134.5 Z"
+          fill="#F4A6BA"/>
+    <path id="sk-05c-mouth-line"
+          d="M 120.5,132.2 C 122,135.8 126.2,135.6 128,132.2 C 129.8,135.6 134,135.8 135.5,132.2"
+          fill="none" stroke="#2E1F4F" stroke-width="1.7"/>
+  </g>
+</svg>

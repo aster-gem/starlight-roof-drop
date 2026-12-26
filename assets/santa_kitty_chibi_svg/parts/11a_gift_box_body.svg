@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-11a-grad-box-front" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B8E1F6"/>
+      <stop offset="100%" stop-color="#7EBCE4"/>
+    </linearGradient>
+    <linearGradient id="sk-11a-grad-box-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#98CCE9"/>
+      <stop offset="100%" stop-color="#69A7D1"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-11a__sk-layer-gift-prop" stroke-linecap="round" stroke-linejoin="round">
+    <polygon id="sk-11a-box-front"
+             points="64,190 96,192 96,226 64,224"
+             fill="url(#sk-11a-grad-box-front)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-box-side"
+             points="96,192 110,185 110,218 96,226"
+             fill="url(#sk-11a-grad-box-side)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-lid-top"
+             points="60,183 76,176 112,178 96,185"
+             fill="#C8ECFA" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-lid-front"
+             points="60,183 96,185 96,193 60,191"
+             fill="url(#sk-11a-grad-box-front)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <polygon id="sk-11a-lid-side"
+             points="96,185 112,178 112,186 96,193"
+             fill="url(#sk-11a-grad-box-side)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <line id="sk-11a-lid-ao" x1="64" y1="192.5" x2="96" y2="194.5" stroke="#5389B0" stroke-width="1.6" opacity="0.65"/>
+  </g>
+</svg>

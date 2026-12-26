@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-08a-grad-band" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E3578"/>
+      <stop offset="55%" stop-color="#31295E"/>
+      <stop offset="100%" stop-color="#221C44"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-08a__sk-layer-headband-star" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-08a-band-body"
+          d="M 150,62 C 162,56 178,60 190,74 L 184,82 C 174,70 162,67 151,71 Z"
+          fill="url(#sk-08a-grad-band)" stroke="#2E1F4F" stroke-width="2.2"/>
+    <path id="sk-08a-band-gold-top"
+          d="M 151,63.5 C 162,58 177,61.8 188,74.5"
+          fill="none" stroke="#D9A73E" stroke-width="1.7"/>
+    <path id="sk-08a-band-gold-bottom"
+          d="M 151.5,69.5 C 162,65.5 174,69 183.5,80.5"
+          fill="none" stroke="#D9A73E" stroke-width="1.6"/>
+  </g>
+</svg>

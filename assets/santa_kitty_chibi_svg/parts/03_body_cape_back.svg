@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-03-grad-cape-back" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#631F3E"/>
+      <stop offset="70%" stop-color="#4A1731"/>
+      <stop offset="100%" stop-color="#35183C"/>
+    </linearGradient>
+    <linearGradient id="sk-03-grad-skirt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#31295E"/>
+      <stop offset="100%" stop-color="#4A3F8C"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-layer-body-cape-back" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-03-body-skirt"
+          d="M 88,196
+             L 168,196
+             C 172,214 172,226 164,232
+             C 146,236 110,236 92,232
+             C 84,226 84,214 88,196 Z"
+          fill="url(#sk-03-grad-skirt)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-03-cape-back-main"
+          d="M 96,150
+             C 82,158 72,178 68,204
+             C 78,214 96,220 128,220
+             C 160,220 178,214 188,204
+             C 184,178 174,158 160,150 Z"
+          fill="url(#sk-03-grad-cape-back)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-03-cape-back-lining"
+          d="M 80,196 C 98,208 158,208 176,196"
+          fill="none" stroke="#2E1F4F" stroke-width="1.6" opacity="0.65"/>
+  </g>
+</svg>

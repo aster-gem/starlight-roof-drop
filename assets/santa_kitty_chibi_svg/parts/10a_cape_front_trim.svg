@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-10a-grad-cape" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9A3660"/>
+      <stop offset="65%" stop-color="#8F2E56"/>
+      <stop offset="100%" stop-color="#631F3E"/>
+    </linearGradient>
+    <linearGradient id="sk-10a-grad-cream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBF5EC"/>
+      <stop offset="100%" stop-color="#E8DDD0"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-10a__sk-layer-cape-front-bell" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-10a-cape-left"
+          d="M 118,154
+             C 96,154 78,168 68,194
+             C 82,202 104,206 122,206
+             L 124,158 Z"
+          fill="url(#sk-10a-grad-cape)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-10a-cape-right"
+          d="M 138,154
+             C 160,154 178,168 188,194
+             C 174,202 152,206 134,206
+             L 132,158 Z"
+          fill="url(#sk-10a-grad-cape)" stroke="#2E1F4F" stroke-width="2.6"/>
+    <path id="sk-10a-fold-lines"
+          d="M 98,170 C 92,182 88,192 86,200 M 158,170 C 164,182 168,192 170,200"
+          fill="none" stroke="#531733" stroke-width="1.5"/>
+    <path id="sk-10a-trim-bottom"
+          d="M 66,195
+             C 76,204 94,209 112,210
+             C 122,210 128,205 128,205
+             C 128,205 134,210 144,210
+             C 162,209 180,204 190,195
+             C 192,200 186,208 176,210
+             C 164,214 148,216 128,214
+             C 108,216 92,214 80,210
+             C 70,208 64,200 66,195 Z"
+          fill="url(#sk-10a-grad-cream)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-10a-collar-cream"
+          d="M 104,151
+             C 112,158 122,160 128,160
+             C 134,160 144,158 152,151
+             C 155,156 148,164 138,166
+             C 132,167 124,167 118,166
+             C 108,164 101,156 104,151 Z"
+          fill="url(#sk-10a-grad-cream)" stroke="#2E1F4F" stroke-width="2.2"/>
+  </g>
+</svg>

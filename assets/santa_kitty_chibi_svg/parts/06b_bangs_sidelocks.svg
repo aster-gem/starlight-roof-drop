@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-06b-grad-bangs" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6072E8"/>
+      <stop offset="52%" stop-color="#9B6CE6"/>
+      <stop offset="100%" stop-color="#E89EE2"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-06b__sk-layer-buns-bangs" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-06b-sidelock-left"
+          d="M 80,76 C 64,92 60,122 66,154 C 69,165 77,171 84,165 C 86,162 84,154 81,148 C 77,132 79,110 89,90 Z"
+          fill="url(#sk-06b-grad-bangs)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-06b-sidelock-right"
+          d="M 176,76 C 192,92 196,122 190,154 C 187,165 179,171 172,165 C 170,162 172,154 175,148 C 179,132 177,110 167,90 Z"
+          fill="url(#sk-06b-grad-bangs)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-06b-sidelock-hl"
+          d="M 73,108 C 70,126 70,142 75,156 M 183,108 C 186,126 186,142 181,156"
+          fill="none" stroke="#F3E2FF" stroke-width="1.6" opacity="0.55"/>
+    <path id="sk-06b-bangs-main"
+          d="M 76,94
+             C 76,68 98,54 128,54
+             C 158,54 180,68 180,94
+             L 172,102
+             C 167,97 163,91 160,92
+             C 157,94 156,100 152,101
+             C 148,99 146,92 142,92
+             C 138,93 135,101 131,102
+             C 129,98 128,93 127,93
+             C 124,95 121,102 117,102
+             C 113,99 110,92 106,92
+             C 102,93 100,99 96,101
+             C 92,98 89,93 84,102 Z"
+          fill="url(#sk-06b-grad-bangs)" stroke="#2E1F4F" stroke-width="2.4"/>
+    <path id="sk-06b-angel-ring"
+          d="M 90,78 C 110,70 146,70 166,78"
+          fill="none" stroke="#F4D8FF" stroke-width="3.2" opacity="0.68"/>
+    <path id="sk-06b-bang-parting"
+          d="M 109,79 Q 106,86 105,94 M 128,77 Q 127,85 127,93 M 147,79 Q 150,86 151,94"
+          fill="none" stroke="#2E1F4F" stroke-width="1.35" opacity="0.50"/>
+  </g>
+</svg>

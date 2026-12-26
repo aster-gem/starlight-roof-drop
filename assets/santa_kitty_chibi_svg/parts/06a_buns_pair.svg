@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-06a-grad-bun" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6072E8"/>
+      <stop offset="55%" stop-color="#9B6CE6"/>
+      <stop offset="100%" stop-color="#E89EE2"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-06a__sk-layer-buns-bangs" stroke-linecap="round" stroke-linejoin="round">
+    <circle id="sk-06a-bun-left" cx="74" cy="74" r="16.5" fill="url(#sk-06a-grad-bun)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <path id="sk-06a-bun-left-hl" d="M 65,67 C 70,62 78,62 83,66" fill="none" stroke="#E8D8FF" stroke-width="2.2" opacity="0.75"/>
+    <path id="sk-06a-bun-left-coil" d="M 62,76 C 66,81 74,83 82,78" fill="none" stroke="#2E1F4F" stroke-width="1.25" opacity="0.42"/>
+    <circle id="sk-06a-bun-right" cx="182" cy="74" r="16.5" fill="url(#sk-06a-grad-bun)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <path id="sk-06a-bun-right-hl" d="M 173,66 C 178,62 186,62 191,67" fill="none" stroke="#E8D8FF" stroke-width="2.2" opacity="0.75"/>
+    <path id="sk-06a-bun-right-coil" d="M 174,78 C 182,83 190,81 194,76" fill="none" stroke="#2E1F4F" stroke-width="1.25" opacity="0.42"/>
+  </g>
+</svg>

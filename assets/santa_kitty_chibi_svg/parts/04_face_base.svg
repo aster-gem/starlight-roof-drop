@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="sk-04-grad-skin" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#FFF5F0"/>
+      <stop offset="78%" stop-color="#FFF0E8"/>
+      <stop offset="100%" stop-color="#F6DDD6"/>
+    </radialGradient>
+    <radialGradient id="sk-04-grad-blush-l" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F29EB8" stop-opacity="0.40"/>
+      <stop offset="65%" stop-color="#F29EB8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F29EB8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sk-04-grad-blush-r" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F29EB8" stop-opacity="0.40"/>
+      <stop offset="65%" stop-color="#F29EB8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F29EB8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g id="sk-layer-face-base" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-04-neck-shadow"
+          d="M 118,146 L 138,146 L 140,156 C 132,158 124,158 116,156 Z"
+          fill="#EED0C8" stroke="#2E1F4F" stroke-width="2.0"/>
+    <path id="sk-04-face-outline"
+          d="M 128,74
+             C 96,74 76,92 76,116
+             C 76,140 98,154 128,154
+             C 158,154 180,140 180,116
+             C 180,92 160,74 128,74 Z"
+          fill="url(#sk-04-grad-skin)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <ellipse id="sk-04-blush-left" cx="92" cy="128" rx="13" ry="7.5" fill="url(#sk-04-grad-blush-l)"/>
+    <ellipse id="sk-04-blush-right" cx="164" cy="128" rx="13" ry="7.5" fill="url(#sk-04-grad-blush-r)"/>
+  </g>
+</svg>

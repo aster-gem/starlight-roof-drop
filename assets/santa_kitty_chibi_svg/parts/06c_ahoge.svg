@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-06c-grad-ahoge" x1="128" y1="60" x2="142" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A58C8"/>
+      <stop offset="55%" stop-color="#8B5CD6"/>
+      <stop offset="100%" stop-color="#E08ED9"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-06c__sk-layer-buns-bangs" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-06c-ahoge-body"
+          d="M 127,59
+             C 127,44 132,30 144,29
+             C 138,34 135,44 135,58 Z"
+          fill="url(#sk-06c-grad-ahoge)" stroke="#2E1F4F" stroke-width="2.3"/>
+    <path id="sk-06c-ahoge-hl"
+          d="M 130,51 C 131,42 134,35 139,32"
+          fill="none" stroke="#F4D8FF" stroke-width="1.4" opacity="0.75"/>
+  </g>
+</svg>

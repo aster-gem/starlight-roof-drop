@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-01-grad-hair-main" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6072E8"/>
+      <stop offset="52%" stop-color="#9B6CE6"/>
+      <stop offset="100%" stop-color="#E89EE2"/>
+    </linearGradient>
+    <linearGradient id="sk-01-grad-hair-shadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#434CB2"/>
+      <stop offset="60%" stop-color="#764BB8"/>
+      <stop offset="100%" stop-color="#C270C4"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-layer-back-hair" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-01-back-hair-main"
+          d="M 128,54
+             C 92,54 64,74 56,108
+             C 48,142 38,166 28,186
+             C 36,192 48,186 52,178
+             C 46,198 44,214 54,224
+             C 66,222 74,210 80,198
+             C 82,212 92,226 108,228
+             C 118,228 123,222 128,218
+             C 133,222 138,228 148,228
+             C 164,226 174,212 176,198
+             C 182,210 190,222 202,224
+             C 212,214 210,198 204,178
+             C 208,186 220,192 228,186
+             C 218,166 208,142 200,108
+             C 192,74 164,54 128,54 Z"
+          fill="url(#sk-01-grad-hair-main)" stroke="#2E1F4F" stroke-width="2.8"/>
+    <path id="sk-01-back-hair-shadow"
+          d="M 64,126
+             C 60,152 54,180 58,210
+             C 68,208 78,194 84,182
+             C 92,196 108,206 128,206
+             C 148,206 164,196 172,182
+             C 178,194 188,208 198,210
+             C 202,180 196,152 192,126
+             C 174,142 152,150 128,150
+             C 104,150 82,142 64,126 Z"
+          fill="url(#sk-01-grad-hair-shadow)" opacity="0.52"/>
+    <path id="sk-01-curl-left"
+          d="M 56,120 C 48,144 44,166 48,182 M 66,136 C 60,162 60,188 68,212"
+          fill="none" stroke="#2E1F4F" stroke-width="1.6"/>
+    <path id="sk-01-curl-right"
+          d="M 200,120 C 208,144 212,166 208,182 M 190,136 C 196,162 196,188 188,212"
+          fill="none" stroke="#2E1F4F" stroke-width="1.6"/>
+  </g>
+</svg>

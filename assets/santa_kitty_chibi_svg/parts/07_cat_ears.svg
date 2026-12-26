@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-07-grad-ear-outer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4A58C8"/>
+      <stop offset="100%" stop-color="#8B5CD6"/>
+    </linearGradient>
+    <linearGradient id="sk-07-grad-ear-inner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6B6CF"/>
+      <stop offset="100%" stop-color="#E28CB3"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-layer-cat-ears" stroke-linecap="round" stroke-linejoin="round">
+    <g id="sk-07-ear-left">
+      <path id="sk-07-ear-left-outer"
+            d="M 56,64 C 48,46 46,26 52,22 C 62,20 78,34 86,52 C 74,58 64,62 56,64 Z"
+            fill="url(#sk-07-grad-ear-outer)" stroke="#2E1F4F" stroke-width="2.6"/>
+      <path id="sk-07-ear-left-inner"
+            d="M 59,56 C 54,44 53,33 56,30 C 63,30 73,40 78,50 C 70,53 64,55 59,56 Z"
+            fill="url(#sk-07-grad-ear-inner)" stroke="#2E1F4F" stroke-width="1.5"/>
+      <path id="sk-07-ear-left-fluff"
+            d="M 60,55 C 62,50 66,49 69,54"
+            fill="#FBF5EC" stroke="#2E1F4F" stroke-width="1.2"/>
+    </g>
+    <g id="sk-07-ear-right">
+      <path id="sk-07-ear-right-outer"
+            d="M 200,64 C 208,46 210,26 204,22 C 194,20 178,34 170,52 C 182,58 192,62 200,64 Z"
+            fill="url(#sk-07-grad-ear-outer)" stroke="#2E1F4F" stroke-width="2.6"/>
+      <path id="sk-07-ear-right-inner"
+            d="M 197,56 C 202,44 203,33 200,30 C 193,30 183,40 178,50 C 186,53 192,55 197,56 Z"
+            fill="url(#sk-07-grad-ear-inner)" stroke="#2E1F4F" stroke-width="1.5"/>
+      <path id="sk-07-ear-right-fluff"
+            d="M 196,55 C 194,50 190,49 187,54"
+            fill="#FBF5EC" stroke="#2E1F4F" stroke-width="1.2"/>
+    </g>
+  </g>
+</svg>

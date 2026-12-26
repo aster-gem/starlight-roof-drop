@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-05b-grad-iris" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D4880D"/>
+      <stop offset="52%" stop-color="#E6A118"/>
+      <stop offset="100%" stop-color="#FFE26A"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-05b__sk-layer-eyes-mouth" stroke-linecap="round" stroke-linejoin="round">
+    <g id="sk-05b-eye-right-group">
+      <ellipse id="sk-05b-sclera" cx="150" cy="116" rx="12.6" ry="11.6" fill="#FBF8FC" stroke="#2E1F4F" stroke-width="1.6"/>
+      <ellipse id="sk-05b-iris" cx="150" cy="116.8" rx="10.2" ry="9.8" fill="url(#sk-05b-grad-iris)" stroke="#2E1F4F" stroke-width="1.4"/>
+      <ellipse id="sk-05b-pupil" cx="150" cy="116.2" rx="4.4" ry="4.8" fill="#6E440C"/>
+      <circle id="sk-05b-highlight-main" cx="146.0" cy="112.0" r="2.6" fill="#FBF5EC"/>
+      <circle id="sk-05b-highlight-sub" cx="154.4" cy="120.8" r="1.4" fill="#FBF5EC"/>
+      <path id="sk-05b-lash-upper"
+            d="M 136.8,109.2 C 143,102.2 160,102.2 164.8,107.8"
+            fill="none" stroke="#2E1F4F" stroke-width="3.0"/>
+      <path id="sk-05b-lash-lower"
+            d="M 141.5,126.4 C 146,128.6 153,128.6 158.5,126.8"
+            fill="none" stroke="#2E1F4F" stroke-width="1.4"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sk-09a-grad-hat" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8F2E56"/>
+      <stop offset="100%" stop-color="#631F3E"/>
+    </linearGradient>
+  </defs>
+  <g id="sk-09a__sk-layer-santa-hat" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sk-09a-hat-body"
+          d="M 86,58
+             C 88,36 96,22 106,20
+             C 114,20 118,32 119,48
+             L 86,58 Z"
+          fill="url(#sk-09a-grad-hat)" stroke="#2E1F4F" stroke-width="2.5"/>
+    <path id="sk-09a-hat-flop"
+          d="M 106,20
+             C 94,16 83,20 77,29
+             C 82,30 88,33 91,37
+             C 94,29 100,23 106,20 Z"
+          fill="#631F3E" stroke="#2E1F4F" stroke-width="2.4"/>
+    <path id="sk-09a-hat-highlight"
+          d="M 96,46 C 98,34 103,26 109,25"
+          fill="none" stroke="#C5628B" stroke-width="1.8" opacity="0.65"/>
+  </g>
+</svg>
