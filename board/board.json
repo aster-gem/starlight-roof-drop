@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T15:06:00+08:00",
-  "updated_label": "2026-12-26 15:06（东八区）",
+  "updated_at": "2026-12-26T15:13:00+08:00",
+  "updated_label": "2026-12-26 15:13（东八区）",
   "kitty_totals": {
-    "workers": 491,
-    "workers_note": "由看板管理员喵统一维护（已核验至 #491，Round 14 第三关并行施工中）",
+    "workers": 501,
+    "workers_note": "由看板管理员喵统一维护（#500 R14-T13 193/193 全绿、#501 Round 14 第四关 13/13 PASS）",
     "images": 1
   },
   "sections": [
@@ -13,28 +13,27 @@
       "id": "running",
       "name": "正在跑",
       "description": "当前并行推进中",
-      "items": [
-        {
-          "who": "Round 14 第三关 · 并行原子施工（R14-T01..T12）",
-          "task": "按 round_14_gate2_atomic_tickets.md 推进 Wave 1–3 改动（已检测到 physics.js、ratchet_charge.js、input_buffer.js、hitstop_tiers.js、mobile_blind_zone.js、kitty_quip.js、daily_errand.js、sleigh.js 更新）",
-          "status": "施工中",
-          "timestamp": "12-26 15:05",
-          "output_or_blocker": "Wave 1–3 源码于 15:01–15:05 持续落盘，待收口后进入 R14-T13 契约测试与第四关独立验收"
-        },
-        {
-          "who": "游戏主站阶段发布喵（复用第 476 只）",
-          "task": "通过 GitHub MCP Server 分批推送 M25–M31 至 main 更新线上游戏页面",
-          "status": "分批推送中",
-          "timestamp": "12-26 15:05",
-          "output_or_blocker": "已推送至 batch 17（94bb4f11，house_body_assembly 与 roof_chimney_painter），严格未混入未验收 Round 14 WIP"
-        }
-      ]
+      "items": []
     },
     {
       "id": "done",
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "Round 14 第四关 · 独立逐件串行验收（第 501 只）",
+          "task": "逐件核查 Chibi 圣诞老猫 SVG 实装接线 & 商业级微打磨（R14-T01..R14-T13）与 4 条否决黑名单",
+          "status": "13/13 PASS",
+          "timestamp": "12-26 15:13",
+          "output_or_blocker": "13/13 PASS、193/193 全绿、CI CONTRACT GATE PASSED.、全仓活跃 ctx.shadowBlur 与 backdrop-filter: blur(...) 均为 0、4 条黑名单零偷塞（注：容器 Chromium 缺 DBus 未能截标题页实图；报告 /tmp/starlight_m2/qa/round_14_gate4_independent_qa.md）"
+        },
+        {
+          "who": "Round 14 第三关收官 · R14-T13 契约测试与回归（第 500 只）",
+          "task": "完成 tests/m33_round14_santa_kitty.test.mjs（14 条 Round 14 专属断言）与全仓回归",
+          "status": "已完工",
+          "timestamp": "12-26 15:11",
+          "output_or_blocker": "全仓单测 193/193 PASS、CI CONTRACT GATE PASSED.（非阻塞备注：工单名 m33_round14_contract.test.mjs，实落盘 m33_round14_santa_kitty.test.mjs）"
+        },
         {
           "who": "Round 14 第二关 · 双人原子拆分 A+B（第 491 只）",
           "task": "拆分 12 项留存需求为 13 张零文件冲突原子工单（R14-T01..R14-T13）",
@@ -428,18 +427,18 @@
       "description": "接下来要接力的事项",
       "items": [
         {
-          "who": "Round 14 收口（R14-T13）→ 第四关独立验收",
-          "task": "新建 tests/m33_round14_contract.test.mjs 并跑全仓回归（不破 179/179）→ 派全新独立验收喵逐件验收",
-          "status": "待办",
-          "timestamp": "12-26 15:06",
-          "output_or_blocker": "等待 Round 14 第三关 Wave 1–3 收官"
+          "who": "游戏主站阶段发布 15699af 后续补推",
+          "task": "Batch 20（25502343）已成功推送后任务已取消，待用户决定继续 MCP 补推或本机 git push",
+          "status": "待决策",
+          "timestamp": "12-26 15:13",
+          "output_or_blocker": "Batch 1–20 已上线 main（最新 25502343: src/render/index.js, src/world/physics.js），剩余部分待用户确认方式"
         },
         {
-          "who": "Round 13 增量上线（12 张卡）",
-          "task": "待主站 M25–M31 阶段发布完成后，将已通过 12/12 PASS 的 Round 13 12 张卡增量推上 main",
+          "who": "Round 13 & Round 14 增量上线（25 张卡）",
+          "task": "待主站 15699af 收尾后，将已通过验收的 Round 13（12/12 PASS）与 Round 14（13/13 PASS）增量推上 main",
           "status": "待办",
-          "timestamp": "12-26 14:42",
-          "output_or_blocker": "等待主站阶段发布（当前已至 batch 17）收尾"
+          "timestamp": "12-26 15:13",
+          "output_or_blocker": "193/193 全绿，等待主站阶段发布收尾；本轮严格未触碰游戏根目录"
         }
       ]
     }
