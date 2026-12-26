@@ -474,7 +474,7 @@ test('R14-T10: title postman bust <= 72px, static (zero animation/backdrop-filte
   assert.match(css, /padding-top:\s*max\(28px,\s*4\.5vh\)/);
 });
 
-test('R14-T11: sleigh bust rect 38-42px height, right <= 16, cap >= -28, warm rim <= 0.14, ghost has no kitty', () => {
+test('R14-T11 (migrated R4-T05): sleigh bust rect 38-42px, right <= 16, cap >= -28, warm rim <= 0.14, ghost reuses single slot at low cool alpha', () => {
   const sleighSrc = readRepoFile('src/render/sleigh.js');
   const rectMatch = sleighSrc.match(/const KITTY_BUST_RECT\s*=\s*Object\.freeze\(\{\s*x:\s*(-?\d+),\s*y:\s*(-?\d+),\s*w:\s*(\d+),\s*h:\s*(\d+)\s*\}\)/);
   assert.ok(rectMatch, 'Missing KITTY_BUST_RECT in src/render/sleigh.js');
@@ -494,12 +494,20 @@ test('R14-T11: sleigh bust rect 38-42px height, right <= 16, cap >= -28, warm ri
   assert.match(sleighSrc, /globalCompositeOperation\s*=\s*'(?:soft-light|source-over)'/);
   assert.equal(/globalCompositeOperation\s*=\s*'(?:lighter|screen)'/.test(sleighSrc.slice(sleighSrc.indexOf('KITTY_WARM_RIM'))), false);
 
-  // drawGhostSleigh must not call getKittyBustCache / kitty bust
+  // R4-T05 migrated guard: drawGhostSleigh reuses single shared slot (zero new cache),
+  // enforces low cool alpha <= 0.44, source-over glow <= 0.20, zero forbidden blend modes, and preserves !bustDrawn fallback.
   const ghostStart = sleighSrc.indexOf('export function drawGhostSleigh');
   const ghostEnd = sleighSrc.indexOf('export function drawCameraGuideStub', ghostStart);
   assert.ok(ghostStart !== -1 && ghostEnd > ghostStart);
   const ghostBody = sleighSrc.slice(ghostStart, ghostEnd);
-  assert.equal(/getKittyBustCache|KITTY_BUST_RECT/.test(ghostBody), false);
+  assert.equal(/getKittyBustCache\(\)\.draw/.test(ghostBody), true, 'ghost must reuse shared bust cache');
+  assert.equal(/createKittyBustCache/.test(ghostBody), false, 'ghost must allocate zero new cache slots');
+  assert.match(ghostBody, /ghostAlphaBase\s*\*\s*0\.44/, 'ghost alpha capped at 0.44');
+  assert.match(ghostBody, /getGlowSprites\(\)\?\.cyan\s*\|\|\s*getGlowSprites\(\)\?\.mint/, 'ghost uses cool cyan/mint glow');
+  assert.match(ghostBody, /globalCompositeOperation\s*=\s*'source-over'/, 'ghost glow uses source-over');
+  assert.equal(/globalCompositeOperation\s*=\s*'(?:lighter|screen|soft-light)'/.test(ghostBody), false, 'forbidden blend mode in ghost');
+  assert.equal(/shadowBlur/.test(stripComments(ghostBody)), false, 'zero shadowBlur in ghost');
+  assert.match(ghostBody, /if\s*\(!bustDrawn\)/, 'ghost preserves !bustDrawn fallback branch');
 });
 
 test('R14 Blacklist Guard: all 4 vetoed items absent and postcard.js untouched for kitty stamps', () => {

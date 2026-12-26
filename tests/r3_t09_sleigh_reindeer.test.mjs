@@ -98,14 +98,18 @@ test('R3-T09: Fever reindeer uses cached WeakMap gradient, champagne gold contou
   assert.ok(code.includes('drawReindeerGlowOrb'), 'glow sprite helper used');
 });
 
-test('R3-T09: drawGhostSleigh uses smooth Bezier hull while honoring R14-T11 zero-kitty-cache guard', () => {
+test('R3-T09 (migrated R4-T05): drawGhostSleigh uses smooth Bezier hull, reuses single kitty slot at low cool alpha, zero forbidden blends', () => {
   const src = fs.readFileSync(path.resolve('src/render/sleigh.js'), 'utf8');
   const start = src.indexOf('export function drawGhostSleigh');
   const end = src.indexOf('export function drawCameraGuideStub', start);
   const body = src.slice(start, end);
   assert.ok(body.includes('bezierCurveTo'), 'ghost hull uses smooth Bezier curves');
   assert.ok(body.includes('quadraticCurveTo'), 'ghost hull uses quadratic curves');
-  assert.equal(/getKittyBustCache|KITTY_BUST_RECT/.test(body), false, 'R14-T11 guard preserved');
+  assert.equal(/getKittyBustCache\(\)\.draw/.test(body), true, 'ghost reuses single shared bust cache');
+  assert.equal(/createKittyBustCache/.test(body), false, 'zero new cache slot allocated');
+  assert.match(body, /ghostAlphaBase\s*\*\s*0\.44/, 'forced low translucent alpha <= 0.44');
+  assert.equal(/globalCompositeOperation\s*=\s*'(?:lighter|screen|soft-light)'/.test(body), false, 'forbidden blend modes absent');
+  assert.match(body, /if\s*\(!bustDrawn\)/, 'preserves !bustDrawn fallback');
 });
 
 test('R3-T09: runtime smoke for drawAsterSleigh (Fever) and drawGhostSleigh with zero bad composites or per-frame gradient churn', () => {
