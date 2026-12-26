@@ -7,6 +7,10 @@
  */
 
 import { CONSTANTS, PALETTE, GIFT_SPECS, LIVERIES, sanitizeLiveryId, clamp, lerp } from '../core.js';
+import { drawHeavyGoldBox } from './toys/heavy_gold_box.js';
+import { drawCandyCane } from './toys/candy_cane.js';
+import { drawScallopChute } from './toys/scallop_chute.js';
+import { drawCrystalSnowball } from './toys/crystal_snowball.js';
 
 /**
  * Pure M20 helper: gate & compute icy #DCE8FF scarf tail frost-sparkle intensity
@@ -571,15 +575,19 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   const frostSparkle = getScarfFrostSparkle(state.waveCycle || 0, (state.elapsedSec || 0) + (state.titleTime || 0), reducedMotion);
   drawTaperedScarf(ctx, state.scarf, state.feverActive, livery, frostSparkle);
 
+  // M26 Micro-acting: charge nose-down ~10°, drop recoil spring pop 6px, graze startle jitter
+  const isCharging = Boolean(state.inputState && state.inputState.holding);
+  const chargePitch = isCharging ? Math.min(0.18, (state.inputState.holdTime || 0) * 0.45) : 0;
+  const startleJit = state.startleTimer > 0 ? Math.sin((state.elapsedSec || 0) * 65) * 2.5 : 0;
   ctx.save();
-  ctx.translate(sx, sy + tuck * 5 - recoil * 4);
-  ctx.rotate(state.sleigh.tilt);
+  ctx.translate(sx + startleJit, sy + tuck * 5 - recoil * 6);
+  ctx.rotate(state.sleigh.tilt + chargePitch);
   const sc = 1.08;
   ctx.scale(sc * (1 + tuck * 0.08 - recoil * 0.04), sc * (1 - tuck * 0.10 + recoil * 0.05));
 
   ctx.save();
   const cone = ctx.createRadialGradient(28, -3, 2, 72, 2, 86);
-  cone.addColorStop(0, 'rgba(255, 224, 102, 0.34)');
+  cone.addColorStop(0, (state.combo || 0) >= 5 ? 'rgba(255, 248, 210, 0.56)' : 'rgba(255, 224, 102, 0.34)');
   cone.addColorStop(0.55, 'rgba(255, 214, 120, 0.09)');
   cone.addColorStop(1, 'rgba(255, 214, 120, 0)');
   ctx.fillStyle = cone;
@@ -593,7 +601,24 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   ctx.restore();
 
   const ins = state.inputState;
-  if (ins.holding) {
+  // BAL-06: Diegetic heavy-slam cooldown recovery arc (zero ctx.shadowBlur)
+  if ((ins.heavyCooldown || 0) > 0) {
+    const recPct = clamp(1 - ins.heavyCooldown / (CONSTANTS.HEAVY_COOLDOWN || 2.0), 0, 1);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(168, 200, 224, 0.22)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 5, 29, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(168, 208, 232, 0.68)';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 5, 29, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * recPct);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (ins.holding && (ins.heavyCooldown || 0) <= 0) {
     const pct = clamp(ins.holdTime / CONSTANTS.FORGE_MIN_HOLD, 0, 1);
     const warn = ins.forgeWarn;
     const warnPct = warn
@@ -709,14 +734,32 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   }
   ctx.restore();
 
-  const heldType = ins.forgeReady ? 'HEAVY_GOLD' : state.nextGiftType;
-  const gSpec = GIFT_SPECS[heldType] || GIFT_SPECS.STANDARD_RED;
-  ctx.fillStyle = gSpec.color;
-  ctx.beginPath();
-  ctx.roundRect(-7, 19, 14, 10, 2);
-  ctx.fill();
-  ctx.fillStyle = gSpec.ribbon;
-  ctx.fillRect(-1.5, 19, 3, 10);
+  const heldType = ins.forgeReady ? 'HEAVY_GOLD' : (state.selectedToy || state.nextGiftType);
+  const tNow = (state.elapsedSec || 0) + (state.titleTime || 0);
+  if (heldType === 'HEAVY_GOLD') {
+    drawHeavyGoldBox(ctx, 0, 24, 9.5, { t: tNow });
+  } else if (heldType === 'CANDY_BOUNCE') {
+    drawCandyCane(ctx, 0, 24, 10, { angle: 0.25, t: tNow });
+  } else if (heldType === 'SNOWBALL') {
+    drawCrystalSnowball(ctx, 0, 24, 8.5, { rot: tNow * 1.8, t: tNow, showCrumbs: false });
+  } else if (heldType === 'PARACHUTE') {
+    const gSpec = GIFT_SPECS.PARACHUTE || GIFT_SPECS.STANDARD_RED;
+    drawScallopChute(ctx, 0, 24.5, 7.2, { t: tNow });
+    ctx.fillStyle = gSpec.color;
+    ctx.beginPath();
+    ctx.roundRect(-5.2, 24.5, 10.4, 7, 2);
+    ctx.fill();
+    ctx.fillStyle = gSpec.ribbon;
+    ctx.fillRect(-1.1, 24.5, 2.2, 7);
+  } else {
+    const gSpec = GIFT_SPECS[heldType] || GIFT_SPECS.STANDARD_RED;
+    ctx.fillStyle = gSpec.color;
+    ctx.beginPath();
+    ctx.roundRect(-7, 19, 14, 10, 2);
+    ctx.fill();
+    ctx.fillStyle = gSpec.ribbon;
+    ctx.fillRect(-1.5, 19, 3, 10);
+  }
 
   ctx.restore();
 }

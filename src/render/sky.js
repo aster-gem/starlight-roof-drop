@@ -278,3 +278,18 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
   drawPineLayer(ctx, camX * 0.16, viewW, 622, 66, 76, '#102B35', 'rgba(220,236,248,0.22)', 0.92);
   drawPineLayer(ctx, camX * 0.30, viewW, 638, 52, 62, '#15383E', 'rgba(232,244,252,0.32)', 0.98);
 }
+
+/**
+ * M28 pure helper: compute horizon warmth (0..1) rising smoothly with combo & waveCycle
+ * from Prussian deep blue into twilight indigo -> Dawn Rose-Gold (#E89B96) / Warm Apricot (#FFD1A9).
+ */
+export function computeDawnWarmth(state) {
+  if (!state) return 0;
+  if (Number.isFinite(state.dawnWarmthOverride)) {
+    return Math.max(0, Math.min(1, state.dawnWarmthOverride));
+  }
+  const comboBoost = Math.min(0.65, (state.combo || 0) * 0.08);
+  const cycleBoost = Math.min(0.35, (state.waveCycle || 0) * 0.14);
+  const dawnBoost = state.dawnProgress ? state.dawnProgress * 0.55 : 0;
+  return Math.max(0, Math.min(1, comboBoost + cycleBoost + dawnBoost));
+}

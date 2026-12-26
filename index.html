@@ -56,10 +56,6 @@
           <span></span><span></span><span></span>
         </div>
       </div>
-      <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute">
-        <svg id="icon-mute-on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <svg id="icon-mute-off" class="hidden" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
       <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">
         <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
       </button>
@@ -67,6 +63,27 @@
   </div>
 
   <!-- Minimal symbol-only Quick Emote cluster (Solo & Room/Co-op) -->
+  <!-- M29 Puzzle Drop Compact HUD -->
+  <div id="puzzle-hud" class="puzzle-hud hidden" aria-label="Puzzle HUD">
+    <span id="puzzle-level" class="puzzle-level">1/6</span>
+    <span id="puzzle-name" class="puzzle-name">拐杖绕焰</span>
+    <span id="puzzle-ammo" class="puzzle-ammo">↺ ↺</span>
+    <button id="btn-puzzle-rewind" class="puzzle-rewind-btn" type="button" aria-label="Rewind">↺</button>
+  </div>
+  <!-- M27 Express Mail Rush 3-Order Stamped Conveyor Bar -->
+  <div id="express-conveyor" class="express-conveyor hidden" aria-label="Express Orders">
+    <span id="express-timer" class="express-timer">90s</span>
+    <div id="express-orders" class="express-orders"></div>
+    <span id="express-mult" class="express-mult">×1</span>
+  </div>
+  <!-- M26 Compact Wood/Brass 3-State Toy Gift Dial (◆ Hammer / ↺ Candy Bounce / ☂ Parachute) -->
+  <div id="toy-dial" class="toy-dial" role="radiogroup" aria-label="Toy Gift Dial">
+    <button class="toy-btn active" data-toy="0" type="button" aria-label="Standard Hammer">◆</button>
+    <button class="toy-btn" data-toy="1" type="button" aria-label="Candy Bounce">↺</button>
+    <button class="toy-btn" data-toy="2" type="button" aria-label="Parachute">☂</button>
+    <button class="toy-btn" data-toy="3" type="button" aria-label="Snowball">❄</button>
+  </div>
+  <button id="btn-emote-toggle" class="emote-toggle-btn hidden" type="button" aria-label="Emotes" aria-expanded="false">✦</button>
   <div id="emote-bar" class="emote-bar hidden" aria-label="Emotes">
     <button class="emote-btn" data-emote="SPARK" type="button" aria-label="Spark">✦</button>
     <button class="emote-btn" data-emote="HEART" type="button" aria-label="Heart">♥</button>
@@ -128,8 +145,15 @@
           <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z" fill="currentColor"/></svg>
           <span id="daily-pill-label">DAILY</span>
         </button>
+        <button id="btn-express-mode" class="daily-pill" type="button" aria-pressed="false">
+          <span id="express-mode-label">经典</span>
+        </button>
+        <button id="btn-puzzle-mode" class="daily-pill" type="button" aria-pressed="false">
+          <span>解谜</span>
+        </button>
       </div>
       <div id="daily-strip" class="daily-strip hidden"></div>
+      <div id="map-selector" class="map-selector" role="radiogroup" aria-label="Town Map"></div>
       <div id="livery-strip-title" class="livery-strip" aria-label="Livery"></div>
     </div>
   </div>
@@ -149,7 +173,13 @@
   <div id="pause-overlay" class="overlay hidden">
     <div class="modal-card">
       <h2>PAUSED</h2>
-      <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+      <div class="pause-actions">
+        <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute">
+        <svg id="icon-mute-on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg id="icon-mute-off" class="hidden" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      </div>
     </div>
   </div>
 
