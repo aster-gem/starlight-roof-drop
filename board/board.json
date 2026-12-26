@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T19:27:00+08:00",
-  "updated_label": "2026-12-26 19:27（东八区）",
+  "updated_at": "2026-12-26T19:50:00+08:00",
+  "updated_label": "2026-12-26 19:50（东八区）",
   "kitty_totals": {
-    "workers": 544,
-    "workers_note": "由看板管理员喵统一维护（#544 r4-4 R2 独立复检 PASS，r4-5 已上线 HTTP 200）",
+    "workers": 555,
+    "workers_note": "由看板管理员喵统一维护（#555 r5-4 独立总验收 PASS，r5-5 已上线 HTTP 200）",
     "images": 1
   },
   "sections": [
@@ -20,6 +20,41 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r5-5 发布上线喵（复用 #502）",
+          "task": "分批推送 r5 全部已验收改动（15 个文件）至 main 并同步看板",
+          "status": "已上线（HTTP 200）",
+          "timestamp": "12-26 19:50",
+          "output_or_blocker": "15 个文件分 7 安全批次推送完成（r5-A d101b9d7 / r5-B 51ad3982 / r5-C 226fb8b5 / r5-D 680f928c / r5-E 947a7ef1 / r5-F 599aac17 / r5-G 57af5e39），代码最新 commit SHA 57af5e39b55a8c8292061214e5d519085da8b439；线上游戏页与看板页均核验 HTTP 200"
+        },
+        {
+          "who": "r5-4 独立总验收喵（第 555 只）",
+          "task": "执行 r5 全量单测/契约门禁、SwiftShader 帧率对比与 9 张无头探针真截图审查",
+          "status": "PASS（通过）",
+          "timestamp": "12-26 19:45",
+          "output_or_blocker": "294/294 全绿、CI PASSED、探针 exit 0 / ok: true / consoleErrors: 0 / shotsCaptured: 9 / level: \"L0\" / baked: true / fallbackRate: 0；桌面 p95FrameMs 1701.4ms→350.0ms（-79.4%）、avgFps 3.0→4.37（+45.7%）、竖屏 p95FrameMs 745.0ms→183.4ms（-75.4%），报告 /tmp/starlight_m2/qa/r5_4_independent_qa.md"
+        },
+        {
+          "who": "r5-3 并行施工喵（Wave 1 + Wave 2）",
+          "task": "完成 r5 性能止血、屋顶铆钉托架、烟囱烟韵节奏、触觉脉冲、准星渲染优化与 HUD 脏缓存",
+          "status": "已完工",
+          "timestamp": "12-26 19:42",
+          "output_or_blocker": "Wave 1 + Wave 2 全部落地并交由 r5-4（#555）独立总验收（npm test 294/294 全绿、CI PASSED）"
+        },
+        {
+          "who": "r5-2 冷血否决官 + 原子拆单官",
+          "task": "裁决 r5 跨柱提案并拆出零冲突原子工单表",
+          "status": "PASS（已定稿）",
+          "timestamp": "12-26 19:33",
+          "output_or_blocker": "已完成裁决与原子拆单，支撑 Wave 1 + Wave 2 并行施工"
+        },
+        {
+          "who": "r5-1 四柱提案喵（1a–1d）",
+          "task": "输出 r5 性能止血、手感反馈、表现细节与稳健性四份提案",
+          "status": "PASS（已归档）",
+          "timestamp": "12-26 19:31",
+          "output_or_blocker": "完成四柱提案并移交 r5-2 否决与拆单"
+        },
         {
           "who": "r4-5 发布上线喵（复用 #502）",
           "task": "分批推送 r4 全部已验收改动（14 个文件）至 main 并同步看板",
