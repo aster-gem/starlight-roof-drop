@@ -1,10 +1,10 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板",
-  "updated_at": "2026-12-25T20:44:30-08:00",
-  "updated_label": "2026-12-25 20:44（本地时间）",
+  "updated_at": "2026-12-25T20:47:45-08:00",
+  "updated_label": "2026-12-25 20:47（本地时间）",
   "kitty_totals": {
-    "workers": 448,
+    "workers": 450,
     "workers_note": "由看板管理员喵统一维护",
     "images": 1
   },
@@ -12,21 +12,33 @@
     {
       "id": "running",
       "name": "正在跑",
-      "description": "当前正在执行中的任务",
+      "description": "当前正在执行中的并行修复任务",
       "items": [
         {
-          "who": "桌面 + 手机双端实机截图验收喵（第 447 只）",
-          "task": "跑 1280×720 与 390×844 Chromium 实拍验收新接线的 35 块屋身细节、降落伞比例和烟囱口可见率",
+          "who": "平顶屋灰块与伞比例修复喵（第 449 只）",
+          "task": "修平顶屋墙面底板、降落伞与雪橇挂件比例、桌面右下角尖角及雪地层次",
           "status": "进行中",
-          "output_or_blocker": "Chromium 双端实拍验收中"
+          "output_or_blocker": "针对 m31_visual_smoke_qa.md 抓出的视觉问题修复中"
+        },
+        {
+          "who": "屋顶与烟囱画风统一喵（第 450 只）",
+          "task": "统一屋顶/烟囱与 HB-17 厚涂深描边画风，解决尖顶斜边切烟囱腰部",
+          "status": "进行中",
+          "output_or_blocker": "针对 m31_visual_smoke_qa.md 抓出的画风断层与切腰问题修复中"
         }
       ]
     },
     {
       "id": "done",
       "name": "刚完工",
-      "description": "本波全绿里程碑与近期已收工事项",
+      "description": "本波里程碑与近期已收工事项",
       "items": [
+        {
+          "who": "桌面 + 手机双端实机截图验收喵（第 447 只）",
+          "task": "跑 1280×720 与 390×844 Chromium 实拍验收新接线的 35 块屋身细节、降落伞比例和烟囱口可见率",
+          "status": "已完工",
+          "output_or_blocker": "报告已写入 qa/m31_visual_smoke_qa.md，双端 SEVERE=0、手机零重叠、烟囱口 100% 可见；抓出 4 个真视觉问题（屋顶/烟囱画风断层与斜边切腰、平顶屋暖灰底板、降落伞过宽、桌面右下角尖角）"
+        },
         {
           "who": "多人联机 v2 最小原型喵（第 448 只）",
           "task": "按 multiplayer_direction.md 在独立新目录搭建无后端双标签页原型与单测",
@@ -117,13 +129,13 @@
     {
       "id": "todo",
       "name": "待办",
-      "description": "等待双端实拍验收收口",
+      "description": "等待视觉修复收口后复拍验收",
       "items": [
         {
-          "who": "双端实拍验收收口",
-          "task": "根据第 447 只 Chromium 双端实拍结果做收口核验",
-          "status": "待收口",
-          "output_or_blocker": "依赖桌面 1280×720 与手机 390×844 截图验收完成"
+          "who": "双端视觉复拍验收",
+          "task": "第 449/450 只收工后复拍 1280×720 与 390×844 截图，确认 4 个真视觉问题归零",
+          "status": "待开始",
+          "output_or_blocker": "依赖平顶屋灰块/伞比例与屋顶/烟囱画风统一修复完成"
         },
         {
           "who": "多人联机 v2 原型审验",
