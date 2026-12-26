@@ -875,3 +875,46 @@ html, body {
     gap: 4px;
   }
 }
+
+/* M13: Zero-Monetization Keepsake Livery Dot-Switcher */
+.livery-strip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 16, 38, 0.56);
+  border: 1px solid rgba(238, 244, 250, 0.16);
+  pointer-events: auto;
+}
+.gameover-card .livery-strip {
+  margin-top: 6px;
+  margin-bottom: 6px;
+}
+.livery-dot {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(238, 244, 250, 0.35);
+  background: var(--dot-color, #E84A5F);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.livery-dot:hover:not(:disabled) {
+  transform: scale(1.16);
+}
+.livery-dot.active {
+  border-color: #FFF6C8;
+  transform: scale(1.2);
+  box-shadow: 0 0 10px rgba(255, 224, 102, 0.78);
+}
+.livery-dot.locked {
+  opacity: 0.32;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+  border-style: dashed;
+}
