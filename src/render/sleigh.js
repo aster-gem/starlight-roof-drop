@@ -14,6 +14,21 @@ import { drawCrystalSnowball } from './toys/crystal_snowball.js';
 import { createKittyBustCache } from './actors/sleigh/kitty_bust_cache.js';
 import { drawChargeRatchetArc } from './actors/sleigh/charge_ratchet_arc.js';
 import { getGlowSprites } from './textures.js';
+import { drawSleighHull } from './actors/sleigh_hull.js';
+import {
+  createBellShakeState,
+  impulseBellShake,
+  stepBellShake,
+  createSleighMotionOut,
+  computeSleighMotion,
+  getCachedLampConeGradient,
+} from './motion/sleigh_motion.js';
+
+// R2-MOT-01 / R2-MOT-02: reusable zero-GC motion state & damped bell shake spring
+const _sleighBellState = createBellShakeState();
+const _sleighMotionOut = createSleighMotionOut();
+let _prevSleighTime = 0;
+let _prevFeverActive = false;
 
 // R14-T11: Single static 128x128 offscreen bust cache (1 drawImage per frame, zero shadowBlur).
 // Hard coordinates inside sleigh local space: anchor x=-5, width/height=40px (38-42px),
@@ -595,22 +610,37 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
   const frostSparkle = getScarfFrostSparkle(state.waveCycle || 0, (state.elapsedSec || 0) + (state.titleTime || 0), reducedMotion);
   drawTaperedScarf(ctx, state.scarf, state.feverActive, livery, frostSparkle);
 
-  // M26 Micro-acting: charge nose-down ~10°, drop recoil spring pop 6px, graze startle jitter
+  // R2-MOT-01 / R2-MOT-02: breathing hover, charge nose-down ~10°, recoil spring pop, damped bellShake
+  const tMotion = (state.elapsedSec || 0) + (state.titleTime || 0);
+  const motionDt = _prevSleighTime > 0 ? clamp(tMotion - _prevSleighTime, 0, 0.05) : (1 / 60);
+  _prevSleighTime = tMotion;
+  if (recoil > 0.55 || (state.feverActive && !_prevFeverActive)) {
+    impulseBellShake(_sleighBellState, state.feverActive ? 0.9 : 0.65, reducedMotion);
+  }
+  _prevFeverActive = Boolean(state.feverActive);
+  stepBellShake(_sleighBellState, motionDt, reducedMotion);
+
   const isCharging = Boolean(state.inputState && state.inputState.holding);
-  const chargePitch = isCharging ? Math.min(0.18, (state.inputState.holdTime || 0) * 0.45) : 0;
-  const startleJit = state.startleTimer > 0 ? Math.sin((state.elapsedSec || 0) * 65) * 2.5 : 0;
-  ctx.save();
-  ctx.translate(sx + startleJit, sy + tuck * 5 - recoil * 6);
-  ctx.rotate(state.sleigh.tilt + chargePitch);
-  const sc = 1.08;
-  ctx.scale(sc * (1 + tuck * 0.08 - recoil * 0.04), sc * (1 - tuck * 0.10 + recoil * 0.05));
+  const motion = computeSleighMotion({
+    timeSec: tMotion,
+    tilt: state.sleigh.tilt,
+    tuckPulse: tuck,
+    recoilPulse: recoil,
+    isCharging,
+    holdTime: (state.inputState && state.inputState.holdTime) || 0,
+    startleTimer: state.startleTimer || 0,
+    reducedMotion,
+    bellState: _sleighBellState,
+  }, _sleighMotionOut);
 
   ctx.save();
-  const cone = ctx.createRadialGradient(28, -3, 2, 72, 2, 86);
-  cone.addColorStop(0, (state.combo || 0) >= 5 ? 'rgba(255, 248, 210, 0.56)' : 'rgba(255, 224, 102, 0.34)');
-  cone.addColorStop(0.55, 'rgba(255, 214, 120, 0.09)');
-  cone.addColorStop(1, 'rgba(255, 214, 120, 0)');
-  ctx.fillStyle = cone;
+  ctx.translate(sx + motion.offsetX, sy + motion.offsetY);
+  ctx.rotate(motion.pitch);
+  ctx.scale(motion.scaleX, motion.scaleY);
+
+  ctx.save();
+  const cone = getCachedLampConeGradient(ctx, (state.combo || 0) >= 5);
+  if (cone) ctx.fillStyle = cone;
   ctx.beginPath();
   ctx.moveTo(26, -5);
   ctx.lineTo(118, -32);
@@ -656,22 +686,6 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     ctx.restore();
   }
 
-  ctx.strokeStyle = livery.runnerColor || PALETTE.starGold;
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-28, 17);
-  ctx.lineTo(18, 17);
-  ctx.bezierCurveTo(29, 17, 32, 9, 27, 3);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-14, 17);
-  ctx.lineTo(-14, 11);
-  ctx.moveTo(11, 17);
-  ctx.lineTo(11, 11);
-  ctx.stroke();
-
   // R14-T11: Draw single static 128x128 bust cache before hull so bottom nests cleanly at y=4 rim.
   const bustDrawn = getKittyBustCache().draw(
     ctx,
@@ -681,11 +695,11 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     KITTY_BUST_RECT.h
   );
   if (bustDrawn) {
-    // R14-1B-02: Reuse existing getGlowSprites().amber with soft-light (alpha <= 0.14) on lower-right outer edge only.
+    // PERF-T02 r1-1 (ex R14-1B-02): Reuse existing getGlowSprites().amber with 'source-over' (avoid soft-light readback & keep R14-T11 green).
     const amberSprite = getGlowSprites()?.amber;
     if (amberSprite) {
       ctx.save();
-      ctx.globalCompositeOperation = 'soft-light';
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = KITTY_WARM_RIM.alpha;
       ctx.drawImage(
         amberSprite,
@@ -698,20 +712,17 @@ export function drawAsterSleigh(ctx, state, alpha, fx) {
     }
   }
 
-  ctx.fillStyle = livery.sleighBody || PALETTE.sleighDark;
-  ctx.strokeStyle = state.feverActive ? PALETTE.starGold : (livery.trimColor || '#9DBBE0');
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-23, 12);
-  ctx.lineTo(20, 12);
-  ctx.lineTo(27, -3);
-  ctx.lineTo(16, -2);
-  ctx.lineTo(12, 4);
-  ctx.lineTo(-16, 4);
-  ctx.lineTo(-26, -6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  // R2-MOT-02: Mount sleigh_hull (dual runners, forged struts, rivets & independent prow dome bell).
+  // Bell pivot x=23.8 (left lip ~19.9) leaves >= 4.9px clearance from KITTY_BUST_RECT right edge (x=15 <= 16).
+  drawSleighHull(ctx, {
+    x: 0,
+    y: 0,
+    scale: 1,
+    tilt: 0,
+    bellShake: motion.bellShake,
+    livery,
+    t: tNow,
+  });
 
   if (!bustDrawn) {
     // L1 procedural silhouette fallback when offscreen bust SVG is not yet loaded.

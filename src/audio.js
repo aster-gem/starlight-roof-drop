@@ -1,12 +1,38 @@
 /**
  * src/audio.js — Full procedural Web Audio synth (zero external assets)
- * Signal chain: Sources -> DynamicsCompressorNode -> master GainNode -> destination
- * Features:
- *   - Adaptive Holiday Musicbox / celesta step sequencer evolving by waveId & Fever
- *   - C-major pentatonic winter chimes (C5–E6), +12 semitones + shimmering fifth in Fever
- *   - Continuous bandpass-filtered noise wind bed (220–900 Hz) modulated by |windAccel|
- *   - Tactile SFX for every SimEvent[]
+ *
+ * Wave 2 (`r2-3d`) integration:
+ *   - Wires `voice_guard.js` (MAX_ACTIVE_VOICES=18, >=15ms fade-out, <=3200Hz lowpass,
+ *     <=1760Hz fundamental cap, <=0.28 single-channel peak gain cap)
+ *   - Wires `bar_quantizer.js` (64-segment bounded tempo timeline anchored to AudioContext.currentTime)
+ *   - Wires `reverb_dry_trim.js` (scene-density wet/dry balance & decay ceiling)
+ *   - Suppresses ALL harsh peaks (4180Hz / 4435Hz / 4400Hz / 5274Hz / 7048Hz)
+ *   - Covers all 50 legacy SimEvent types (incl. r2-2's 9 flagged events & softened LIFE_LOST)
+ *     plus `RATCHET_TICK`, `COMBO_BREAK`, `PAUSE`/`RESUME`/`SETTLEMENT` UI cues
+ *   - Exposes `dispose()`, `setPaused()`, `suspendForBackground()`, `resumeFromBackground()`,
+ *     and `getDiagnostics()` for clean Wave 3 `main.js` lifecycle wiring.
  */
+
+import {
+  createVoiceGuard,
+  MAX_ACTIVE_VOICES,
+  MAX_FUNDAMENTAL_HZ,
+  SAFE_LOWPASS_CUTOFF_HZ,
+  SAFE_GAIN_PEAK_CAP,
+  VOICE_PRIORITY,
+  clampFundamentalHz,
+  clampLowpassCutoffHz,
+  clampSafeGainPeak,
+  shouldDropOvertone,
+  applyLowpassGuard,
+} from './audio/core/voice_guard.js';
+import {
+  createBarQuantizer,
+  DEFAULT_MAX_SEGMENTS,
+} from './audio/core/bar_quantizer.js';
+import {
+  createReverbDryTrimController,
+} from './audio/core/reverb_dry_trim.js';
 
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
 
@@ -43,6 +69,83 @@ const DAWN_BASS_HZ = [
 ];
 const DAWN_TOTAL_SEC = 3 * 92; // 276s
 
+// Chime & SFX high-frequency soft ceilings (strictly <= SAFE_LOWPASS_CUTOFF_HZ)
+const CHIME_SAFE_MAX_HZ = 2800;
+const IMPACT_LOWPASS_HZ = 2200;
+const RATCHET_COOLDOWN_MS = 70;
+const MASTER_NOMINAL_GAIN = 0.34;
+const BACKGROUND_FADE_SEC = 0.06;
+
+export const SUPPORTED_AUDIO_EVENT_TYPES = Object.freeze([
+  'GIFT_DROPPED',
+  'FORGE_READY',
+  'GIFT_SCORED',
+  'PERFECT_DROP',
+  'LID_SHATTERED',
+  'LID_BLOCKED',
+  'LANTERN_RUNG',
+  'BELL_RUNG',
+  'BELL_SHATTER_RING',
+  'ORNAMENT_SHATTER',
+  'ROOF_THUD',
+  'GIFT_MISSED',
+  'WIND_TELEGRAPH',
+  'FEVER_START',
+  'LIFE_RESTORED',
+  'LIFE_LOST',
+  'STAR_BRIDGE',
+  'ECHO_CATCH',
+  'EMOTE',
+  'EMOTE_DUET',
+  'WISH_STAR_CAUGHT',
+  'REMATCH_TICK',
+  'AURORA_NOVA',
+  'DAWN_START',
+  'WEATHER_START',
+  'DAWN_COMPLETE',
+  'POND_SKIM',
+  'GAME_OVER',
+  'CHARGE_SLAM',
+  'BANK_SHOT',
+  'POND_SKIP',
+  'ICE_BOUNCE',
+  'ICE_SHATTER',
+  'FIREWORK_WARN',
+  'FIREWORK_DEFUSED',
+  'BLESSING_PICKED',
+  'SNOWBALL_SHATTER',
+  'SNOWBALL_EXTINGUISH',
+  'UPDRAFT_BURST',
+  'PACT_SIGNED',
+  'SLINGSHOT_TWANG',
+  'BULLET_CAM',
+  'PUZZLE_REWIND',
+  'PUZZLE_CLEAR',
+  'GRAZE',
+  'DIAL_CLICK',
+  'BELLTOWER_SHIELD_BREAK',
+  'BELLTOWER_CHIME',
+  'BELLTOWER_VICTORY',
+  'AURORA_NOVA_END',
+  // R2-SFX-02 / R2-SFX-06 / R2-SFX-08 additions
+  'RATCHET_TICK',
+  'COMBO_BREAK',
+  'PAUSE',
+  'PAUSED',
+  'RESUME',
+  'RESUMED',
+  'SETTLEMENT',
+  'ROUND_SUMMARY',
+]);
+
+/**
+ * Replace raw harsh oscillator waveforms (`sawtooth`/`square`) with warm equivalents.
+ */
+function softenWaveform(type) {
+  if (type === 'sawtooth' || type === 'square') return 'triangle';
+  return type || 'sine';
+}
+
 /**
  * Pure musicbox sequencer step evaluator (safe for Node unit tests & browser).
  */
@@ -77,7 +180,7 @@ export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive 
       step: s,
       melodyHz: DAWN_CADENCE_HZ[s],
       bassHz: DAWN_BASS_HZ[s],
-      counterHz: s >= 12 ? DAWN_CADENCE_HZ[s] * 1.5 : null,
+      counterHz: s >= 12 ? clampLowpassCutoffHz(DAWN_CADENCE_HZ[s] * 1.5, CHIME_SAFE_MAX_HZ) : null,
       hasSleighBell: s === 0 || s === 12,
       octave: 1,
       stepSec: cadenceStepSec,
@@ -101,15 +204,46 @@ export function getMusicboxStepInfo(step, waveId = 'QUIET_VILLAGE', feverActive 
   };
 }
 
+function stepSecToBpm(stepSec) {
+  const safeStep = Number.isFinite(stepSec) && stepSec > 0.05 ? stepSec : 0.295;
+  // 4 sixteenth-note steps per beat -> beatSec = stepSec * 4
+  return 60 / (safeStep * 4);
+}
+
 export function createAudioSynth() {
   let ctx = null;
   let master = null;
+  let masterLowpass = null;
   let compressor = null;
+  let dryBus = null;
+  let wetBus = null;
+  let windSource = null;
   let windFilter = null;
   let windGain = null;
   let noiseBuffer = null;
   let windStarted = false;
   let muted = false;
+  let paused = false;
+  let suspendedForBg = false;
+  let suspendInFlight = false;
+  let resumeInFlight = false;
+  let lastRatchetMs = -Infinity;
+  let lastAmbienceTime = 0;
+
+  // Core Wave 1/2 safety & musicality modules (zero orphan dead code)
+  const voiceGuard = createVoiceGuard({
+    maxVoices: MAX_ACTIVE_VOICES,
+    lowpassCutoffHz: SAFE_LOWPASS_CUTOFF_HZ,
+    maxFundamentalHz: MAX_FUNDAMENTAL_HZ,
+    safeGainPeakCap: SAFE_GAIN_PEAK_CAP,
+  });
+  const barQuantizer = createBarQuantizer({
+    bpm: stepSecToBpm(0.295),
+    beatsPerBar: 4,
+    startTime: 0,
+    maxSegments: DEFAULT_MAX_SEGMENTS,
+  });
+  const reverbTrim = createReverbDryTrimController();
 
   // Musicbox lookahead sequencer state
   let seqStep = 0;
@@ -147,11 +281,31 @@ export function createAudioSynth() {
       compressor.attack.value = 0.004;
       compressor.release.value = 0.14;
 
+      // Unified safety lowpass bus (hard-clamps <= 3200Hz across every SFX/BGM node)
+      masterLowpass = ctx.createBiquadFilter();
+      applyLowpassGuard(masterLowpass, SAFE_LOWPASS_CUTOFF_HZ, {
+        maxCutoffHz: SAFE_LOWPASS_CUTOFF_HZ,
+        atTimeSec: ctx.currentTime,
+      });
+
+      // Dry/wet trim buses driven by `reverb_dry_trim.js`
+      dryBus = ctx.createGain();
+      wetBus = ctx.createGain();
+      const initialTrim = reverbTrim.getParams();
+      dryBus.gain.value = initialTrim.dryGain;
+      wetBus.gain.value = initialTrim.wetGain;
+
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.34;
-      compressor.connect(master);
+      master.gain.value = muted ? 0 : MASTER_NOMINAL_GAIN;
+
+      dryBus.connect(masterLowpass);
+      wetBus.connect(masterLowpass);
+      compressor.connect(dryBus);
+      compressor.connect(wetBus);
+      masterLowpass.connect(master);
       master.connect(ctx.destination);
 
+      barQuantizer.reset({ bpm: stepSecToBpm(0.295), startTime: ctx.currentTime });
       noiseBuffer = createNoiseBuffer(ctx);
       startWindBed();
       return ctx;
@@ -163,9 +317,9 @@ export function createAudioSynth() {
   function startWindBed() {
     if (windStarted || !ctx || !compressor || !noiseBuffer) return;
     try {
-      const src = ctx.createBufferSource();
-      src.buffer = noiseBuffer;
-      src.loop = true;
+      windSource = ctx.createBufferSource();
+      windSource.buffer = noiseBuffer;
+      windSource.loop = true;
 
       windFilter = ctx.createBiquadFilter();
       windFilter.type = 'bandpass';
@@ -175,110 +329,223 @@ export function createAudioSynth() {
       windGain = ctx.createGain();
       windGain.gain.value = 0.0001;
 
-      src.connect(windFilter);
+      windSource.connect(windFilter);
       windFilter.connect(windGain);
       windGain.connect(compressor);
-      src.start();
+      windSource.start();
       windStarted = true;
     } catch {
       // Fail gracefully on restricted environments
     }
   }
 
-  let activeVoices = 0;
-  const MAX_ACTIVE_VOICES = 18;
+  function updateReverbBus(sceneDensity, dt) {
+    const params = reverbTrim.update(sceneDensity, dt);
+    if (!ctx || !dryBus || !wetBus) return params;
+    try {
+      dryBus.gain.setTargetAtTime(params.dryGain, ctx.currentTime, 0.08);
+      wetBus.gain.setTargetAtTime(params.wetGain, ctx.currentTime, 0.08);
+    } catch {
+      // Ignore on restricted environments
+    }
+    return params;
+  }
 
-  function toneAt(freq, startTime, duration, type = 'sine', gainPeak = 0.22, endFreq = null) {
+  function toneAt(
+    freq,
+    startTime,
+    duration,
+    type = 'sine',
+    gainPeak = 0.22,
+    endFreq = null,
+    {
+      priority = VOICE_PRIORITY.CLAIM_CUE,
+      channel = 'sfx',
+      maxHz = SAFE_LOWPASS_CUTOFF_HZ,
+    } = {}
+  ) {
     if (muted || !ctx || !compressor || ctx.state !== 'running') return;
-    if (activeVoices >= MAX_ACTIVE_VOICES) return;
+    const safeFreq = clampLowpassCutoffHz(freq, maxHz);
+    const safeEndFreq = endFreq !== null ? Math.max(40, clampLowpassCutoffHz(endFreq, maxHz)) : null;
+    const safeGain = clampSafeGainPeak(gainPeak, SAFE_GAIN_PEAK_CAP);
+    const safeType = softenWaveform(type);
+    const safeDuration = Math.max(0.02, Number.isFinite(duration) ? duration : 0.12);
+
     try {
       const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
       const g = ctx.createGain();
-      activeVoices += 1;
-      osc.onended = () => {
-        activeVoices = Math.max(0, activeVoices - 1);
-        try { osc.disconnect(); g.disconnect(); } catch {}
-      };
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, startTime);
-      if (endFreq !== null) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startTime + duration);
+      const stopAt = startTime + safeDuration + 0.03;
+
+      const acquired = voiceGuard.acquire({
+        channel,
+        priority,
+        nowSec: ctx.currentTime,
+        startedAt: startTime,
+        gainNode: g,
+        filterNode: filter,
+        filterCutoffHz: maxHz,
+        sourceNode: osc,
+        stopFn: () => {
+          try { osc.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
+        },
+      });
+      if (!acquired.accepted) {
+        try { osc.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
+        return;
       }
+
+      osc.type = safeType;
+      osc.frequency.setValueAtTime(safeFreq, startTime);
+      if (safeEndFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(safeEndFreq, startTime + safeDuration);
+      }
+
       g.gain.setValueAtTime(0.0001, startTime);
-      g.gain.linearRampToValueAtTime(gainPeak, startTime + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-      osc.connect(g);
+      g.gain.linearRampToValueAtTime(safeGain, startTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDuration);
+
+      osc.onended = () => {
+        voiceGuard.release(acquired.voice.id, ctx ? ctx.currentTime : startTime);
+        try { osc.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
+      };
+
+      osc.connect(filter);
+      filter.connect(g);
       g.connect(compressor);
       osc.start(startTime);
-      osc.stop(startTime + duration + 0.03);
+      osc.stop(stopAt);
     } catch {
-      activeVoices = Math.max(0, activeVoices - 1);
+      // Ignore Web Audio failures gracefully
     }
   }
 
-  function tone(freq, duration, type = 'sine', gainPeak = 0.22, endFreq = null, delay = 0) {
+  function tone(freq, duration, type = 'sine', gainPeak = 0.22, endFreq = null, delay = 0, opts = undefined) {
     if (!ctx) return;
-    toneAt(freq, ctx.currentTime + delay, duration, type, gainPeak, endFreq);
+    toneAt(freq, ctx.currentTime + delay, duration, type, gainPeak, endFreq, opts);
   }
 
-  function noiseBurstAt(startTime, duration, freq, Q, gainPeak) {
+  function noiseBurstAt(
+    startTime,
+    duration,
+    freq,
+    Q,
+    gainPeak,
+    {
+      priority = VOICE_PRIORITY.AMBIENT_BELL,
+      channel = 'sfx',
+      maxHz = SAFE_LOWPASS_CUTOFF_HZ,
+    } = {}
+  ) {
     if (muted || !ctx || !compressor || !noiseBuffer || ctx.state !== 'running') return;
-    if (activeVoices >= MAX_ACTIVE_VOICES) return;
+    const safeFreq = clampLowpassCutoffHz(freq, maxHz);
+    const safeGain = clampSafeGainPeak(gainPeak, SAFE_GAIN_PEAK_CAP);
+    const safeDuration = Math.max(0.02, Number.isFinite(duration) ? duration : 0.08);
+
     try {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(freq, startTime);
-      filter.Q.value = Q;
+      filter.frequency.setValueAtTime(safeFreq, startTime);
+      filter.Q.value = Math.max(0.5, Number.isFinite(Q) ? Q : 1.0);
 
       const g = ctx.createGain();
-      activeVoices += 1;
+      const stopAt = startTime + safeDuration + 0.03;
+
+      const acquired = voiceGuard.acquire({
+        channel,
+        priority,
+        nowSec: ctx.currentTime,
+        startedAt: startTime,
+        gainNode: g,
+        sourceNode: src,
+        stopFn: () => {
+          try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
+        },
+      });
+      if (!acquired.accepted) {
+        try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
+        return;
+      }
+
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(safeGain, startTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDuration);
+
       src.onended = () => {
-        activeVoices = Math.max(0, activeVoices - 1);
+        voiceGuard.release(acquired.voice.id, ctx ? ctx.currentTime : startTime);
         try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch {}
       };
-      g.gain.setValueAtTime(0.0001, startTime);
-      g.gain.linearRampToValueAtTime(gainPeak, startTime + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
       src.connect(filter);
       filter.connect(g);
       g.connect(compressor);
       src.start(startTime);
-      src.stop(startTime + duration + 0.03);
+      src.stop(stopAt);
     } catch {
-      activeVoices = Math.max(0, activeVoices - 1);
+      // Ignore Web Audio failures gracefully
     }
   }
 
-  function noiseBurst(duration, freq, Q, gainPeak, delay = 0) {
+  function noiseBurst(duration, freq, Q, gainPeak, delay = 0, opts = undefined) {
     if (!ctx) return;
-    noiseBurstAt(ctx.currentTime + delay, duration, freq, Q, gainPeak);
+    noiseBurstAt(ctx.currentTime + delay, duration, freq, Q, gainPeak, opts);
   }
 
   function scheduleMusicboxBell(freq, startTime, gainPeak, shimmer) {
-    // Delicate celesta tine: pure fundamental + faint glassy 3rd harmonic
-    toneAt(freq, startTime, shimmer ? 0.56 : 0.44, 'sine', gainPeak);
-    toneAt(freq * 3.0, startTime, 0.14, 'sine', gainPeak * 0.18);
+    // Clamp fundamental & suppress any 3rd harmonic > 3200Hz (kills 5926Hz / 7048Hz Fever peaks)
+    const safeFreq = clampLowpassCutoffHz(freq, CHIME_SAFE_MAX_HZ);
+    const safeGain = Math.min(0.08, clampSafeGainPeak(gainPeak, SAFE_GAIN_PEAK_CAP));
+    toneAt(safeFreq, startTime, shimmer ? 0.56 : 0.44, 'sine', safeGain, null, {
+      priority: VOICE_PRIORITY.AMBIENT_BELL,
+      channel: 'overtone',
+      maxHz: CHIME_SAFE_MAX_HZ,
+    });
+    const thirdHarmonic = safeFreq * 3.0;
+    if (!shouldDropOvertone(thirdHarmonic, SAFE_LOWPASS_CUTOFF_HZ)) {
+      toneAt(thirdHarmonic, startTime, 0.14, 'sine', safeGain * 0.18, null, {
+        priority: VOICE_PRIORITY.OVERTONE_BED,
+        channel: 'overtone',
+        maxHz: SAFE_LOWPASS_CUTOFF_HZ,
+      });
+    }
     if (shimmer) {
-      // Radiant octave-chorus detuned shimmer during STARLIGHT_FEVER
-      toneAt(freq * 1.0035, startTime + 0.008, 0.50, 'sine', gainPeak * 0.42);
-      toneAt(freq * 0.5, startTime, 0.36, 'triangle', gainPeak * 0.25);
+      toneAt(clampLowpassCutoffHz(safeFreq * 1.0035, CHIME_SAFE_MAX_HZ), startTime + 0.008, 0.50, 'sine', safeGain * 0.42, null, {
+        priority: VOICE_PRIORITY.OVERTONE_BED,
+        channel: 'overtone',
+        maxHz: CHIME_SAFE_MAX_HZ,
+      });
+      toneAt(safeFreq * 0.5, startTime, 0.36, 'triangle', safeGain * 0.25, null, {
+        priority: VOICE_PRIORITY.OVERTONE_BED,
+        channel: 'overtone',
+        maxHz: CHIME_SAFE_MAX_HZ,
+      });
     }
   }
 
   function stepMusicbox(state) {
-    if (!ctx || muted || ctx.state !== 'running' || !state || state.mode !== 'PLAYING') {
+    if (!ctx || muted || paused || suspendedForBg || ctx.state !== 'running' || !state || state.mode !== 'PLAYING') {
       seqRunning = false;
       return;
     }
 
     const now = ctx.currentTime;
+    const baseInfo = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive, state.elapsedSec, {
+      endlessMode: state.endlessMode,
+      weatherId: state.weatherEvent ? state.weatherEvent.id : null,
+    });
+
+    // Keep bar quantizer synced to current tempo (bounded segment history)
+    const targetBpm = stepSecToBpm(baseInfo.stepSec);
+    if (Math.abs(barQuantizer.getState().bpm - targetBpm) > 0.25) {
+      barQuantizer.setBpm(targetBpm, now);
+    }
+
     if (!seqRunning || nextNoteTime < now - 0.15) {
       seqRunning = true;
-      nextNoteTime = now + 0.04;
+      nextNoteTime = Math.max(now + 0.02, barQuantizer.getNextBeatTime(now));
     }
 
     const scheduleHorizon = now + 0.10;
@@ -294,20 +561,44 @@ export function createAudioSynth() {
         scheduleMusicboxBell(info.counterHz, nextNoteTime + 0.012, info.shimmer ? 0.030 : 0.026, false);
       }
       if (info.bassHz !== null) {
-        toneAt(info.bassHz, nextNoteTime, 0.48, 'triangle', info.shimmer ? 0.048 : 0.038);
+        toneAt(info.bassHz, nextNoteTime, 0.48, 'triangle', info.shimmer ? 0.048 : 0.038, null, {
+          priority: VOICE_PRIORITY.OVERTONE_BED,
+          channel: 'overtone',
+          maxHz: CHIME_SAFE_MAX_HZ,
+        });
       }
       if (info.hasSleighBell) {
-        noiseBurstAt(nextNoteTime, 0.055, info.shimmer ? 5400 : 4600, 3.2, info.shimmer ? 0.026 : 0.019);
+        // Sleigh bell capped <= 3200Hz (previously 5400Hz / 4600Hz)
+        noiseBurstAt(nextNoteTime, 0.055, info.shimmer ? 3200 : 2800, 2.8, info.shimmer ? 0.026 : 0.019, {
+          priority: VOICE_PRIORITY.OVERTONE_BED,
+          channel: 'overtone',
+          maxHz: SAFE_LOWPASS_CUTOFF_HZ,
+        });
       }
       nextNoteTime += info.stepSec;
       seqStep = (seqStep + 1) % 16;
     }
   }
 
+  function playUiCue(kind) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    if (kind === 'PAUSE') {
+      tone(587.33, 0.11, 'triangle', 0.11, 440.0, 0, { priority: VOICE_PRIORITY.FLIP_CUE });
+      tone(440.0, 0.14, 'sine', 0.09, null, 0.055, { priority: VOICE_PRIORITY.FLIP_CUE });
+    } else if (kind === 'RESUME') {
+      tone(440.0, 0.10, 'triangle', 0.11, 587.33, 0, { priority: VOICE_PRIORITY.FLIP_CUE });
+      tone(659.25, 0.14, 'sine', 0.10, null, 0.05, { priority: VOICE_PRIORITY.FLIP_CUE });
+    } else if (kind === 'SETTLEMENT') {
+      tone(523.25, 0.16, 'triangle', 0.12, null, 0, { priority: VOICE_PRIORITY.FLIP_CUE });
+      tone(659.25, 0.18, 'sine', 0.11, null, 0.06, { priority: VOICE_PRIORITY.FLIP_CUE });
+      tone(783.99, 0.24, 'sine', 0.12, null, 0.12, { priority: VOICE_PRIORITY.FLIP_CUE });
+    }
+  }
+
   return {
     unlock() {
       const c = ensureContext();
-      if (c && c.state === 'suspended') {
+      if (c && c.state === 'suspended' && !suspendedForBg) {
         c.resume().catch(() => {});
       }
     },
@@ -315,7 +606,10 @@ export function createAudioSynth() {
     setMuted(next) {
       muted = Boolean(next);
       if (master && ctx) {
-        master.gain.setTargetAtTime(muted ? 0 : 0.34, ctx.currentTime, 0.02);
+        master.gain.setTargetAtTime(muted ? 0 : MASTER_NOMINAL_GAIN, ctx.currentTime, 0.02);
+      }
+      if (muted) {
+        seqRunning = false;
       }
     },
 
@@ -323,46 +617,217 @@ export function createAudioSynth() {
       return muted;
     },
 
+    setPaused(next) {
+      const nextPaused = Boolean(next);
+      if (nextPaused === paused) return;
+      paused = nextPaused;
+      if (paused) {
+        seqRunning = false;
+        if (windGain && ctx) {
+          windGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04);
+        }
+        playUiCue('PAUSE');
+      } else {
+        playUiCue('RESUME');
+      }
+    },
+
+    isPaused() {
+      return paused;
+    },
+
+    suspendForBackground(fadeMs = 60) {
+      suspendedForBg = true;
+      seqRunning = false;
+      if (!ctx || suspendInFlight) return Promise.resolve(false);
+      const fadeSec = Math.max(BACKGROUND_FADE_SEC, (Number.isFinite(fadeMs) ? fadeMs : 60) / 1000);
+      try {
+        if (master) {
+          master.gain.cancelScheduledValues(ctx.currentTime);
+          master.gain.setValueAtTime(muted ? 0 : MASTER_NOMINAL_GAIN, ctx.currentTime);
+          master.gain.linearRampToValueAtTime(0, ctx.currentTime + fadeSec);
+        }
+        if (windGain) {
+          windGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.02);
+        }
+      } catch {
+        // Ignore
+      }
+      if (ctx.state === 'suspended' || typeof ctx.suspend !== 'function') {
+        return Promise.resolve(true);
+      }
+      suspendInFlight = true;
+      return Promise.resolve(ctx.suspend())
+        .then(() => true)
+        .catch(() => false)
+        .finally(() => {
+          suspendInFlight = false;
+        });
+    },
+
+    resumeFromBackground(fadeMs = 60) {
+      suspendedForBg = false;
+      if (!ctx || resumeInFlight) return Promise.resolve(false);
+      const fadeSec = Math.max(BACKGROUND_FADE_SEC, (Number.isFinite(fadeMs) ? fadeMs : 60) / 1000);
+      const fadeIn = () => {
+        try {
+          if (master && !muted) {
+            master.gain.cancelScheduledValues(ctx.currentTime);
+            master.gain.setValueAtTime(0, ctx.currentTime);
+            master.gain.linearRampToValueAtTime(MASTER_NOMINAL_GAIN, ctx.currentTime + fadeSec);
+          }
+        } catch {
+          // Ignore
+        }
+      };
+      if (ctx.state !== 'suspended' || typeof ctx.resume !== 'function') {
+        fadeIn();
+        return Promise.resolve(true);
+      }
+      resumeInFlight = true;
+      return Promise.resolve(ctx.resume())
+        .then(() => {
+          fadeIn();
+          return true;
+        })
+        .catch(() => false)
+        .finally(() => {
+          resumeInFlight = false;
+        });
+    },
+
+    dispose() {
+      seqRunning = false;
+      paused = false;
+      suspendedForBg = false;
+      const nowSec = ctx ? ctx.currentTime : 0;
+      voiceGuard.releaseAll(nowSec);
+      try {
+        if (windSource) {
+          windSource.stop(nowSec + 0.02);
+          windSource.disconnect();
+        }
+        if (windFilter) windFilter.disconnect();
+        if (windGain) windGain.disconnect();
+        if (compressor) compressor.disconnect();
+        if (dryBus) dryBus.disconnect();
+        if (wetBus) wetBus.disconnect();
+        if (masterLowpass) masterLowpass.disconnect();
+        if (master) master.disconnect();
+        if (ctx && typeof ctx.close === 'function' && ctx.state !== 'closed') {
+          ctx.close().catch(() => {});
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+      windSource = null;
+      windFilter = null;
+      windGain = null;
+      compressor = null;
+      dryBus = null;
+      wetBus = null;
+      masterLowpass = null;
+      master = null;
+      noiseBuffer = null;
+      windStarted = false;
+      ctx = null;
+    },
+
+    getDiagnostics() {
+      return {
+        muted,
+        paused,
+        suspendedForBg,
+        lowpassCutoffHz: SAFE_LOWPASS_CUTOFF_HZ,
+        maxFundamentalHz: MAX_FUNDAMENTAL_HZ,
+        safeGainPeakCap: SAFE_GAIN_PEAK_CAP,
+        voiceGuard: voiceGuard.getStats(),
+        barQuantizer: barQuantizer.getState(),
+        reverbTrim: reverbTrim.getParams(),
+      };
+    },
+
     updateAmbience(state) {
       if (!ctx || !windFilter || !windGain || ctx.state !== 'running') return;
-      const active = state.mode === 'PLAYING';
+      const now = ctx.currentTime;
+      const dt = lastAmbienceTime > 0 ? Math.max(0, Math.min(0.25, now - lastAmbienceTime)) : 0.016;
+      lastAmbienceTime = now;
+
+      const active = Boolean(state && state.mode === 'PLAYING' && !paused && !suspendedForBg);
+      const density = active
+        ? Math.min(1, (voiceGuard.getStats().active / MAX_ACTIVE_VOICES) + (state.feverActive ? 0.35 : 0))
+        : 0;
+      updateReverbBus(density, dt);
+
       const windMag = active
-        ? Math.min(1, Math.abs(state.windAccel) / 145)
-        : 0.05;
+        ? Math.min(1, Math.abs(state.windAccel || 0) / 145)
+        : 0;
       const telegraphBoost = (active && state.windTelegraphTimer > 0) ? 0.35 : 0;
       const wId = active && state.weatherEvent ? state.weatherEvent.id : null;
-      let level = muted ? 0.0001 : (0.018 + (windMag + telegraphBoost) * 0.11);
+      let level = (muted || !active) ? 0.0001 : (0.018 + (windMag + telegraphBoost) * 0.11);
       let targetFreq = 220 + (windMag + telegraphBoost) * 680;
       let targetQ = 1.6;
-      if (!muted && wId === 'POLAR_SQUALL') {
+      if (active && !muted && wId === 'POLAR_SQUALL') {
         level = Math.min(0.18, level * 1.38 + 0.025);
         targetFreq = Math.min(980, 380 + windMag * 560);
         targetQ = 2.8;
-      } else if (!muted && wId === 'SILVER_STARFALL') {
+      } else if (active && !muted && wId === 'SILVER_STARFALL') {
         level = 0.014;
         targetFreq = 1100;
         targetQ = 0.7;
       }
       try {
-        windFilter.Q.setTargetAtTime(targetQ, ctx.currentTime, 0.16);
-        windFilter.frequency.setTargetAtTime(Math.min(1150, targetFreq), ctx.currentTime, 0.12);
-        windGain.gain.setTargetAtTime(level, ctx.currentTime, 0.12);
+        windFilter.Q.setTargetAtTime(targetQ, now, 0.16);
+        windFilter.frequency.setTargetAtTime(Math.min(1150, targetFreq), now, 0.12);
+        windGain.gain.setTargetAtTime(level, now, 0.12);
       } catch {
         // Ignore
       }
       stepMusicbox(state);
     },
 
-    handleEvents(events, state) {
+    handleEvents(events, state = {}) {
       if (!events || events.length === 0 || muted) return;
       const octave = state.feverActive ? 2 : 1;
 
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         switch (ev.type) {
+          case 'RATCHET_TICK': {
+            const nowMs = ctx ? ctx.currentTime * 1000 : Date.now();
+            if (nowMs - lastRatchetMs < RATCHET_COOLDOWN_MS) break;
+            lastRatchetMs = nowMs;
+            const p = Math.max(0, Math.min(1, Number.isFinite(ev.progress) ? ev.progress : (ev.level || 0)));
+            tone(420 + p * 340, 0.045, 'triangle', 0.09, 520 + p * 360, 0, {
+              priority: VOICE_PRIORITY.CLAIM_CUE,
+              maxHz: 1800,
+            });
+            break;
+          }
+
+          case 'PAUSE':
+          case 'PAUSED':
+            playUiCue('PAUSE');
+            break;
+
+          case 'RESUME':
+          case 'RESUMED':
+            playUiCue('RESUME');
+            break;
+
+          case 'SETTLEMENT':
+          case 'ROUND_SUMMARY':
+            playUiCue('SETTLEMENT');
+            break;
+
+          case 'COMBO_BREAK':
+            tone(493.88, 0.16, 'sine', 0.10, 392.0, 0, { priority: VOICE_PRIORITY.CLAIM_CUE });
+            tone(349.23, 0.22, 'triangle', 0.08, 293.66, 0.07, { priority: VOICE_PRIORITY.CLAIM_CUE });
+            break;
+
           case 'GIFT_DROPPED':
             if (ev.giftType === 'HEAVY_GOLD') {
-              tone(240, 0.16, 'triangle', 0.28, 105);
+              tone(240, 0.16, 'triangle', 0.26, 105);
               noiseBurst(0.14, 480, 1.2, 0.14);
             } else {
               noiseBurst(0.09, 980, 1.6, 0.10);
@@ -378,74 +843,91 @@ export function createAudioSynth() {
 
           case 'GIFT_SCORED': {
             const idx = Math.min(PENTATONIC_HZ.length - 1, Math.max(0, (ev.combo || 1) - 1));
-            const base = PENTATONIC_HZ[idx] * octave;
-            tone(base, 0.24, 'sine', 0.22);
+            // Clamped fundamental <= 1760Hz (kills Fever 5274Hz screaming peak)
+            const base = clampFundamentalHz(PENTATONIC_HZ[idx] * octave, MAX_FUNDAMENTAL_HZ);
+            tone(base, 0.24, 'sine', 0.22, null, 0, { maxHz: CHIME_SAFE_MAX_HZ });
             if (state.feverActive) {
-              tone(base * 1.498, 0.26, 'triangle', 0.12, null, 0.028);
+              tone(clampLowpassCutoffHz(base * 1.498, CHIME_SAFE_MAX_HZ), 0.26, 'triangle', 0.12, null, 0.028, {
+                maxHz: CHIME_SAFE_MAX_HZ,
+              });
             }
             break;
           }
 
           case 'PERFECT_DROP': {
             const idx = Math.min(PENTATONIC_HZ.length - 1, Math.max(0, (ev.combo || 1) - 1));
-            const base = PENTATONIC_HZ[idx] * octave;
-            tone(base, 0.26, 'sine', 0.25);
-            tone(base * 1.498, 0.30, 'triangle', 0.17, null, 0.04);
-            tone(base * 2.0, 0.28, 'sine', 0.12, null, 0.085);
+            const base = clampFundamentalHz(PENTATONIC_HZ[idx] * octave, MAX_FUNDAMENTAL_HZ);
+            tone(base, 0.26, 'sine', 0.25, null, 0, { priority: VOICE_PRIORITY.FLIP_CUE, maxHz: CHIME_SAFE_MAX_HZ });
+            tone(clampLowpassCutoffHz(base * 1.498, CHIME_SAFE_MAX_HZ), 0.30, 'triangle', 0.17, null, 0.04, {
+              priority: VOICE_PRIORITY.CLAIM_CUE,
+              maxHz: CHIME_SAFE_MAX_HZ,
+            });
+            const oct = base * 2.0;
+            if (!shouldDropOvertone(oct, SAFE_LOWPASS_CUTOFF_HZ)) {
+              tone(oct, 0.28, 'sine', 0.12, null, 0.085, {
+                priority: VOICE_PRIORITY.AMBIENT_BELL,
+                maxHz: CHIME_SAFE_MAX_HZ,
+              });
+            }
             break;
           }
 
           case 'LID_SHATTERED':
-            // Crunchy anvil hit + celebratory snowburst chime
-            tone(190, 0.18, 'sawtooth', 0.26, 62);
-            noiseBurst(0.22, 1650, 0.9, 0.24);
-            tone(880 * octave, 0.26, 'triangle', 0.20, 1320 * octave, 0.045);
+            // Softened low-passed anvil hit + warm snowburst chime (no raw sawtooth)
+            tone(190, 0.18, 'triangle', 0.24, 62, 0, { maxHz: IMPACT_LOWPASS_HZ });
+            noiseBurst(0.22, 1650, 0.9, 0.20, 0, { maxHz: IMPACT_LOWPASS_HZ });
+            tone(clampLowpassCutoffHz(880 * octave, CHIME_SAFE_MAX_HZ), 0.26, 'triangle', 0.18, clampLowpassCutoffHz(1320 * octave, CHIME_SAFE_MAX_HZ), 0.045, {
+              maxHz: CHIME_SAFE_MAX_HZ,
+            });
             break;
 
           case 'LID_BLOCKED':
-            // Inharmonic iron clank
-            tone(162, 0.22, 'square', 0.18, 118);
-            tone(241, 0.16, 'triangle', 0.14, 175, 0.01);
+            // Softened iron clank (no raw square buzzer)
+            tone(162, 0.22, 'triangle', 0.18, 118, 0, { maxHz: 1800 });
+            tone(241, 0.16, 'triangle', 0.14, 175, 0.01, { maxHz: 1800 });
             break;
 
           case 'LANTERN_RUNG': {
             const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
-            const root = info.melodyHz || (523.25 * (state.feverActive ? 2 : 1));
-            const fifth = root * 1.498;
-            tone(fifth, 0.34, 'sine', 0.19);
-            tone(fifth * 2.0, 0.22, 'sine', 0.08, null, 0.015);
+            const root = clampFundamentalHz(info.melodyHz || (523.25 * octave), MAX_FUNDAMENTAL_HZ);
+            const fifth = clampLowpassCutoffHz(root * 1.498, CHIME_SAFE_MAX_HZ);
+            tone(fifth, 0.34, 'sine', 0.19, null, 0, { maxHz: CHIME_SAFE_MAX_HZ });
+            if (!shouldDropOvertone(fifth * 2.0, SAFE_LOWPASS_CUTOFF_HZ)) {
+              tone(fifth * 2.0, 0.22, 'sine', 0.08, null, 0.015, { maxHz: CHIME_SAFE_MAX_HZ });
+            }
             break;
           }
 
           case 'BELL_RUNG': {
             const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
-            const root = info.melodyHz || (523.25 * (state.feverActive ? 2 : 1));
-            const ninth = root * 2.245;
-            tone(root * 1.498, 0.36, 'triangle', 0.18);
-            tone(ninth, 0.38, 'sine', 0.14, null, 0.025);
+            const root = clampFundamentalHz(info.melodyHz || (523.25 * octave), MAX_FUNDAMENTAL_HZ);
+            // Clamped <= 2800Hz (kills Fever 4435Hz peak)
+            const ninth = clampLowpassCutoffHz(root * 2.245, CHIME_SAFE_MAX_HZ);
+            tone(clampLowpassCutoffHz(root * 1.498, CHIME_SAFE_MAX_HZ), 0.36, 'triangle', 0.18, null, 0, { maxHz: CHIME_SAFE_MAX_HZ });
+            tone(ninth, 0.38, 'sine', 0.14, null, 0.025, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
           }
 
           case 'BELL_SHATTER_RING': {
             const info = getMusicboxStepInfo(seqStep, state.waveId, state.feverActive);
-            const root = info.melodyHz || (523.25 * (state.feverActive ? 2 : 1));
-            tone(root * 1.498, 0.42, 'triangle', 0.22);
-            tone(root * 2.245, 0.48, 'sine', 0.18, null, 0.02);
-            noiseBurst(0.18, 2200, 1.1, 0.16);
+            const root = clampFundamentalHz(info.melodyHz || (523.25 * octave), MAX_FUNDAMENTAL_HZ);
+            tone(clampLowpassCutoffHz(root * 1.498, CHIME_SAFE_MAX_HZ), 0.42, 'triangle', 0.22, null, 0, { maxHz: CHIME_SAFE_MAX_HZ });
+            tone(clampLowpassCutoffHz(root * 2.245, CHIME_SAFE_MAX_HZ), 0.48, 'sine', 0.16, null, 0.02, { maxHz: CHIME_SAFE_MAX_HZ });
+            noiseBurst(0.18, 2200, 1.1, 0.16, 0, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
           }
 
           case 'ORNAMENT_SHATTER':
-            // Staggered crystal micro-pings
-            tone(2480, 0.10, 'sine', 0.11, 2100);
-            tone(3320, 0.11, 'sine', 0.09, 2600, 0.038);
-            tone(4180, 0.12, 'sine', 0.07, 3200, 0.078);
+            // Warm crystal micro-pings pulled down from 4180Hz -> <= 2640Hz
+            tone(1660, 0.10, 'sine', 0.11, 1420, 0, { maxHz: CHIME_SAFE_MAX_HZ });
+            tone(2210, 0.11, 'sine', 0.09, 1860, 0.038, { maxHz: CHIME_SAFE_MAX_HZ });
+            tone(2640, 0.12, 'sine', 0.07, 2120, 0.078, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
 
           case 'ROOF_THUD':
-            // Muffled snow thud
-            tone(128, 0.11, 'sine', 0.18, 64);
-            noiseBurst(0.08, 320, 0.8, 0.11);
+            // Cozy muffled snow thud
+            tone(128, 0.11, 'sine', 0.18, 64, 0, { maxHz: 900 });
+            noiseBurst(0.08, 320, 0.8, 0.11, 0, { maxHz: 900 });
             break;
 
           case 'GIFT_MISSED':
@@ -457,17 +939,16 @@ export function createAudioSynth() {
             break;
 
           case 'WIND_TELEGRAPH':
-            // Rising airy swoosh
             noiseBurst(0.45, 520, 1.8, 0.15);
             break;
 
           case 'FEVER_START':
-            // Festive ascending chime chord
-            tone(523.25, 0.30, 'triangle', 0.22);
-            tone(659.25, 0.30, 'triangle', 0.22, null, 0.07);
-            tone(783.99, 0.34, 'triangle', 0.22, null, 0.14);
-            tone(1046.5, 0.48, 'sine', 0.26, null, 0.22);
-            tone(1318.51, 0.52, 'sine', 0.18, null, 0.28);
+            // Staggered warm chime chord (>=55ms spacing)
+            tone(523.25, 0.30, 'triangle', 0.20, null, 0, { priority: VOICE_PRIORITY.FLIP_CUE });
+            tone(659.25, 0.30, 'triangle', 0.20, null, 0.065, { priority: VOICE_PRIORITY.CLAIM_CUE });
+            tone(783.99, 0.34, 'triangle', 0.20, null, 0.13, { priority: VOICE_PRIORITY.CLAIM_CUE });
+            tone(1046.5, 0.48, 'sine', 0.24, null, 0.20, { priority: VOICE_PRIORITY.FLIP_CUE });
+            tone(1318.51, 0.52, 'sine', 0.16, null, 0.27, { priority: VOICE_PRIORITY.AMBIENT_BELL });
             break;
 
           case 'LIFE_RESTORED':
@@ -477,18 +958,18 @@ export function createAudioSynth() {
             break;
 
           case 'LIFE_LOST':
-            tone(220, 0.28, 'sawtooth', 0.16, 98);
+            // Softened low-passed warm descent (replaces harsh raw sawtooth)
+            tone(220, 0.28, 'triangle', 0.16, 110, 0, { maxHz: 1400 });
+            tone(164.81, 0.32, 'sine', 0.11, 98, 0.04, { maxHz: 1200 });
             break;
 
           case 'STAR_BRIDGE':
-            // Sparkling mint-gold twin-bell arc ping
             tone(659.25, 0.24, 'sine', 0.16);
             tone(987.77, 0.30, 'triangle', 0.14, null, 0.035);
             tone(1318.51, 0.36, 'sine', 0.12, null, 0.07);
             break;
 
           case 'ECHO_CATCH':
-            // Joyous cyan-gold harmonic rebound chime duet
             tone(587.33, 0.26, 'triangle', 0.20);
             tone(880.00, 0.30, 'sine', 0.18, null, 0.035);
             tone(1174.66, 0.36, 'sine', 0.16, null, 0.075);
@@ -510,41 +991,36 @@ export function createAudioSynth() {
             break;
 
           case 'EMOTE_DUET':
-            // Gentle harmonic two-note duet reply chime
             tone(880.00, 0.28, 'triangle', 0.13);
             tone(1318.51, 0.36, 'sine', 0.12, null, 0.065);
             tone(1760.00, 0.42, 'sine', 0.08, null, 0.13);
             break;
 
           case 'WISH_STAR_CAUGHT':
-            // Shimmering ascending wish-star harp arpeggio
+            // Noise softened from 4200Hz -> 2600Hz
             tone(659.25, 0.30, 'triangle', 0.18);
-            tone(880.00, 0.34, 'sine', 0.17, null, 0.05);
-            tone(1174.66, 0.38, 'sine', 0.16, null, 0.10);
-            tone(1318.51, 0.42, 'sine', 0.15, null, 0.15);
-            tone(1760.00, 0.56, 'sine', 0.14, null, 0.21);
-            noiseBurst(0.22, 4200, 1.8, 0.07, 0.08);
+            tone(880.00, 0.34, 'sine', 0.17, null, 0.055);
+            tone(1174.66, 0.38, 'sine', 0.16, null, 0.11);
+            tone(1318.51, 0.42, 'sine', 0.15, null, 0.165);
+            tone(1760.00, 0.56, 'sine', 0.14, null, 0.22);
+            noiseBurst(0.22, 2600, 1.8, 0.07, 0.08, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
 
           case 'REMATCH_TICK':
-            // Gentle bell countdown pulse (3 · 2 · 1)
             tone(ev.count === 1 ? 1046.50 : 783.99, 0.24, 'sine', 0.14);
             break;
 
           case 'AURORA_NOVA':
-            // Lush octave bell-chorus chord
-            tone(523.25, 0.65, 'triangle', 0.20);
-            tone(659.25, 0.68, 'triangle', 0.18, null, 0.02);
-            tone(783.99, 0.72, 'triangle', 0.18, null, 0.04);
-            tone(1046.50, 0.85, 'sine', 0.24, null, 0.06);
-            tone(1049.80, 0.82, 'sine', 0.12, null, 0.075);
-            tone(1318.51, 0.90, 'sine', 0.18, null, 0.10);
-            tone(1567.98, 0.95, 'sine', 0.14, null, 0.14);
-            noiseBurst(0.28, 3600, 1.4, 0.10, 0.02);
+            // Noise softened from 3600Hz -> 2600Hz, staggered >=55ms
+            tone(523.25, 0.65, 'triangle', 0.18, null, 0, { priority: VOICE_PRIORITY.FLIP_CUE });
+            tone(659.25, 0.68, 'triangle', 0.16, null, 0.055, { priority: VOICE_PRIORITY.CLAIM_CUE });
+            tone(783.99, 0.72, 'triangle', 0.16, null, 0.11, { priority: VOICE_PRIORITY.CLAIM_CUE });
+            tone(1046.50, 0.85, 'sine', 0.20, null, 0.165, { priority: VOICE_PRIORITY.FLIP_CUE });
+            tone(1318.51, 0.90, 'sine', 0.16, null, 0.22, { priority: VOICE_PRIORITY.AMBIENT_BELL });
+            noiseBurst(0.28, 2600, 1.4, 0.09, 0.04, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
 
           case 'DAWN_START':
-            // Warm golden sunrise harmonic swell
             tone(261.63, 1.1, 'triangle', 0.16);
             tone(392.00, 1.1, 'triangle', 0.14, null, 0.08);
             tone(523.25, 1.2, 'sine', 0.16, null, 0.16);
@@ -566,7 +1042,7 @@ export function createAudioSynth() {
             break;
 
           case 'DAWN_COMPLETE':
-            // Lush harp-arpeggiated Christmas Eve sunrise tonic chord (Cmaj9)
+            // Noise softened from 4400Hz -> 2800Hz (<= 3200Hz)
             tone(130.81, 1.9, 'triangle', 0.16);
             tone(261.63, 1.7, 'triangle', 0.18, null, 0.06);
             tone(329.63, 1.6, 'triangle', 0.16, null, 0.13);
@@ -576,17 +1052,15 @@ export function createAudioSynth() {
             tone(659.25, 1.8, 'sine', 0.18, null, 0.41);
             tone(783.99, 1.9, 'sine', 0.16, null, 0.48);
             tone(1046.50, 2.1, 'sine', 0.20, null, 0.56);
-            noiseBurst(0.36, 4400, 2.2, 0.08, 0.16);
+            noiseBurst(0.36, 2800, 2.2, 0.08, 0.16, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
 
           case 'POND_SKIM':
-            // Gentle crystalline ice-mirror chime when gift/headlamp skims the frozen pond
             tone(1174.66, 0.42, 'sine', 0.11);
             tone(1760.00, 0.56, 'sine', 0.06, null, 0.06);
             break;
 
           case 'GAME_OVER':
-            // Gentle closing chord
             tone(392.0, 0.42, 'triangle', 0.18);
             tone(329.63, 0.48, 'triangle', 0.16, null, 0.10);
             tone(261.63, 0.62, 'sine', 0.20, null, 0.22);
@@ -607,12 +1081,12 @@ export function createAudioSynth() {
             tone(1180, 0.12, 'triangle', 0.14, 780);
             break;
           case 'ICE_SHATTER':
-            noiseBurst(0.16, 3200, 1.2, 0.18);
+            noiseBurst(0.16, 2800, 1.2, 0.18, 0, { maxHz: SAFE_LOWPASS_CUTOFF_HZ });
             tone(1320, 0.20, 'sine', 0.18, 1760);
             tone(880, 0.18, 'triangle', 0.14, 520, 0.03);
             break;
           case 'FIREWORK_WARN':
-            noiseBurst(0.10, 2400, 2.2, 0.08);
+            noiseBurst(0.10, 2200, 2.2, 0.08, 0, { maxHz: SAFE_LOWPASS_CUTOFF_HZ });
             break;
           case 'FIREWORK_DEFUSED':
             tone(587.3, 0.18, 'triangle', 0.18, 1174.6);
@@ -636,8 +1110,9 @@ export function createAudioSynth() {
             tone(329.6, 0.24, 'sine', 0.18, 659.3);
             break;
           case 'PACT_SIGNED':
-            tone(196.0, 0.45, 'sawtooth', 0.14, 146.8);
-            tone(293.7, 0.50, 'triangle', 0.16, null, 0.08);
+            // Softened triangle (no raw sawtooth)
+            tone(196.0, 0.45, 'triangle', 0.14, 146.8, 0, { maxHz: 1400 });
+            tone(293.7, 0.50, 'triangle', 0.16, null, 0.08, { maxHz: 1800 });
             break;
           case 'SLINGSHOT_TWANG':
             tone(220 + (ev.power || 0.5) * 260, 0.16, 'triangle', 0.16, 440);
@@ -655,7 +1130,7 @@ export function createAudioSynth() {
             break;
           case 'GRAZE':
             tone(1318.5, 0.14, 'sine', 0.14, 1760);
-            tone(1975.5, 0.18, 'triangle', 0.10, null, 0.03);
+            tone(1975.5, 0.18, 'triangle', 0.10, null, 0.03, { maxHz: CHIME_SAFE_MAX_HZ });
             break;
           case 'DIAL_CLICK':
             tone(320, 0.045, 'triangle', 0.10, 180);
@@ -667,16 +1142,16 @@ export function createAudioSynth() {
           case 'BELLTOWER_CHIME': {
             const idx = Math.max(1, Math.min(3, ev.chimeIndex || 1));
             const baseF = [220, 277.2, 329.6][idx - 1];
-            tone(baseF, 1.4, 'sine', 0.28);
+            tone(baseF, 1.4, 'sine', 0.26);
             tone(baseF * 2.0, 0.9, 'triangle', 0.16, null, 0.01);
             tone(baseF * 3.01, 0.6, 'sine', 0.10, null, 0.02);
             break;
           }
           case 'BELLTOWER_VICTORY':
-            tone(261.6, 1.6, 'sine', 0.26);
-            tone(329.6, 1.5, 'sine', 0.22, null, 0.08);
-            tone(392.0, 1.6, 'sine', 0.22, null, 0.16);
-            tone(523.3, 1.8, 'triangle', 0.24, null, 0.26);
+            tone(261.6, 1.6, 'sine', 0.24);
+            tone(329.6, 1.5, 'sine', 0.20, null, 0.08);
+            tone(392.0, 1.6, 'sine', 0.20, null, 0.16);
+            tone(523.3, 1.8, 'triangle', 0.22, null, 0.26);
             break;
           case 'AURORA_NOVA_END':
             tone(523.3, 0.26, 'sine', 0.18);
