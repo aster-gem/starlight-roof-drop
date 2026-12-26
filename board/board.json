@@ -1,0 +1,125 @@
+{
+  "title": "项目开发看板 · 谁在干什么",
+  "subtitle": "Starlight Roof Drop · 在线实时只读看板",
+  "updated_at": "2026-12-25T20:33:00-08:00",
+  "updated_label": "2026-12-25 20:33（本地时间）",
+  "kitty_totals": {
+    "workers": 437,
+    "workers_note": "含本任务",
+    "images": 1
+  },
+  "sections": [
+    {
+      "id": "running",
+      "name": "正在跑",
+      "description": "当前正在执行中的任务",
+      "items": [
+        {
+          "who": "在线看板上线喵（第 437 只）",
+          "task": "搭建并上线 GitHub Pages `/board/` 自动刷新看板",
+          "status": "进行中",
+          "output_or_blocker": "正在发布 board/index.html 与 board/board.json 至 main 分支并核验在线访问"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "name": "刚完工",
+      "description": "近期已收工或已完成初审的事项",
+      "items": [
+        {
+          "who": "人口登记喵（第 435 只）",
+          "task": "整理最近 100 只小猫咪人口登记簿与逐只小笔记",
+          "status": "已完工",
+          "output_or_blocker": "已交付《小猫咪人口登记簿 · 逐只小笔记》与 /tmp/kitty_registry_notes.md"
+        },
+        {
+          "who": "开发看板搭建喵（第 436 只）",
+          "task": "建立 /tmp/starlight_m2/BOARD.md 与静态只读看板页",
+          "status": "已完工",
+          "output_or_blocker": "已交付 /tmp/starlight_m2/BOARD.md 与静态看板"
+        },
+        {
+          "who": "HB-17 屋身纯装配器",
+          "task": "编写并落盘屋身纯装配器，串联 35 块屋身叶子零件（零 shadowBlur）",
+          "status": "已完工，待验收",
+          "output_or_blocker": "house_body_assembly.js 已落盘（零 shadowBlur），等待逐件串行验收"
+        },
+        {
+          "who": "屋身 35 块叶子零件（HB-01..HB-36 除 HB-17）",
+          "task": "完成全部屋身叶子零件制作与预览图输出",
+          "status": "已完工",
+          "output_or_blocker": "全部完成，已产出 1x/4x 双拼预览图"
+        },
+        {
+          "who": "总账本编制喵（第 434 只）",
+          "task": "编制小猫咪干活总账本",
+          "status": "已完工",
+          "output_or_blocker": "已生成《小猫咪干活总账本（累计 434 只）》"
+        },
+        {
+          "who": "2 号冷血否决官 × 4 位金标点子官",
+          "task": "完成 16 条提案的一对一串行初审",
+          "status": "初审完成",
+          "output_or_blocker": "1 保留 / 11 修改后保留 / 4 否决"
+        },
+        {
+          "who": "BAL-01..06 数值与表现平衡",
+          "task": "落地本地平衡调整并升级 RULES.md 四道闸门",
+          "status": "已完工",
+          "output_or_blocker": "109/109 单测全绿，RULES.md 已完成四道闸门升级"
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "name": "卡住",
+      "description": "历史旧任务，暂不乱动",
+      "items": [
+        {
+          "who": "旧 M22 GitHub 推送",
+          "task": "推送旧版 M22 变更至 GitHub",
+          "status": "卡住（已过时）",
+          "output_or_blocker": "已过时，卡在历史确认状态，暂不乱动"
+        },
+        {
+          "who": "Kura QQ 绑定部署至 mirror-dev",
+          "task": "部署 Kura QQ 绑定至 mirror-dev",
+          "status": "卡住（历史旧任务）",
+          "output_or_blocker": "历史卡住状态，暂不乱动"
+        }
+      ]
+    },
+    {
+      "id": "todo",
+      "name": "待办",
+      "description": "等待派单或拍板的后续事项",
+      "items": [
+        {
+          "who": "屋身逐件串行验收（待派）",
+          "task": "按 HOUSE_BODY_LAYER_ORDER 对 35 块屋身零件与 HB-17 做从局部到整体逐件串行验收",
+          "status": "待开始",
+          "output_or_blocker": "依赖 HB-17 装配器与 35 块零件预览图"
+        },
+        {
+          "who": "多人联机方向决策（等你）",
+          "task": "等用户拍板多人联机方向（纯合作 vs 纯竞速）",
+          "status": "待拍板",
+          "output_or_blocker": "需用户二选一拍板后再推进"
+        },
+        {
+          "who": "初审通过项拆单与 M30 返修（待派）",
+          "task": "12 条初审通过项定稿拆单与 M30 返修接线",
+          "status": "待开始",
+          "output_or_blocker": "承接初审 1 保留 + 11 修改后保留项及 M30 返修接线"
+        }
+      ]
+    }
+  ],
+  "maintenance": [
+    "固定四列：所有分区统一使用「谁 / 正在干嘛 / 状态 / 产出或卡点」四列，不随意增删列名。",
+    "固定四区：按「正在跑 / 刚完工 / 卡住 / 待办」四个分区归档条目；状态变了直接把整行移到对应分区。",
+    "单源同步：每次派活、收工、返修或卡住时，同步更新 /tmp/starlight_m2/BOARD.md 与 board/board.json，确保本地与在线页面一致。",
+    "安全发布：只推送干净的 board/ 目录至 main 分支，禁止顺手把未验收的游戏 WIP 代码（M25–M30 / parts/ 等）推进 main。"
+  ]
+}

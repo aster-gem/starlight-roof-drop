@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目开发看板 · 谁在干什么</title>
+  <meta name="description" content="Starlight Roof Drop 在线自动刷新开发看板">
+  <style>
+    :root {
+      --bg: #0D182E;
+      --bg-glow: #16294D;
+      --surface: #13223F;
+      --surface-hover: #192C52;
+      --surface-soft: #101D36;
+      --border: rgba(168, 200, 255, 0.16);
+      --border-strong: rgba(168, 200, 255, 0.30);
+      --text: #EEF4FF;
+      --text-muted: #9DB2D6;
+      --text-dim: #758BB3;
+      --accent: #7CC4FF;
+      --accent-soft: rgba(124, 196, 255, 0.14);
+      --gold: #F5CE74;
+      --done: #5CE0B0;
+      --done-soft: rgba(92, 224, 176, 0.14);
+      --blocked: #FF947A;
+      --blocked-soft: rgba(255, 148, 122, 0.14);
+      --todo: #B9A7FF;
+      --todo-soft: rgba(185, 167, 255, 0.14);
+      --shadow: 0 12px 32px rgba(4, 9, 22, 0.38);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(900px 420px at 14% -8%, rgba(84, 138, 240, 0.22), transparent 62%),
+        radial-gradient(760px 380px at 88% -6%, rgba(245, 206, 116, 0.12), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.6vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    .kitty-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(245, 206, 116, 0.14);
+      border: 1px solid rgba(245, 206, 116, 0.34);
+      color: #FBE3A1;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* Controls (Top Right) */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .sync-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding-right: 4px;
+    }
+
+    .sync-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--done);
+      box-shadow: 0 0 8px rgba(92, 224, 176, 0.75);
+      flex-shrink: 0;
+    }
+
+    .dot.loading {
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(124, 196, 255, 0.8);
+      animation: pulse 1s infinite ease-in-out;
+    }
+
+    .dot.error {
+      background: var(--blocked);
+      box-shadow: 0 0 8px rgba(255, 148, 122, 0.75);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: rgba(124, 196, 255, 0.14);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(124, 196, 255, 0.24);
+      border-color: var(--accent);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Alert Banner */
+    .banner {
+      display: none;
+      margin-bottom: 16px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: rgba(255, 148, 122, 0.12);
+      border: 1px solid rgba(255, 148, 122, 0.35);
+      color: #FFD1C6;
+      font-size: 0.88rem;
+    }
+
+    .banner.show {
+      display: block;
+    }
+
+    /* Summary Cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .stat-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .stat-label {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .stat-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .stat-running .stat-value { color: var(--accent); }
+    .stat-done .stat-value { color: var(--done); }
+    .stat-blocked .stat-value { color: var(--blocked); }
+    .stat-todo .stat-value { color: var(--todo); }
+
+    /* Sections */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 18px;
+      background: rgba(16, 29, 54, 0.72);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.04rem;
+      font-weight: 700;
+    }
+
+    .count-badge {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .section[data-id="done"] .count-badge { background: var(--done-soft); color: var(--done); }
+    .section[data-id="blocked"] .count-badge { background: var(--blocked-soft); color: var(--blocked); }
+    .section[data-id="todo"] .count-badge { background: var(--todo-soft); color: var(--todo); }
+
+    .section-desc {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+    }
+
+    /* Table */
+    .table-wrap {
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 10px 18px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(168, 200, 255, 0.09);
+      transition: background 0.12s ease;
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(124, 196, 255, 0.05);
+    }
+
+    td {
+      padding: 12px 18px;
+      vertical-align: top;
+    }
+
+    td.col-who {
+      width: 24%;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    td.col-task {
+      width: 31%;
+      color: #DCE8FF;
+    }
+
+    td.col-status {
+      width: 15%;
+      white-space: nowrap;
+    }
+
+    td.col-output {
+      width: 30%;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .section[data-id="running"] .status-pill {
+      background: var(--accent-soft);
+      border-color: rgba(124, 196, 255, 0.35);
+      color: #B4E0FF;
+    }
+
+    .section[data-id="done"] .status-pill {
+      background: var(--done-soft);
+      border-color: rgba(92, 224, 176, 0.35);
+      color: #A8F5D7;
+    }
+
+    .section[data-id="blocked"] .status-pill {
+      background: var(--blocked-soft);
+      border-color: rgba(255, 148, 122, 0.35);
+      color: #FFC6B8;
+    }
+
+    .section[data-id="todo"] .status-pill {
+      background: var(--todo-soft);
+      border-color: rgba(185, 167, 255, 0.35);
+      color: #DBD1FF;
+    }
+
+    .empty-row td {
+      color: var(--text-dim);
+      font-style: italic;
+      text-align: center;
+      padding: 18px;
+    }
+
+    /* Maintenance */
+    .maintenance {
+      background: rgba(16, 29, 54, 0.65);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-top: 22px;
+    }
+
+    .maintenance h2 {
+      margin: 0 0 10px;
+      font-size: 0.96rem;
+      color: var(--text);
+    }
+
+    .maintenance ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+
+    .maintenance li {
+      margin-bottom: 6px;
+    }
+
+    .maintenance li:last-child {
+      margin-bottom: 0;
+    }
+
+    .footer {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Mobile Responsive */
+    @media (max-width: 780px) {
+      .container {
+        padding: 16px 12px 36px;
+      }
+
+      .controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .stat-card {
+        padding: 12px 13px;
+      }
+
+      thead {
+        display: none;
+      }
+
+      table, tbody, tr, td {
+        display: block;
+        width: 100%;
+      }
+
+      tbody tr {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      td {
+        padding: 3px 0;
+        width: auto !important;
+      }
+
+      td::before {
+        content: attr(data-label);
+        display: inline-block;
+        min-width: 72px;
+        font-size: 0.76rem;
+        color: var(--text-dim);
+        margin-right: 6px;
+        font-weight: 500;
+      }
+
+      td.col-who {
+        font-size: 0.96rem;
+        margin-bottom: 2px;
+      }
+
+      td.col-who::before {
+        display: none;
+      }
+
+      .empty-row td::before {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div class="title-group">
+        <h1 id="board-title">项目开发看板 · 谁在干什么</h1>
+        <div class="subtitle">
+          <span id="board-subtitle">Starlight Roof Drop · 在线实时只读看板</span>
+          <span id="kitty-summary" class="kitty-pill">小猫咪累计：加载中...</span>
+        </div>
+      </div>
+
+      <div class="controls" aria-label="同步控制">
+        <div class="sync-meta">
+          <span class="sync-status">
+            <span id="sync-dot" class="dot loading"></span>
+            <span id="sync-state">正在同步...</span>
+          </span>
+          <span id="last-sync">上次同步：--:--:--</span>
+        </div>
+        <button id="refresh-btn" class="btn" type="button">手动刷新</button>
+      </div>
+    </header>
+
+    <div id="error-banner" class="banner" role="alert"></div>
+
+    <section class="summary-grid" aria-label="四栏统计">
+      <a class="stat-card stat-running" href="#section-running">
+        <span class="stat-label">正在跑</span>
+        <span class="stat-value" id="count-running">-</span>
+      </a>
+      <a class="stat-card stat-done" href="#section-done">
+        <span class="stat-label">刚完工</span>
+        <span class="stat-value" id="count-done">-</span>
+      </a>
+      <a class="stat-card stat-blocked" href="#section-blocked">
+        <span class="stat-label">卡住</span>
+        <span class="stat-value" id="count-blocked">-</span>
+      </a>
+      <a class="stat-card stat-todo" href="#section-todo">
+        <span class="stat-label">待办</span>
+        <span class="stat-value" id="count-todo">-</span>
+      </a>
+    </section>
+
+    <div id="sections-root">
+      <section class="section">
+        <div class="section-header">
+          <span class="section-title">正在读取 board.json...</span>
+        </div>
+      </section>
+    </div>
+
+    <section class="maintenance" id="maintenance-box" style="display: none;">
+      <h2>怎么维护</h2>
+      <ul id="maintenance-list"></ul>
+    </section>
+
+    <footer class="footer">
+      <span id="data-updated-at">数据源更新时间：--</span>
+      <span><a href="../">返回 Starlight Roof Drop 游戏</a> · 每 15 秒自动拉取最新数据</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const REFRESH_INTERVAL_MS = 15000;
+      const COUNT_IDS = {
+        running: 'count-running',
+        done: 'count-done',
+        blocked: 'count-blocked',
+        todo: 'count-todo'
+      };
+
+      const elTitle = document.getElementById('board-title');
+      const elSubtitle = document.getElementById('board-subtitle');
+      const elKitty = document.getElementById('kitty-summary');
+      const elSyncDot = document.getElementById('sync-dot');
+      const elSyncState = document.getElementById('sync-state');
+      const elLastSync = document.getElementById('last-sync');
+      const elRefreshBtn = document.getElementById('refresh-btn');
+      const elErrorBanner = document.getElementById('error-banner');
+      const elSectionsRoot = document.getElementById('sections-root');
+      const elMaintenanceBox = document.getElementById('maintenance-box');
+      const elMaintenanceList = document.getElementById('maintenance-list');
+      const elDataUpdated = document.getElementById('data-updated-at');
+
+      let hasRenderedData = false;
+      let isFetching = false;
+
+      function formatClock(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+      }
+
+      function escapeText(value) {
+        return value == null ? '' : String(value);
+      }
+
+      function setSyncStatus(mode, text) {
+        elSyncDot.className = 'dot' + (mode ? ' ' + mode : '');
+        elSyncState.textContent = text;
+      }
+
+      function showError(msg) {
+        elErrorBanner.textContent = msg;
+        elErrorBanner.classList.add('show');
+      }
+
+      function clearError() {
+        elErrorBanner.textContent = '';
+        elErrorBanner.classList.remove('show');
+      }
+
+      function renderBoard(data) {
+        if (!data || typeof data !== 'object' || !Array.isArray(data.sections)) {
+          throw new Error('board.json 数据格式不符合预期');
+        }
+
+        if (data.title) {
+          elTitle.textContent = escapeText(data.title);
+          document.title = escapeText(data.title);
+        }
+        if (data.subtitle) {
+          elSubtitle.textContent = escapeText(data.subtitle);
+        }
+
+        const kt = data.kitty_totals || {};
+        const workers = kt.workers != null ? kt.workers : '-';
+        const note = kt.workers_note ? '（' + kt.workers_note + '）' : '';
+        const images = kt.images != null ? kt.images : '-';
+        elKitty.textContent = '小猫咪累计：干活分身 ' + workers + ' 只' + note + ' · 猫猫图 ' + images + ' 张';
+
+        elDataUpdated.textContent = '数据源更新时间：' + (data.updated_label || data.updated_at || '--');
+
+        // Reset counts
+        Object.values(COUNT_IDS).forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = '0';
+        });
+
+        const fragment = document.createDocumentFragment();
+
+        data.sections.forEach((sec) => {
+          const secId = escapeText(sec.id || 'other');
+          const items = Array.isArray(sec.items) ? sec.items : [];
+
+          if (COUNT_IDS[secId]) {
+            const countEl = document.getElementById(COUNT_IDS[secId]);
+            if (countEl) countEl.textContent = String(items.length);
+          }
+
+          const sectionEl = document.createElement('section');
+          sectionEl.className = 'section';
+          sectionEl.id = 'section-' + secId;
+          sectionEl.setAttribute('data-id', secId);
+
+          const headerEl = document.createElement('div');
+          headerEl.className = 'section-header';
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'section-title-wrap';
+
+          const h2 = document.createElement('h2');
+          h2.className = 'section-title';
+          h2.textContent = escapeText(sec.name);
+
+          const badge = document.createElement('span');
+          badge.className = 'count-badge';
+          badge.textContent = items.length + ' 项';
+
+          titleWrap.appendChild(h2);
+          titleWrap.appendChild(badge);
+          headerEl.appendChild(titleWrap);
+
+          if (sec.description) {
+            const desc = document.createElement('span');
+            desc.className = 'section-desc';
+            desc.textContent = escapeText(sec.description);
+            headerEl.appendChild(desc);
+          }
+
+          sectionEl.appendChild(headerEl);
+
+          const wrap = document.createElement('div');
+          wrap.className = 'table-wrap';
+
+          const table = document.createElement('table');
+          const thead = document.createElement('thead');
+          const hRow = document.createElement('tr');
+          ['谁', '正在干嘛', '状态', '产出或卡点'].forEach((colName) => {
+            const th = document.createElement('th');
+            th.textContent = colName;
+            hRow.appendChild(th);
+          });
+          thead.appendChild(hRow);
+          table.appendChild(thead);
+
+          const tbody = document.createElement('tbody');
+          if (items.length === 0) {
+            const tr = document.createElement('tr');
+            tr.className = 'empty-row';
+            const td = document.createElement('td');
+            td.colSpan = 4;
+            td.textContent = '目前这一栏没有事项';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+          } else {
+            items.forEach((item) => {
+              const tr = document.createElement('tr');
+
+              const tdWho = document.createElement('td');
+              tdWho.className = 'col-who';
+              tdWho.setAttribute('data-label', '谁');
+              tdWho.textContent = escapeText(item.who);
+
+              const tdTask = document.createElement('td');
+              tdTask.className = 'col-task';
+              tdTask.setAttribute('data-label', '正在干嘛');
+              tdTask.textContent = escapeText(item.task);
+
+              const tdStatus = document.createElement('td');
+              tdStatus.className = 'col-status';
+              tdStatus.setAttribute('data-label', '状态');
+              const pill = document.createElement('span');
+              pill.className = 'status-pill';
+              pill.textContent = escapeText(item.status);
+              tdStatus.appendChild(pill);
+
+              const tdOutput = document.createElement('td');
+              tdOutput.className = 'col-output';
+              tdOutput.setAttribute('data-label', '产出或卡点');
+              tdOutput.textContent = escapeText(item.output_or_blocker);
+
+              tr.appendChild(tdWho);
+              tr.appendChild(tdTask);
+              tr.appendChild(tdStatus);
+              tr.appendChild(tdOutput);
+              tbody.appendChild(tr);
+            });
+          }
+
+          table.appendChild(tbody);
+          wrap.appendChild(table);
+          sectionEl.appendChild(wrap);
+          fragment.appendChild(sectionEl);
+        });
+
+        elSectionsRoot.replaceChildren(fragment);
+
+        if (Array.isArray(data.maintenance) && data.maintenance.length > 0) {
+          elMaintenanceList.replaceChildren();
+          data.maintenance.forEach((rule) => {
+            const li = document.createElement('li');
+            li.textContent = escapeText(rule);
+            elMaintenanceList.appendChild(li);
+          });
+          elMaintenanceBox.style.display = 'block';
+        } else {
+          elMaintenanceBox.style.display = 'none';
+        }
+
+        hasRenderedData = true;
+      }
+
+      async function fetchBoard(isManual) {
+        if (isFetching) return;
+        isFetching = true;
+        elRefreshBtn.disabled = true;
+        setSyncStatus('loading', isManual ? '手动刷新中...' : '同步中...');
+
+        try {
+          const res = await fetch('./board.json?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) {
+            throw new Error('HTTP ' + res.status);
+          }
+          const data = await res.json();
+          renderBoard(data);
+          clearError();
+          elLastSync.textContent = '上次同步：' + formatClock(new Date());
+          setSyncStatus('', '自动刷新 · 15s');
+        } catch (err) {
+          const reason = err && err.message ? err.message : '网络异常';
+          setSyncStatus('error', '同步失败 · 15s 后重试');
+          if (hasRenderedData) {
+            showError('拉取最新 board.json 失败（' + reason + '），已为你保留上一份已加载数据，15 秒后会自动重试。');
+          } else {
+            showError('暂时无法读取 ./board.json（' + reason + '）。页面不会白屏，你可以点右上角「手动刷新」或等待 15 秒后自动重试。');
+            elSectionsRoot.replaceChildren();
+            const fallbackSec = document.createElement('section');
+            fallbackSec.className = 'section';
+            const fbHeader = document.createElement('div');
+            fbHeader.className = 'section-header';
+            const fbTitle = document.createElement('span');
+            fbTitle.className = 'section-title';
+            fbTitle.textContent = '看板数据暂时不可用，请稍后重试。';
+            fbHeader.appendChild(fbTitle);
+            fallbackSec.appendChild(fbHeader);
+            elSectionsRoot.appendChild(fallbackSec);
+          }
+        } finally {
+          isFetching = false;
+          elRefreshBtn.disabled = false;
+        }
+      }
+
+      elRefreshBtn.addEventListener('click', function () {
+        fetchBoard(true);
+      });
+
+      fetchBoard(false);
+      setInterval(function () {
+        fetchBoard(false);
+      }, REFRESH_INTERVAL_MS);
+    })();
+  </script>
+</body>
+</html>
