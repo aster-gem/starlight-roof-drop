@@ -13,6 +13,19 @@ export function getMotionScale(reducedMotion = false) {
     : { shakeScale: 1.0, flashScale: 1.0, squallStep: 1 };
 }
 
+/**
+ * Pure M21 helper: gate the delicate co-op REMATCH? sky ribbon spark so it
+ * drifts softly across the partner's side of the sky only during PEER_INVITED.
+ */
+export function shouldShowRematchSkySpark({
+  inCoopRoom = false,
+  peerReady = false,
+  selfReady = false,
+  active = false,
+} = {}) {
+  return Boolean(inCoopRoom && peerReady && !selfReady && !active);
+}
+
 export function createFxController(seed = 9001) {
   let reducedMotion = false;
   const rng = createRng(seed);
@@ -1034,6 +1047,36 @@ export function createFxController(seed = 9001) {
         ctx.stroke();
         ctx.restore();
       }
+    },
+
+    drawRematchSkySpark(ctx, state) {
+      if (!state || !state.rematchSkySpark) return;
+      const viewW = state.viewW || 1280;
+      const t = (state.elapsedSec || 0) + (state.titleTime || 0);
+      const frac = reducedMotion ? 0.5 : (0.5 + 0.5 * Math.sin(t * 1.15));
+      const x0 = viewW * (0.62 + frac * 0.22);
+      const y0 = 186 + (reducedMotion ? 0 : Math.sin(t * 2.4) * 10);
+      const alpha = reducedMotion ? 0.45 : (0.48 + 0.34 * (0.5 + 0.5 * Math.sin(t * 3.1)));
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const rg = ctx.createLinearGradient(x0 - 54, y0 + 12, x0, y0);
+      rg.addColorStop(0, 'rgba(92, 230, 192, 0)');
+      rg.addColorStop(0.55, 'rgba(92, 230, 192, 0.58)');
+      rg.addColorStop(1, 'rgba(255, 232, 148, 0.92)');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x0 - 54, y0 + 12);
+      ctx.quadraticCurveTo(x0 - 24, y0 - 8, x0, y0);
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFF3B0';
+      ctx.beginPath();
+      ctx.arc(x0, y0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     },
 
     drawWorldFx(ctx, camX) {

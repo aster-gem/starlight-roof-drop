@@ -83,6 +83,19 @@ export function createPondSkimSparkles(source, hitX, groundY = CONSTANTS.GROUND_
   ];
 }
 
+/**
+ * Pure M21 helper: cozy musicbox beat-synced radial hearth glow pulse
+ * active during CHIMNEY_RUSH or STARLIGHT_FEVER (damped under reduced motion).
+ */
+export function computeHearthBeatPulse(timeSec = 0, active = false, reduced = false) {
+  if (!active || !Number.isFinite(timeSec)) return 0;
+  if (reduced) return 0.32;
+  // ~125 BPM warm musicbox pulse (2.083 Hz)
+  const phase = timeSec * Math.PI * 2 * 1.04;
+  const beat = Math.pow(0.5 + 0.5 * Math.sin(phase), 1.6);
+  return Number((0.22 + beat * 0.78).toFixed(3));
+}
+
 export function computeWinterDepth(waveCycle = 0) {
   const c = Number.isFinite(waveCycle) ? Math.max(0, waveCycle) : 0;
   const t = clamp(c / 6, 0, 1);
@@ -95,7 +108,7 @@ export function computeWinterDepth(waveCycle = 0) {
   };
 }
 
-function drawSingleChimney(ctx, c, camX, state, prediction) {
+function drawSingleChimney(ctx, c, camX, state, prediction, fx = null) {
   const cx = c.cx - camX;
   if (cx + c.outerW < -100 || cx - c.outerW > state.viewW + 100) return;
 
@@ -208,6 +221,27 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
   if (!(c.type === 'CLOSED_LID' && !c.lidBroken)) {
     ctx.fillStyle = '#0B1020';
     ctx.fillRect(cx - c.openW * 0.44, topY + 2, c.openW * 0.88, 6);
+  }
+
+  // M21: Cozy musicbox beat-synced hearth glow pulse during CHIMNEY_RUSH or Fever
+  const hearthActive = Boolean(!c.resolved && (state.feverActive || (state.weatherEvent && state.weatherEvent.id === 'CHIMNEY_RUSH')));
+  if (hearthActive && !(c.type === 'CLOSED_LID' && !c.lidBroken)) {
+    const reduced = Boolean(fx && typeof fx.isReducedMotion === 'function' && fx.isReducedMotion());
+    const tBeat = (state.elapsedSec || 0) + (state.titleTime || 0) + c.cx * 0.002;
+    const hPulse = computeHearthBeatPulse(tBeat, true, reduced);
+    if (hPulse > 0) {
+      ctx.save();
+      const hr = c.outerW * (0.72 + hPulse * 0.34);
+      const hg = ctx.createRadialGradient(cx, topY + 2, 2, cx, topY + 2, hr);
+      hg.addColorStop(0, `rgba(255, 214, 122, ${(0.40 * hPulse).toFixed(3)})`);
+      hg.addColorStop(0.55, `rgba(255, 168, 76, ${(0.18 * hPulse).toFixed(3)})`);
+      hg.addColorStop(1, 'rgba(255, 148, 60, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, topY + 2, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // Persistent pulsing golden rim glow while CHIMNEY_RUSH goldenChainTimer is active
@@ -734,7 +768,7 @@ function drawSingleHouse(ctx, h, camX, state, fx = null) {
 export function drawVillage(ctx, state, camX, prediction, fx = null) {
   // 1. Chimneys STRICTLY BEHIND pitched roofs!
   for (let i = 0; i < state.chimneys.length; i++) {
-    drawSingleChimney(ctx, state.chimneys[i], camX, state, prediction);
+    drawSingleChimney(ctx, state.chimneys[i], camX, state, prediction, fx);
   }
 
   // 2. Cozy Nordic houses drawn in front of chimney shafts (clean roofline anchor)

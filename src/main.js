@@ -44,6 +44,7 @@ import {
   renderFrame,
 } from './render/index.js';
 import { getFrozenPondX, checkPondSkim, createPondSkimSparkles } from './render/village.js';
+import { shouldShowRematchSkySpark } from './render/fx.js';
 import {
   buildPostcardData,
   renderPostcardToCanvas,
@@ -222,6 +223,12 @@ function syncRematchButton() {
   const st = rematchCtrl.getStatus();
   btnRestart.textContent = st.label;
   btnRestart.classList.toggle('rematch-pulse', st.peerReady && !st.selfReady);
+  state.rematchSkySpark = shouldShowRematchSkySpark({
+    inCoopRoom: Boolean(activeRoomCode && coopMode),
+    peerReady: st.peerReady,
+    selfReady: st.selfReady,
+    active: st.active,
+  });
 }
 
 // Accessibility: respect prefers-reduced-motion safely
@@ -1358,10 +1365,13 @@ window.__starlight = {
     fx.stepFx([{ type: 'DAWN_COMPLETE' }], state, 0.016);
     syncOverlays();
   },
-  setWeatherForTest: (id, timer = CONSTANTS.WEATHER_DURATION) => {
+  setWeatherForTest: (id, timer = CONSTANTS.WEATHER_DURATION, spawnBanner = true) => {
     rollWeatherEvent(state, id);
     if (state.weatherEvent) {
       state.weatherEvent.timer = timer;
+    }
+    if (spawnBanner) {
+      fx.stepFx([{ type: 'WEATHER_START', id }], state, 0.016);
     }
     if (id === 'POLAR_SQUALL') {
       state.windDir = 1;

@@ -119,6 +119,7 @@ export function renderFrame(ctx, state, fx, viewport, alpha = 1, prediction = nu
   }
 
   if (typeof fx.drawStarBridges === 'function') fx.drawStarBridges(ctx, state, ghosts);
+  if (typeof fx.drawRematchSkySpark === 'function') fx.drawRematchSkySpark(ctx, state);
   drawAsterSleigh(ctx, state, alpha, fx);
   if (typeof fx.drawEmotes === 'function') fx.drawEmotes(ctx);
   fx.drawWorldFx(ctx, camX);
