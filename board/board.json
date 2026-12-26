@@ -1,11 +1,11 @@
 {
   "title": "项目开发看板 · 谁在干什么",
   "subtitle": "Starlight Roof Drop · 在线实时只读看板（东八区）",
-  "updated_at": "2026-12-26T15:52:00+08:00",
-  "updated_label": "2026-12-26 15:52（东八区）",
+  "updated_at": "2026-12-26T18:03:00+08:00",
+  "updated_label": "2026-12-26 18:03（东八区）",
   "kitty_totals": {
-    "workers": 515,
-    "workers_note": "由看板管理员喵统一维护（含 #515 性能掉帧专项排查）",
+    "workers": 522,
+    "workers_note": "由看板管理员喵统一维护（含 r1-1/r1-2 性能止血与 r2-1..r2-3c）",
     "images": 1
   },
   "sections": [
@@ -15,11 +15,18 @@
       "description": "当前并行推进中",
       "items": [
         {
-          "who": "Round 15 增量上线喵（第 514 只）",
-          "task": "将已通过 11/11 PASS（230/230 PASS、--strict-lifecycle PASSED）的 Round 15 增量推送上 main",
-          "status": "推送中",
-          "timestamp": "12-26 15:36",
-          "output_or_blocker": "基于稳态 main 基线 6394a15a125f1ecdb31c4e47d41b126b917ec0e3 增量上线"
+          "who": "r2-3c（动效 Wave 1）",
+          "task": "并行执行 r2 动效线第一波原子工单",
+          "status": "正在跑",
+          "timestamp": "12-26 18:03",
+          "output_or_blocker": "与背景 Wave 2 并行推进中"
+        },
+        {
+          "who": "r2 背景 Wave 2",
+          "task": "并行执行 r2 背景线第二波原子工单",
+          "status": "正在跑",
+          "timestamp": "12-26 18:03",
+          "output_or_blocker": "紧接 r2-3a（5/5 PASS）继续推进"
         }
       ]
     },
@@ -28,6 +35,48 @@
       "name": "刚完工",
       "description": "近期收工成就（点击标题可折叠）",
       "items": [
+        {
+          "who": "r2-3b（音轨底座）",
+          "task": "完成 r2 音轨底座原子工单与验收",
+          "status": "12/12 PASS",
+          "timestamp": "12-26 18:02",
+          "output_or_blocker": "12/12 全部 PASS"
+        },
+        {
+          "who": "r2-3a（背景 Wave 1）",
+          "task": "完成 r2 背景线 Wave 1 原子工单与验收",
+          "status": "5/5 PASS",
+          "timestamp": "12-26 18:02",
+          "output_or_blocker": "5/5 全部 PASS，已转入背景 Wave 2"
+        },
+        {
+          "who": "r2-2（否定官裁决）",
+          "task": "完成 r2 四线提案否定官裁决",
+          "status": "已完工",
+          "timestamp": "12-26 18:01",
+          "output_or_blocker": "裁决通过，进入第三关并行施工"
+        },
+        {
+          "who": "r2-1（32 张四线拆解）",
+          "task": "完成 r2 四线共计 32 张原子工单拆解",
+          "status": "已完工",
+          "timestamp": "12-26 18:00",
+          "output_or_blocker": "已交付 32 张零冲突原子工单"
+        },
+        {
+          "who": "r1-2 性能止血独立验收",
+          "task": "独立验收 r1-1 性能止血效果与全量单测回归",
+          "status": "PASS（通过）",
+          "timestamp": "12-26 17:59",
+          "output_or_blocker": "drawVillage() createLinearGradient 767→0、clip 419→0、save/restore 629→22、199/200 通过"
+        },
+        {
+          "who": "r1-1 性能止血",
+          "task": "落地离屏缓存与渲染性能止血优化（按 perf_lag_audit.md）",
+          "status": "已完工",
+          "timestamp": "12-26 17:58",
+          "output_or_blocker": "已完成修复并交由 r1-2 独立验收"
+        },
         {
           "who": "性能掉帧专项排查喵（第 515 只）",
           "task": "只读审计与 Node Spy Canvas 2D 调用计数实测（5 栋房屋 1580×720 场景）",
@@ -435,6 +484,13 @@
       "description": "历史旧任务，暂不乱动",
       "items": [
         {
+          "who": "#514（Round 15 增量上线喵）",
+          "task": "原计划增量推送 Round 15 至 main",
+          "status": "已移出·停在 0/22",
+          "timestamp": "12-26 15:36",
+          "output_or_blocker": "因当时未挂载 GitHub MCP 停在 0/22，本地未推文件随容器重启丢失；线上 main 游戏代码仍为 6394a15a"
+        },
+        {
           "who": "旧 M22 GitHub 推送",
           "task": "推送旧版 M22 变更至 GitHub",
           "status": "卡住（已过时）",
@@ -454,15 +510,7 @@
       "id": "todo",
       "name": "待办",
       "description": "接下来要接力的事项",
-      "items": [
-        {
-          "who": "性能止血优化（按 perf_lag_audit.md）",
-          "task": "为 drawHouseBody + drawGouacheRoof 建离屏 canvas LRU 缓存，下调桌面 DPR 封顶并将纸纹移出每帧 soft-light 混合",
-          "status": "待排期",
-          "timestamp": "12-26 15:52",
-          "output_or_blocker": "预计单栋屋子绘制指令从 ~28,000 降至 1 次 drawImage()，耗时降幅 >95%"
-        }
-      ]
+      "items": []
     }
   ],
   "maintenance": [
