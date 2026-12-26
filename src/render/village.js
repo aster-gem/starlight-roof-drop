@@ -122,6 +122,31 @@ function drawSingleChimney(ctx, c, camX, state, prediction) {
     ctx.fillRect(cx - c.openW * 0.44, topY + 2, c.openW * 0.88, 6);
   }
 
+  // Persistent pulsing golden rim glow while CHIMNEY_RUSH goldenChainTimer is active
+  if (c.goldenChainTimer > 0 && !c.resolved) {
+    const tPulse = 0.55 + 0.45 * Math.sin((state.elapsedSec || 0) * 7.5 + c.cx * 0.03);
+    const chNorm = clamp(c.goldenChainTimer / 4.5, 0.25, 1);
+    ctx.save();
+    const rChain = c.outerW * 0.92 + tPulse * 4;
+    const chGrad = ctx.createRadialGradient(cx, topY + 2, 2, cx, topY + 2, rChain);
+    chGrad.addColorStop(0, `rgba(255, 224, 102, ${(0.52 * chNorm * (0.75 + 0.25 * tPulse)).toFixed(3)})`);
+    chGrad.addColorStop(0.5, `rgba(255, 198, 72, ${(0.24 * chNorm).toFixed(3)})`);
+    chGrad.addColorStop(1, 'rgba(255, 180, 60, 0)');
+    ctx.fillStyle = chGrad;
+    ctx.beginPath();
+    ctx.arc(cx, topY + 2, rChain, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = PALETTE.starGold;
+    ctx.shadowBlur = 10 + tPulse * 8;
+    ctx.strokeStyle = `rgba(255, 232, 130, ${(0.68 + 0.28 * tPulse).toFixed(3)})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - c.outerW * 0.5 - 3, topY - 3, c.outerW + 6, 11, 3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Dynamic warm amber interior hearth flash + rising flue glow when gift scores!
   if (c.glowTimer > 0) {
     const gNorm = clamp(c.glowTimer / 0.65, 0, 1);
