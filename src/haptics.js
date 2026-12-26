@@ -8,10 +8,12 @@ export const HAPTIC_PATTERNS = {
   DROP_HEAVY: 22,
   LID_SHATTERED: [18, 24, 28],
   BELL_RING: [14, 18, 16],
+  FEVER_START: [18, 22, 28],
   CELEBRATE: [24, 30, 36, 30, 44],
   ECHO_CATCH: [16, 20, 26],
   PERFECT_DROP: 14,
   WIND_SHIFT: 8,
+  COMBO_BREAK: 6,
 };
 
 export function createHaptics({ isMuted = () => false, getNavigator = () => (typeof navigator !== 'undefined' ? navigator : null) } = {}) {
@@ -45,6 +47,8 @@ export function createHaptics({ isMuted = () => false, getNavigator = () => (typ
           vibrate(HAPTIC_PATTERNS.BELL_RING);
           break;
         case 'FEVER_START':
+          vibrate(HAPTIC_PATTERNS.FEVER_START);
+          break;
         case 'AURORA_NOVA':
           vibrate(HAPTIC_PATTERNS.CELEBRATE);
           break;
@@ -56,6 +60,9 @@ export function createHaptics({ isMuted = () => false, getNavigator = () => (typ
           break;
         case 'WIND_TELEGRAPH':
           vibrate(HAPTIC_PATTERNS.WIND_SHIFT);
+          break;
+        case 'COMBO_BREAK':
+          vibrate(HAPTIC_PATTERNS.COMBO_BREAK);
           break;
         default:
           break;

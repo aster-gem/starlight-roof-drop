@@ -15,6 +15,7 @@
  */
 
 import { CONSTANTS, clamp, lerp } from '../core.js';
+import { DAWN_FINISH_RITARDANDO_STEPS } from '../audio/stems/bgm_state_machine.js';
 import {
   getCachedSkyBackdrop,
   getFeverGlowCanvas,
@@ -34,6 +35,35 @@ export const SKY_CACHE_STEPS = 16;
 
 const MAX_GRAD_CACHE_ENTRIES = 64;
 const ctxGradCaches = new WeakMap();
+
+const DAWN_BLOOM_PEAK_SEC = DAWN_FINISH_RITARDANDO_STEPS[DAWN_FINISH_RITARDANDO_STEPS.length - 1]; // 0.66s
+const DAWN_RITARDANDO_TOTAL_SEC = DAWN_FINISH_RITARDANDO_STEPS.reduce((sum, s) => sum + s, 0);
+const dawnFinishStartTimes = new WeakMap();
+
+function resolveDawnBloomPulse(state, t, auroraStopped, reducedMotion) {
+  if (!auroraStopped || reducedMotion) return 0;
+  let elapsed = null;
+  if (Number.isFinite(state.dawnFinishElapsedSec)) {
+    elapsed = Math.max(0, state.dawnFinishElapsedSec);
+  } else if (Number.isFinite(state.dawnCompleteElapsedSec)) {
+    elapsed = Math.max(0, state.dawnCompleteElapsedSec);
+  } else if (state && typeof state === 'object' && Number.isFinite(t)) {
+    let startT = dawnFinishStartTimes.get(state);
+    if (!Number.isFinite(startT) || t < startT) {
+      startT = t;
+      dawnFinishStartTimes.set(state, startT);
+    }
+    elapsed = Math.max(0, t - startT);
+  }
+  if (!Number.isFinite(elapsed)) return 0;
+  // R8-W1-07 1C-1: peak anchored at t + 0.66s, decaying smoothly over DAWN_FINISH_RITARDANDO_STEPS
+  if (elapsed <= DAWN_BLOOM_PEAK_SEC) {
+    return Math.sin((elapsed / DAWN_BLOOM_PEAK_SEC) * Math.PI * 0.5);
+  }
+  const decaySpan = Math.max(0.01, DAWN_RITARDANDO_TOTAL_SEC - DAWN_BLOOM_PEAK_SEC);
+  const decay = clamp(1 - (elapsed - DAWN_BLOOM_PEAK_SEC) / decaySpan, 0, 1);
+  return decay * decay;
+}
 
 function getCachedLinearGradient(ctx, key, x0, y0, x1, y1, stops) {
   if (!ctx || typeof ctx.createLinearGradient !== 'function') return null;
@@ -138,27 +168,31 @@ export function drawSkyAndBackdrop(ctx, state, viewport, camX, fx) {
 
   // 2a. Cached sunrise bloom (<= 512×512 sprite, 1 drawImage)
   const auroraStopped = skyTemp.isDawnFinish;
+  if (!auroraStopped && state && typeof state === 'object' && dawnFinishStartTimes.has(state)) {
+    dawnFinishStartTimes.delete(state);
+  }
   if (dawnP > 0.01) {
     const bloom = getSunriseBloomCanvas();
     if (bloom && typeof ctx.drawImage === 'function') {
+      const dawnPulse = resolveDawnBloomPulse(state, t, auroraStopped, reducedMotion);
       const sunX = viewW * 0.56;
       const sunY = lerp(CONSTANTS.SNOWBANK_Y + 40, CONSTANTS.GROUND_Y - 120, dawnP);
-      const r = viewW * 0.52;
+      const r = viewW * (0.52 + dawnPulse * 0.04);
       ctx.save();
-      ctx.globalAlpha = clamp(dawnP * 0.88, 0, 0.90);
+      ctx.globalAlpha = clamp(dawnP * 0.88 + dawnPulse * 0.08, 0, 0.90);
       ctx.drawImage(bloom, sunX - r, sunY - r, r * 2, r * 2);
       ctx.restore();
     }
   } else if (isRush && !auroraStopped) {
-    // R7-W1-07: subtle warm horizon bloom during CHIMNEY_RUSH (stopped at DAWN_FINISH)
+    // R8-W1-07 1C-2: CHIMNEY_RUSH warm bloom [0.09, 0.14]
     const bloom = getSunriseBloomCanvas();
     if (bloom && typeof ctx.drawImage === 'function') {
-      const sunX = viewW * 0.54;
-      const sunY = CONSTANTS.SNOWBANK_Y + 36;
+      const bp = Number.isFinite(state.beatPhase) ? state.beatPhase : (t || 0) * 1.04;
+      const wv = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(bp * Math.PI * 2);
       const r = viewW * 0.48;
       ctx.save();
-      ctx.globalAlpha = 0.12;
-      ctx.drawImage(bloom, sunX - r, sunY - r, r * 2, r * 2);
+      ctx.globalAlpha = 0.09 + 0.05 * wv;
+      ctx.drawImage(bloom, viewW * 0.54 - r, CONSTANTS.SNOWBANK_Y + 36 - r, r * 2, r * 2);
       ctx.restore();
     }
   }

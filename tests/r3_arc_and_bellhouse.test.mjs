@@ -94,7 +94,10 @@ test('R3-T04: render/index.js removes hard-coded M27 CANDY_BOUNCE/PARACHUTE bezi
   const src = fs.readFileSync(path.resolve('src/render/index.js'), 'utf8');
   assert.equal(src.includes('quadraticCurveTo(px + 18, py + 115, px + 52, py + 188)'), false);
   assert.equal(src.includes('quadraticCurveTo(px + windShift * 0.45, py + 95, px + windShift, py + 185)'), false);
-  assert.ok(src.includes("cameraArc.hitKind === 'CHIMNEY' ? '#6BCFC4' : '#F3EDE2'"));
+  // R8-W1-09: 3-state aiming reticle (normal / perfect / CLOSED_LID warning excluding HEAVY_GOLD)
+  assert.ok(src.includes("const isChimneyHit = cameraArc.hitKind === 'CHIMNEY';"));
+  assert.ok(src.includes("const ringColor = isBlockedLid ? '#FFB46B' : (isChimneyHit ? '#6BCFC4' : '#F3EDE2');"));
+  assert.ok(src.includes("const coreColor = isPerfect ? '#FFE6A7' : ringColor;"));
   assert.ok(src.includes('isCharging ? 4.5 : 3.5'));
 });
 

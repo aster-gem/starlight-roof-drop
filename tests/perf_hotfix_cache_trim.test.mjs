@@ -185,7 +185,8 @@ test('PERF-T01: cache keys separate house id, size, wallStyle, roofStyle, snowca
   assert.notEqual(rBase, buildRoofCacheKey({ ...base, id: 'h2' }, { snowcapBonus: 0, fever: false, dpr: 1.0 }));
   assert.notEqual(rBase, buildRoofCacheKey({ ...base, style: 'chalet' }, { snowcapBonus: 0, fever: false, dpr: 1.0 }));
   assert.notEqual(rBase, buildRoofCacheKey(base, { snowcapBonus: 2, fever: false, dpr: 1.0 }));
-  assert.notEqual(rBase, buildRoofCacheKey(base, { snowcapBonus: 0, fever: true, dpr: 1.0 }));
+  // R8-W1-01: fever does not affect roof baking, so roof key stays identical across fever toggles
+  assert.equal(rBase, buildRoofCacheKey(base, { snowcapBonus: 0, fever: true, dpr: 1.0 }));
 
   const ch = { id: 1, cx: 120, topY: 360, baseY: 420, openW: 36, type: 'STANDARD', resolved: false };
   const cBase = buildChimneyCacheKey(ch, base, { snowcapBonus: 0, fever: false, dpr: 1.0 });
@@ -217,8 +218,24 @@ test('PERF-T01: steady-state drawVillage hits offscreen caches and slashes per-f
   try {
     const state = makeVillageFixture();
     const fx = createFxController(42);
+    // R8-W1-01: Cold frame enforces MAX_OFFSCREEN_BAKES_PER_FRAME = 1 quota
     const f1 = createSpyCtx();
     drawVillage(f1.ctx, state, 0, null, fx);
+    const coldStats = getVillageCacheStats();
+    const coldTotalBakes = coldStats.houseBody.size + coldStats.roof.size + coldStats.chimney.size;
+    assert.equal(coldTotalBakes, 1, 'cold frame shares MAX_OFFSCREEN_BAKES_PER_FRAME = 1 quota across caches');
+
+    // Warm remaining frames (5 houses * 3 cache layers = 15 total bakes) so all caches are ready
+    for (let i = 0; i < 16; i++) {
+      drawVillage(createSpyCtx().ctx, state, 0, null, fx);
+    }
+    const warmStats = getVillageCacheStats();
+    const hitsBeforeSteady = {
+      hb: warmStats.houseBody.hits,
+      rf: warmStats.roof.hits,
+      ch: warmStats.chimney.hits,
+    };
+
     const f2 = createSpyCtx();
     drawVillage(f2.ctx, state, 0, null, fx);
 
@@ -226,9 +243,9 @@ test('PERF-T01: steady-state drawVillage hits offscreen caches and slashes per-f
     assert.equal(st.houseBody.size, 5);
     assert.equal(st.roof.size, 5);
     assert.equal(st.chimney.size, 5);
-    assert.equal(st.houseBody.hits, 5);
-    assert.equal(st.roof.hits, 5);
-    assert.equal(st.chimney.hits, 5);
+    assert.equal(st.houseBody.hits - hitsBeforeSteady.hb, 5);
+    assert.equal(st.roof.hits - hitsBeforeSteady.rf, 5);
+    assert.equal(st.chimney.hits - hitsBeforeSteady.ch, 5);
 
     assert.equal(f2.counts.drawImage, 15, '5 bodies + 5 roofs + 5 chimneys drawn from cache');
     assert.ok(f2.counts.createLinearGradient < 20, `Expected <20 linear gradients on cached frame, got ${f2.counts.createLinearGradient}`);

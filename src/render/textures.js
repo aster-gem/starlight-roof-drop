@@ -9,7 +9,7 @@ import { createRng } from '../core.js';
 import { drawGlowSprite } from './textures/glow_atlas.js';
 
 let paperCanvas = null;
-let paperPattern = null;
+const paperPatternByCtx = new WeakMap();
 let glowSprites = null;
 
 function buildPaperCanvas() {
@@ -64,11 +64,14 @@ export function getPaperCanvas() {
 }
 
 export function getPaperPattern(ctx) {
-  if (paperPattern) return paperPattern;
+  if (!ctx || typeof ctx.createPattern !== 'function') return null;
+  const cached = paperPatternByCtx.get(ctx);
+  if (cached) return cached;
   const pc = getPaperCanvas();
-  if (!pc || !ctx || typeof ctx.createPattern !== 'function') return null;
-  paperPattern = ctx.createPattern(pc, 'repeat');
-  return paperPattern;
+  if (!pc) return null;
+  const pat = ctx.createPattern(pc, 'repeat');
+  if (pat) paperPatternByCtx.set(ctx, pat);
+  return pat;
 }
 
 function makeRadialSprite(rInner, gInner, bInner, rOuter, gOuter, bOuter) {
